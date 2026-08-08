@@ -53,7 +53,7 @@ export default function SutraFeed({ movie }: SutraFeedProps) {
                         <Globe className="w-4 h-4 text-black relative z-10" />
                     </div>
                     <div>
-                        <h2 className="text-lg font-bold text-white leading-none">Sutra Feed</h2>
+                        <h2 className="text-lg font-bold text-white leading-none">Feed</h2>
                         <span className="text-[10px] text-white/40">Real-time pop culture feed</span>
                     </div>
                 </div>
@@ -133,7 +133,7 @@ function FeedCard({ post }: { post: SutraPost }) {
     };
 
     return (
-        <div className="bg-[#181818] border border-white/5 hover:border-white/10 rounded-lg flex overflow-hidden group shadow-xl">
+        <div className="bg-[#181818] border border-white/5 hover:border-[#E8FF00]/25 rounded-lg flex overflow-hidden group shadow-xl hover:shadow-[#E8FF00]/5 hover:shadow-2xl transition-all duration-300">
             {/* Left side voting gutter (desktop only, hidden on mobile) */}
             <div className="hidden sm:flex flex-col items-center gap-1.5 p-3.5 bg-black/20 border-r border-white/5 w-11 flex-shrink-0">
                 <button

@@ -33,6 +33,8 @@ export default function ProfilePage() {
     mubi: '',
   });
   const [socialSaved, setSocialSaved] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [activeTab, setActiveTab] = useState<'diary' | 'watchlist'>('diary');
 
   // Actor Modal states (kept for profile quick-view)
   const [selectedActorId, setSelectedActorId] = useState<number | null>(null);
@@ -186,9 +188,6 @@ export default function ProfilePage() {
             <div className="space-y-1.5">
               <div className="flex flex-col sm:flex-row sm:items-center gap-2">
                 <h1 className="text-3xl font-black tracking-tight">{user.username}</h1>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-yellow-400 uppercase tracking-wider px-2 py-0.5 border border-yellow-400/20 bg-yellow-400/5 rounded self-center">
-                  <Shield className="w-3 h-3" /> Cult Curator
-                </span>
               </div>
               <p className="text-sm text-gray-400">Cinematic library custodian since {new Date().getFullYear()}</p>
             </div>
@@ -243,291 +242,153 @@ export default function ProfilePage() {
         </div>
       )}
 
-      <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12 grid grid-cols-1 lg:grid-cols-3 gap-12">
-        {/* Watchlist Section */}
-        <div className="lg:col-span-2 space-y-6">
-          <div className="flex items-center gap-2 border-b border-white/5 pb-3">
-            <Film className="w-5 h-5 text-[#E8FF00]" />
-            <h2 className="text-lg font-bold">My Watchlist ({watchlist.length})</h2>
-          </div>
-
-          {watchlist.length > 0 ? (
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-6">
-              {watchlist.map((movie) => (
-                <div key={movie.movieId} className="group relative bg-[#181818] border border-white/5 rounded-lg overflow-hidden flex flex-col justify-between hover:border-white/20 transition-all shadow-lg">
-                  <div className="relative aspect-[2/3] w-full bg-black/40 overflow-hidden">
-                    {movie.poster_path ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={movie.poster_path.startsWith('http') ? movie.poster_path : `https://image.tmdb.org/t/p/w500${movie.poster_path}`}
-                        alt={movie.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-sm font-bold text-white/20 uppercase text-center p-4">
-                        {movie.title}
-                      </div>
-                    )}
-                    {/* Hover actions */}
-                    <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
-                      <Link
-                        href={`/movie/${movie.movieId}`}
-                        className="p-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded-full text-black transition-colors"
-                        title="View details"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </Link>
-                      <button
-                        onClick={() => handleRemoveWatchlist(movie.movieId)}
-                        className="p-2 bg-red-500 hover:bg-red-600 rounded-full text-white transition-colors cursor-pointer"
-                        title="Remove from watchlist"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                  <div className="p-3">
-                    <h3 className="text-xs font-bold text-white line-clamp-1 leading-tight group-hover:text-[#E8FF00] transition-colors">{movie.title}</h3>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-20 bg-white/5 border border-white/10 rounded-lg flex flex-col justify-center items-center">
-              <span className="text-4xl mb-2 opacity-30">🎬</span>
-              <p className="text-sm text-gray-500">Your watchlist is currently empty.</p>
-              <Link href="/" className="text-xs text-[#E8FF00] hover:underline mt-2">Explore Trending Movies</Link>
-            </div>
-          )}
+      {/* Tabs Switcher for Watchlist and Diary Log */}
+      <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12">
+        <div className="flex border-b border-white/5 gap-6 text-sm font-bold uppercase tracking-wider mb-6">
+          <button
+            onClick={() => setActiveTab('diary')}
+            className={`pb-3 relative transition-colors cursor-pointer ${
+              activeTab === 'diary' ? 'text-[#E8FF00]' : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            Diary Log ({diary.length})
+            {activeTab === 'diary' && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#E8FF00]" />
+            )}
+          </button>
+          <button
+            onClick={() => setActiveTab('watchlist')}
+            className={`pb-3 relative transition-colors cursor-pointer ${
+              activeTab === 'watchlist' ? 'text-[#E8FF00]' : 'text-gray-400 hover:text-white'
+            }`}
+          >
+            Watchlist ({watchlist.length})
+            {activeTab === 'watchlist' && (
+              <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#E8FF00]" />
+            )}
+          </button>
         </div>
 
-        {/* Diary Log Section */}
-        <div className="space-y-6">
-          <div className="flex items-center gap-2 border-b border-white/5 pb-3">
-            <Calendar className="w-5 h-5 text-[#E8FF00]" />
-            <h2 className="text-lg font-bold">Diary Log ({diary.length})</h2>
-          </div>
+        {/* Tab Contents */}
+        {activeTab === 'diary' ? (
+          <div className="space-y-6 max-w-3xl animate-fadeIn">
+            {diary.length > 0 ? (
+              <div className="relative border-l border-white/10 pl-6 space-y-6 ml-3">
+                {diary.map((movie) => (
+                  <div key={movie.movieId} className="relative group/diary">
+                    {/* Timeline dot */}
+                    <div className="absolute -left-[31px] top-1 w-2.5 h-2.5 rounded-full bg-[#E8FF00] border-2 border-[#111111]" />
+                    
+                    <div className="bg-[#181818] border border-white/5 p-3 rounded-lg hover:border-white/20 transition-all shadow-lg flex gap-3">
+                      <div className="w-12 h-16 bg-black/20 rounded overflow-hidden flex-shrink-0 relative">
+                        {movie.poster_path ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={movie.poster_path.startsWith('http') ? movie.poster_path : `https://image.tmdb.org/t/p/w92${movie.poster_path}`}
+                            alt={movie.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-white/30 uppercase">
+                            {movie.title[0]}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0 flex-grow">
+                        <Link
+                          href={`/movie/${movie.movieId}`}
+                          className="text-xs font-bold text-white block hover:text-[#E8FF00] transition-colors truncate"
+                        >
+                          {movie.title}
+                        </Link>
+                        <div className="flex items-center gap-2 mt-1">
+                          <span className="text-[9px] text-gray-500 block">Watched {new Date(movie.watchedAt || '').toLocaleDateString()}</span>
+                          {(movie as any).userRating && (
+                            <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E8FF00]/10 text-[#E8FF00] border border-[#E8FF00]/20">
+                              ★ {(movie as any).userRating}/5
+                            </span>
+                          )}
+                        </div>
 
-          {diary.length > 0 ? (
-            <div className="relative border-l border-white/10 pl-6 space-y-6 ml-3">
-              {diary.map((movie) => (
-                <div key={movie.movieId} className="relative group/diary">
-                  {/* Timeline dot */}
-                  <div className="absolute -left-[31px] top-1 w-2.5 h-2.5 rounded-full bg-[#E8FF00] border-2 border-[#111111]" />
-                  
-                  <div className="bg-[#181818] border border-white/5 p-3 rounded-lg hover:border-white/20 transition-all shadow-lg flex gap-3">
-                    <div className="w-12 h-16 bg-black/20 rounded overflow-hidden flex-shrink-0 relative">
+                        {(movie as any).reviewContent && (
+                          <p className="text-[10px] text-gray-300 bg-black/30 p-1.5 rounded border border-white/5 mt-1.5 italic line-clamp-2">
+                            &ldquo;{(movie as any).reviewContent}&rdquo;
+                          </p>
+                        )}
+                        
+                        <button
+                          onClick={() => handleRemoveWatched(movie.movieId)}
+                          className="mt-2 text-[10px] font-semibold text-red-400 hover:text-red-300 transition-colors flex items-center gap-1 cursor-pointer opacity-0 group-hover/diary:opacity-100"
+                        >
+                          <Trash2 className="w-3 h-3" /> Remove Log
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-16 bg-white/5 border border-white/10 rounded-lg flex flex-col justify-center items-center">
+                <span className="text-4xl mb-2 opacity-30">👁</span>
+                <p className="text-sm text-gray-500">No movies watched yet.</p>
+              </div>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-6 animate-fadeIn">
+            {watchlist.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-6">
+                {watchlist.map((movie) => (
+                  <div key={movie.movieId} className="group relative bg-[#181818] border border-white/5 rounded-lg overflow-hidden flex flex-col justify-between hover:border-white/20 transition-all shadow-lg">
+                    <div className="relative aspect-[2/3] w-full bg-black/40 overflow-hidden">
                       {movie.poster_path ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
                         <img
-                          src={movie.poster_path.startsWith('http') ? movie.poster_path : `https://image.tmdb.org/t/p/w92${movie.poster_path}`}
+                          src={movie.poster_path.startsWith('http') ? movie.poster_path : `https://image.tmdb.org/t/p/w500${movie.poster_path}`}
                           alt={movie.title}
-                          className="w-full h-full object-cover"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-[10px] text-white/30 uppercase">
-                          {movie.title[0]}
+                        <div className="w-full h-full flex items-center justify-center text-sm font-bold text-white/20 uppercase text-center p-4">
+                          {movie.title}
                         </div>
                       )}
-                    </div>
-                    <div className="min-w-0 flex-grow">
-                      <Link
-                        href={`/movie/${movie.movieId}`}
-                        className="text-xs font-bold text-white block hover:text-[#E8FF00] transition-colors truncate"
-                      >
-                        {movie.title}
-                      </Link>
-                      <div className="flex items-center gap-2 mt-1">
-                        <span className="text-[9px] text-gray-500 block">Watched {new Date(movie.watchedAt || '').toLocaleDateString()}</span>
-                        {(movie as any).userRating && (
-                          <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-[#E8FF00]/10 text-[#E8FF00] border border-[#E8FF00]/20">
-                            ★ {(movie as any).userRating}/5
-                          </span>
-                        )}
+                      {/* Hover actions */}
+                      <div className="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center gap-3">
+                        <Link
+                          href={`/movie/${movie.movieId}`}
+                          className="p-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded-full text-black transition-colors"
+                          title="View details"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Link>
+                        <button
+                          onClick={() => handleRemoveWatchlist(movie.movieId)}
+                          className="p-2 bg-red-500 hover:bg-red-600 rounded-full text-white transition-colors cursor-pointer"
+                          title="Remove from watchlist"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
-
-                      {(movie as any).reviewContent && (
-                        <p className="text-[10px] text-gray-300 bg-black/30 p-1.5 rounded border border-white/5 mt-1.5 italic line-clamp-2">
-                          &ldquo;{(movie as any).reviewContent}&rdquo;
-                        </p>
-                      )}
-                      
-                      <button
-                        onClick={() => handleRemoveWatched(movie.movieId)}
-                        className="mt-2 text-[10px] font-semibold text-red-400 hover:text-red-300 transition-colors flex items-center gap-1 cursor-pointer opacity-0 group-hover/diary:opacity-100"
-                      >
-                        <Trash2 className="w-3 h-3" /> Remove Log
-                      </button>
+                    </div>
+                    <div className="p-3">
+                      <h3 className="text-xs font-bold text-white line-clamp-1 leading-tight group-hover:text-[#E8FF00] transition-colors">{movie.title}</h3>
                     </div>
                   </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-16 bg-white/5 border border-white/10 rounded-lg flex flex-col justify-center items-center">
-              <span className="text-4xl mb-2 opacity-30">👁</span>
-              <p className="text-sm text-gray-500">No movies watched yet.</p>
-            </div>
-          )}
-        </div>
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-20 bg-white/5 border border-white/10 rounded-lg flex flex-col justify-center items-center">
+                <span className="text-4xl mb-2 opacity-30">🎬</span>
+                <p className="text-sm text-gray-500">Your watchlist is currently empty.</p>
+                <Link href="/" className="text-xs text-[#E8FF00] hover:underline mt-2">Explore Trending Movies</Link>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* ── Social Account Settings ──────────────────────────────────── */}
-      <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-16 space-y-6">
-        <div className="flex items-center gap-3 border-b border-white/5 pb-3">
-          <span className="text-[#E8FF00] text-lg">🔗</span>
-          <div>
-            <h2 className="text-lg font-bold">Link Your Accounts</h2>
-            <p className="text-[10px] text-gray-500 uppercase tracking-wider">Paste your handles — links are auto-generated</p>
-          </div>
-        </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {/* Instagram */}
-          <div className="bg-[#181818] border border-white/5 rounded-lg p-4 space-y-3 hover:border-white/10 transition-colors">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">📸</span>
-              <span className="text-sm font-bold text-white">Instagram</span>
-            </div>
-            <input
-              type="text"
-              placeholder="your_handle"
-              value={socialLinks.instagram}
-              onChange={(e) => setSocialLinks(prev => ({ ...prev, instagram: e.target.value }))}
-              className="w-full bg-black/30 border border-white/5 focus:border-[#E8FF00]/50 px-3 py-2 text-sm text-white placeholder-white/20 outline-none transition-colors rounded"
-            />
-            {socialLinks.instagram && (
-              <a href={`https://instagram.com/${socialLinks.instagram}`} target="_blank" rel="noopener noreferrer"
-                className="text-[10px] text-[#E8FF00]/70 hover:text-[#E8FF00] transition-colors block truncate">
-                ↗ instagram.com/{socialLinks.instagram}
-              </a>
-            )}
-          </div>
-
-          {/* X / Twitter */}
-          <div className="bg-[#181818] border border-white/5 rounded-lg p-4 space-y-3 hover:border-white/10 transition-colors">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">𝕏</span>
-              <span className="text-sm font-bold text-white">X / Twitter</span>
-            </div>
-            <input
-              type="text"
-              placeholder="your_handle"
-              value={socialLinks.twitter}
-              onChange={(e) => setSocialLinks(prev => ({ ...prev, twitter: e.target.value }))}
-              className="w-full bg-black/30 border border-white/5 focus:border-[#E8FF00]/50 px-3 py-2 text-sm text-white placeholder-white/20 outline-none transition-colors rounded"
-            />
-            {socialLinks.twitter && (
-              <a href={`https://twitter.com/${socialLinks.twitter}`} target="_blank" rel="noopener noreferrer"
-                className="text-[10px] text-[#E8FF00]/70 hover:text-[#E8FF00] transition-colors block truncate">
-                ↗ twitter.com/{socialLinks.twitter}
-              </a>
-            )}
-          </div>
-
-          {/* Reddit */}
-          <div className="bg-[#181818] border border-white/5 rounded-lg p-4 space-y-3 hover:border-white/10 transition-colors">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🤖</span>
-              <span className="text-sm font-bold text-white">Reddit</span>
-            </div>
-            <input
-              type="text"
-              placeholder="u/your_username"
-              value={socialLinks.reddit}
-              onChange={(e) => setSocialLinks(prev => ({ ...prev, reddit: e.target.value }))}
-              className="w-full bg-black/30 border border-white/5 focus:border-[#E8FF00]/50 px-3 py-2 text-sm text-white placeholder-white/20 outline-none transition-colors rounded"
-            />
-            {socialLinks.reddit && (
-              <a href={`https://reddit.com/user/${socialLinks.reddit.replace('u/', '')}`} target="_blank" rel="noopener noreferrer"
-                className="text-[10px] text-[#E8FF00]/70 hover:text-[#E8FF00] transition-colors block truncate">
-                ↗ reddit.com/user/{socialLinks.reddit.replace('u/', '')}
-              </a>
-            )}
-          </div>
-
-          {/* Letterboxd */}
-          <div className="bg-[#181818] border border-white/5 rounded-lg p-4 space-y-3 hover:border-white/10 transition-colors">
-            <div className="flex items-center gap-2">
-              <svg viewBox="0 0 50 20" className="h-4 w-8"><circle cx="10" cy="10" r="9" fill="#FF8000"/><circle cx="25" cy="10" r="9" fill="#00C030"/><circle cx="40" cy="10" r="9" fill="#00B0EA"/></svg>
-              <span className="text-sm font-bold text-white">Letterboxd</span>
-            </div>
-            <input
-              type="text"
-              placeholder="your_username"
-              value={socialLinks.letterboxd}
-              onChange={(e) => setSocialLinks(prev => ({ ...prev, letterboxd: e.target.value }))}
-              className="w-full bg-black/30 border border-white/5 focus:border-[#E8FF00]/50 px-3 py-2 text-sm text-white placeholder-white/20 outline-none transition-colors rounded"
-            />
-            {socialLinks.letterboxd && (
-              <a href={`https://letterboxd.com/${socialLinks.letterboxd}`} target="_blank" rel="noopener noreferrer"
-                className="text-[10px] text-[#E8FF00]/70 hover:text-[#E8FF00] transition-colors block truncate">
-                ↗ letterboxd.com/{socialLinks.letterboxd}
-              </a>
-            )}
-          </div>
-
-          {/* Facebook */}
-          <div className="bg-[#181818] border border-white/5 rounded-lg p-4 space-y-3 hover:border-white/10 transition-colors">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">👤</span>
-              <span className="text-sm font-bold text-white">Facebook</span>
-            </div>
-            <input
-              type="text"
-              placeholder="your.page"
-              value={socialLinks.facebook}
-              onChange={(e) => setSocialLinks(prev => ({ ...prev, facebook: e.target.value }))}
-              className="w-full bg-black/30 border border-white/5 focus:border-[#E8FF00]/50 px-3 py-2 text-sm text-white placeholder-white/20 outline-none transition-colors rounded"
-            />
-            {socialLinks.facebook && (
-              <a href={`https://facebook.com/${socialLinks.facebook}`} target="_blank" rel="noopener noreferrer"
-                className="text-[10px] text-[#E8FF00]/70 hover:text-[#E8FF00] transition-colors block truncate">
-                ↗ facebook.com/{socialLinks.facebook}
-              </a>
-            )}
-          </div>
-
-          {/* Preferred Region / Country Setting */}
-          <div className="bg-[#181818] border border-[#E8FF00]/20 rounded-lg p-4 space-y-3 hover:border-[#E8FF00]/40 transition-colors">
-            <div className="flex items-center gap-2">
-              <span className="text-lg">🌐</span>
-              <span className="text-sm font-bold text-[#E8FF00]">Default Region</span>
-            </div>
-            <select
-              value={preferredCountry}
-              onChange={(e) => setPreferredCountry(e.target.value)}
-              className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00]/50 px-3 py-2 text-sm text-white outline-none transition-colors rounded cursor-pointer"
-            >
-              <option value="IN" className="bg-[#181818] text-white">🇮🇳 India</option>
-              <option value="US" className="bg-[#181818] text-white">🇺🇸 United States</option>
-              <option value="GB" className="bg-[#181818] text-white">🇬🇧 United Kingdom</option>
-              <option value="CA" className="bg-[#181818] text-white">🇨🇦 Canada</option>
-              <option value="AU" className="bg-[#181818] text-white">🇦🇺 Australia</option>
-              <option value="DE" className="bg-[#181818] text-white">🇩🇪 Germany</option>
-              <option value="FR" className="bg-[#181818] text-white">🇫🇷 France</option>
-              <option value="ES" className="bg-[#181818] text-white">🇪🇸 Spain</option>
-              <option value="IT" className="bg-[#181818] text-white">🇮🇹 Italy</option>
-              <option value="BR" className="bg-[#181818] text-white">🇧🇷 Brazil</option>
-              <option value="JP" className="bg-[#181818] text-white">🇯🇵 Japan</option>
-            </select>
-            <p className="text-[10px] text-gray-400">Sets your preferred streaming & ticketing country globally</p>
-          </div>
-        </div>
-
-        <button
-          onClick={() => {
-            localStorage.setItem('cultpop_user_country', preferredCountry);
-            localStorage.setItem('cultpop_social_links', JSON.stringify(socialLinks));
-            window.dispatchEvent(new Event('storage'));
-            setSocialSaved(true);
-            setTimeout(() => setSocialSaved(false), 2000);
-          }}
-          className="px-6 py-2.5 bg-[#E8FF00] text-black font-bold text-sm uppercase tracking-wider rounded hover:bg-[#E8FF00]/90 transition-colors cursor-pointer"
-        >
-          {socialSaved ? '✓ Saved!' : 'Save Settings'}
-        </button>
-      </div>
 
       {/* Actor Detail Biography Modal */}
       {selectedActorId && (

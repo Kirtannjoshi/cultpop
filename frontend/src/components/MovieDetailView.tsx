@@ -353,7 +353,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       <div className="max-w-6xl mx-auto px-6 lg:px-12 -mt-20 md:-mt-48 relative z-10 pb-20">
         <div className="flex flex-col md:flex-row gap-8">
           {displayPoster && (
-            <div className="flex-shrink-0 w-48 md:w-64 flex flex-col gap-4">
+            <div className="flex-shrink-0 w-full max-w-md mx-auto md:mx-0 md:w-64 flex flex-col gap-4">
               <div className="border border-white/10 shadow-2xl shadow-black/50 overflow-hidden bg-white/5 aspect-[2/3]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
@@ -508,12 +508,6 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               return (
                 <div className="flex flex-wrap items-center gap-4 mt-2">
                   <div className="flex flex-wrap gap-3">
-                    <button
-                      onClick={() => setShowModal(true)}
-                      className="px-6 py-3 bg-[#E8FF00] text-[#111111] font-bold text-sm uppercase tracking-wider hover:bg-[#E8FF00]/90 transition-colors cursor-pointer"
-                    >
-                      ▶ Play
-                    </button>
                     {trailerId && (
                       <button
                         onClick={() => setShowTrailerModal(true)}
@@ -618,7 +612,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 : 'border-transparent text-white/40 hover:text-white'
             }`}
           >
-            Sutra Feed
+            Feed
           </button>
         </div>
 

@@ -121,8 +121,8 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
     const isRecentRelease = releaseYear ? (currentYear - releaseYear <= 1) : false;
 
     return (
-        <div className="bg-[#181818] rounded-xl p-5 border border-white/5 space-y-5 shadow-xl relative overflow-hidden group">
-            <div className="flex items-center justify-between gap-2 relative z-10">
+        <div className="bg-[#181818] rounded-xl p-4 sm:p-5 border border-white/5 space-y-5 shadow-xl relative overflow-hidden group">
+            <div className="flex flex-wrap items-center justify-between gap-2 relative z-10">
                 <h3 className="text-sm font-bold text-white flex items-center gap-1.5 flex-shrink-0">
                     <MonitorPlay className="w-4 h-4 text-[#E8FF00]" />
                     <span>Where to Watch</span>
