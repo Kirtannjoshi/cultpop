@@ -1,4 +1,5 @@
 import { MovieDetailView } from '@/components/MovieDetailView';
+import { API_URL } from '../../../lib/config';
 
 interface Movie {
   id: number;
@@ -14,7 +15,7 @@ interface Movie {
 
 async function getMovie(id: string): Promise<Movie | null> {
   try {
-    const res = await fetch(`http://localhost:5000/api/movies/${id}`, {
+    const res = await fetch(`${API_URL}/api/movies/${id}`, {
       cache: 'no-store'
     });
     if (!res.ok) return null;

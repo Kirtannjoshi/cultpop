@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { API_URL } from '../../../lib/config';
 
 // --- Inline SVG Social Icons (no external image deps) ---
 
@@ -64,7 +65,7 @@ export default function PersonPage() {
     async function fetchActor() {
       setLoading(true);
       try {
-        const res = await fetch(`http://localhost:5000/api/person/${id}`);
+        const res = await fetch(`${API_URL}/api/person/${id}`);
         if (res.ok) {
           const data = await res.json();
           setActorDetails(data);

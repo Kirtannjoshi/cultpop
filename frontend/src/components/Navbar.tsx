@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
+import { API_URL } from '../lib/config';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -33,7 +34,7 @@ export function Navbar() {
     if (!token) return;
 
     try {
-      const wlRes = await fetch('http://localhost:5000/api/watchlist', {
+      const wlRes = await fetch(`${API_URL}/api/watchlist`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (wlRes.status === 401) {
@@ -44,7 +45,7 @@ export function Navbar() {
         const wlData = await wlRes.json();
         setStats((prev: any) => ({ ...prev, watchlist: wlData.length }));
       }
-      const dyRes = await fetch('http://localhost:5000/api/diary', {
+      const dyRes = await fetch(`${API_URL}/api/diary`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (dyRes.status === 401) {
@@ -56,7 +57,7 @@ export function Navbar() {
         setDiaryLog(dyData);
         setStats((prev: any) => ({ ...prev, watched: dyData.length }));
       }
-      const rvRes = await fetch('http://localhost:5000/api/reviews');
+      const rvRes = await fetch(`${API_URL}/api/reviews`);
       if (rvRes.ok) {
         const rvData = await rvRes.json();
         setStats((prev: any) => ({ ...prev, reviews: rvData.length || 0 }));
@@ -104,8 +105,8 @@ export function Navbar() {
     setAuthError(null);
 
     const url = isSignUp 
-      ? 'http://localhost:5000/api/auth/signup' 
-      : 'http://localhost:5000/api/auth/login';
+      ? `${API_URL}/api/auth/signup` 
+      : `${API_URL}/api/auth/login`;
 
     const body = isSignUp 
       ? { username: usernameInput.trim(), email: emailInput.trim(), password: passwordInput }

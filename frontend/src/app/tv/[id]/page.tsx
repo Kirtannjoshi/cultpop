@@ -1,4 +1,5 @@
 import { MovieDetailView } from '@/components/MovieDetailView';
+import { API_URL } from '../../../lib/config';
 
 interface TvShow {
   id: number;
@@ -20,7 +21,7 @@ interface TvShow {
 
 async function getTvShow(id: string): Promise<TvShow | null> {
   try {
-    const res = await fetch(`http://localhost:5000/api/tv/${id}`, {
+    const res = await fetch(`${API_URL}/api/tv/${id}`, {
       cache: 'no-store'
     });
     if (!res.ok) return null;

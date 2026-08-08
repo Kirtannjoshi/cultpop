@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { MovieCard } from '@/components/MovieCard';
+import { API_URL } from '../../lib/config';
 
 interface Media {
   id: number;
@@ -52,8 +53,8 @@ function SearchContent() {
       setLoadingTrending(true);
       try {
         const [movRes, tvRes] = await Promise.all([
-          fetch('http://localhost:5000/api/movies/trending'),
-          fetch('http://localhost:5000/api/tv/trending'),
+          fetch(`${API_URL}/api/movies/trending`),
+          fetch(`${API_URL}/api/tv/trending`),
         ]);
         const movData = movRes.ok ? await movRes.json() : { results: [] };
         const tvData = tvRes.ok ? await tvRes.json() : { results: [] };
@@ -73,7 +74,7 @@ function SearchContent() {
     setSearched(true);
     setGenreLabel(MOVIE_GENRES[genreId] || TV_GENRES[genreId] || 'Genre');
     try {
-      const res = await fetch(`http://localhost:5000/api/discover?genre=${genreId}`);
+      const res = await fetch(`${API_URL}/api/discover?genre=${genreId}`);
       const data = await res.json();
       setResults(data.results || []);
     } catch {
@@ -93,7 +94,7 @@ function SearchContent() {
     setSearched(true);
     setGenreLabel('');
     try {
-      const res = await fetch(`http://localhost:5000/api/search?q=${encodeURIComponent(q)}`);
+      const res = await fetch(`${API_URL}/api/search?q=${encodeURIComponent(q)}`);
       const data = await res.json();
       setResults(data.results || []);
     } catch {

@@ -7,6 +7,7 @@ import { SourceModal } from './SourceModal';
 import { VideoPlayer } from './VideoPlayer';
 import WhereToWatch from './WhereToWatch';
 import SutraFeed from './SutraFeed';
+import { API_URL } from '../lib/config';
 
 interface Movie {
   id: number;
@@ -52,7 +53,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   const fetchReviews = async () => {
     try {
-      const res = await fetch(`http://localhost:5000/api/reviews/${movie.id}`);
+      const res = await fetch(`${API_URL}/api/reviews/${movie.id}`);
       if (res.ok) {
         const data = await res.json();
         setReviews(data);
@@ -67,7 +68,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       const token = localStorage.getItem('cultpop_token');
       if (!token) return;
       try {
-        const res = await fetch(`http://localhost:5000/api/watchlist/check/${movie.id}`, {
+        const res = await fetch(`${API_URL}/api/watchlist/check/${movie.id}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
@@ -81,7 +82,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     async function fetchCredits() {
       try {
         const apiBase = isTv ? 'tv' : 'movies';
-        const res = await fetch(`http://localhost:5000/api/${apiBase}/${movie.id}/credits`);
+        const res = await fetch(`${API_URL}/api/${apiBase}/${movie.id}/credits`);
         if (res.ok) {
           const data = await res.json();
           setCredits(data);
@@ -93,7 +94,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     async function fetchTrailer() {
       try {
         const apiBase = isTv ? 'tv' : 'movies';
-        const res = await fetch(`http://localhost:5000/api/${apiBase}/${movie.id}/videos`);
+        const res = await fetch(`${API_URL}/api/${apiBase}/${movie.id}/videos`);
         if (res.ok) {
           const data = await res.json();
           const official = data.results?.find((v: any) => v.type === 'Trailer' && v.site === 'YouTube');
@@ -111,7 +112,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       const token = localStorage.getItem('cultpop_token');
       if (!token) return;
       try {
-        const res = await fetch(`http://localhost:5000/api/diary/check/${movie.id}`, {
+        const res = await fetch(`${API_URL}/api/diary/check/${movie.id}`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
@@ -168,7 +169,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     setWatchedLoading(true);
     try {
       if (isWatched) {
-        const res = await fetch(`http://localhost:5000/api/diary/${movie.id}`, {
+        const res = await fetch(`${API_URL}/api/diary/${movie.id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -176,7 +177,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
           setIsWatched(false);
         }
       } else {
-        const res = await fetch('http://localhost:5000/api/diary', {
+        const res = await fetch(`${API_URL}/api/diary`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -220,7 +221,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
     setSubmittingReview(true);
     try {
-      const res = await fetch('http://localhost:5000/api/reviews', {
+      const res = await fetch(`${API_URL}/api/reviews`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -239,7 +240,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
         // Automatically log movie into user's Diary Log upon review submission with attached review
         try {
-          const diaryRes = await fetch('http://localhost:5000/api/diary', {
+          const diaryRes = await fetch(`${API_URL}/api/diary`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -280,7 +281,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     setWatchlistLoading(true);
     try {
       if (isWatchlisted) {
-        const res = await fetch(`http://localhost:5000/api/watchlist/${movie.id}`, {
+        const res = await fetch(`${API_URL}/api/watchlist/${movie.id}`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -288,7 +289,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
           setIsWatchlisted(false);
         }
       } else {
-        const res = await fetch('http://localhost:5000/api/watchlist', {
+        const res = await fetch(`${API_URL}/api/watchlist`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

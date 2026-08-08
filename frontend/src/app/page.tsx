@@ -1,9 +1,10 @@
 import { MovieGrid } from '@/components/MovieGrid';
 import { PersonalizedRecommendations } from '@/components/PersonalizedRecommendations';
+import { API_URL } from '../lib/config';
 
 async function getTrendingMovies() {
   try {
-    const res = await fetch('http://localhost:5000/api/movies/trending', {
+    const res = await fetch(`${API_URL}/api/movies/trending`, {
       cache: 'no-store'
     });
     if (!res.ok) return [];
@@ -17,7 +18,7 @@ async function getTrendingMovies() {
 
 async function getNewReleases() {
   try {
-    const res = await fetch('http://localhost:5000/api/movies/new-releases', {
+    const res = await fetch(`${API_URL}/api/movies/new-releases`, {
       cache: 'no-store'
     });
     if (!res.ok) return [];

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { MovieGrid } from '@/components/MovieGrid';
+import { API_URL } from '../../lib/config';
 
 interface Movie {
   id: number;
@@ -33,7 +34,7 @@ export default function WatchlistPage() {
         return;
       }
       try {
-        const res = await fetch('http://localhost:5000/api/watchlist', {
+        const res = await fetch(`${API_URL}/api/watchlist`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {

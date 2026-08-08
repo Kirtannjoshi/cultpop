@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Film, Calendar, Trash2, Shield, Eye } from 'lucide-react';
+import { API_URL } from '../../lib/config';
 
 interface Movie {
   movieId: number;
@@ -42,14 +43,14 @@ export default function ProfilePage() {
     setLoading(true);
     const token = localStorage.getItem('cultpop_token');
     try {
-      const wlRes = await fetch('http://localhost:5000/api/watchlist', {
+      const wlRes = await fetch(`${API_URL}/api/watchlist`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (wlRes.ok) {
         const wlData = await wlRes.json();
         setWatchlist(wlData);
       }
-      const dyRes = await fetch('http://localhost:5000/api/diary', {
+      const dyRes = await fetch(`${API_URL}/api/diary`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (dyRes.ok) {
@@ -111,7 +112,7 @@ export default function ProfilePage() {
     async function fetchActor() {
       setActorLoading(true);
       try {
-        const res = await fetch(`http://localhost:5000/api/person/${selectedActorId}`);
+        const res = await fetch(`${API_URL}/api/person/${selectedActorId}`);
         if (res.ok) {
           const data = await res.json();
           setActorDetails(data);
@@ -128,7 +129,7 @@ export default function ProfilePage() {
   const handleRemoveWatchlist = async (movieId: number) => {
     const token = localStorage.getItem('cultpop_token');
     try {
-      const res = await fetch(`http://localhost:5000/api/watchlist/${movieId}`, {
+      const res = await fetch(`${API_URL}/api/watchlist/${movieId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -144,7 +145,7 @@ export default function ProfilePage() {
   const handleRemoveWatched = async (movieId: number) => {
     const token = localStorage.getItem('cultpop_token');
     try {
-      const res = await fetch(`http://localhost:5000/api/diary/${movieId}`, {
+      const res = await fetch(`${API_URL}/api/diary/${movieId}`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });

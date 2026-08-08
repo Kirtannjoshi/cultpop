@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import { API_URL } from '../lib/config';
 
 interface Movie {
   id: number;
@@ -36,7 +37,7 @@ export function PersonalizedRecommendations() {
       let baseMovieId = null;
       let matchedTitle = '';
       
-      const dyRes = await fetch('http://localhost:5000/api/diary', {
+      const dyRes = await fetch(`${API_URL}/api/diary`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (dyRes.ok) {
@@ -48,7 +49,7 @@ export function PersonalizedRecommendations() {
       }
 
       if (!baseMovieId) {
-        const wlRes = await fetch('http://localhost:5000/api/watchlist', {
+        const wlRes = await fetch(`${API_URL}/api/watchlist`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (wlRes.ok) {
@@ -62,7 +63,7 @@ export function PersonalizedRecommendations() {
 
       if (baseMovieId) {
         // Fetch base movie details to discover its genres
-        const detailsRes = await fetch(`http://localhost:5000/api/movies/${baseMovieId}`);
+        const detailsRes = await fetch(`${API_URL}/api/movies/${baseMovieId}`);
         if (detailsRes.ok) {
           const details = await detailsRes.json();
           if (details.genres && details.genres.length > 0) {
@@ -70,7 +71,7 @@ export function PersonalizedRecommendations() {
             setGenreName(firstGenre.name);
             setBaseMovieTitle(matchedTitle);
 
-            const discoverRes = await fetch(`http://localhost:5000/api/discover?genre=${firstGenre.id}`);
+            const discoverRes = await fetch(`${API_URL}/api/discover?genre=${firstGenre.id}`);
             if (discoverRes.ok) {
               const discoverData = await discoverRes.json();
               setGenreRecommendations(discoverData.results || []);
@@ -87,7 +88,7 @@ export function PersonalizedRecommendations() {
         
         // We limit to fetching the first 2 followed actors to ensure fast page loads
         for (const actor of followed.slice(0, 2)) {
-          const personRes = await fetch(`http://localhost:5000/api/person/${actor.id}`);
+          const personRes = await fetch(`${API_URL}/api/person/${actor.id}`);
           if (personRes.ok) {
             const personData = await personRes.json();
             const castCredits = personData.movie_credits?.cast || [];

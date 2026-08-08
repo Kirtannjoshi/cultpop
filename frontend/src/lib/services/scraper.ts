@@ -1,4 +1,5 @@
 import { AvailabilityData } from '@/types/sutra';
+import { API_URL } from '../config';
 
 export interface ScrapedResult {
     source: 'reddit' | 'news' | 'youtube' | 'deviantart';
@@ -16,7 +17,7 @@ export interface ScrapedResult {
 }
 
 class ScraperService {
-    private readonly BACKEND_URL = 'http://localhost:5000/api/scraper';
+    private readonly BACKEND_URL = `${API_URL}/api/scraper`;
 
     async searchWeb(query: string, type: 'all' | 'reddit' | 'news' | 'youtube' | 'art' = 'all'): Promise<ScrapedResult[]> {
         try {
