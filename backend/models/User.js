@@ -23,7 +23,14 @@ const UserSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now
+  },
+  // Genre affinity map: { "28": 12, "878": 8 } = watched 12 Action, 8 Sci-Fi movies
+  genreAffinities: {
+    type: Map,
+    of: Number,
+    default: {}
   }
 });
 
 module.exports = mongoose.model('User', UserSchema);
+

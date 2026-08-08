@@ -36,10 +36,18 @@ const DiarySchema = new mongoose.Schema({
   },
   reviewContent: {
     type: String
-  }
+  },
+  // Genre data stored for affinity calculation (e.g. [{ id: 28, name: "Action" }])
+  genres: [
+    {
+      id: { type: Number },
+      name: { type: String }
+    }
+  ]
 });
 
 // Enforce unique log entry per user per movie
 DiarySchema.index({ userId: 1, movieId: 1 }, { unique: true });
 
 module.exports = mongoose.model('Diary', DiarySchema);
+

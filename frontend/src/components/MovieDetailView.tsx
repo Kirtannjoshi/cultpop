@@ -40,6 +40,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   const [trailerId, setTrailerId] = useState<string | null>(null);
   const [showTrailerModal, setShowTrailerModal] = useState(false);
   const [hasStreaming, setHasStreaming] = useState<boolean | null>(null);
+  // Personalised poster: re-fetched on mount with JWT so affinity engine can select artwork
+  const [personalizedPosterPath, setPersonalizedPosterPath] = useState<string | null>(null);
 
   const [currentUser, setCurrentUser] = useState<{ username: string; avatar: string } | null>(null);
   const [followedActors, setFollowedActors] = useState<any[]>([]);
@@ -65,6 +67,23 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       console.error('Failed to fetch reviews:', err);
     }
   };
+
+  // Fetch personalised poster on client mount (sends JWT so backend can apply genre affinity)
+  useEffect(() => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token || !movie.id) return;
+    const apiBase = movie.isTv ? 'tv' : 'movies';
+    fetch(`${API_URL}/api/${apiBase}/${movie.id}`, {
+      headers: { 'Authorization': `Bearer ${token}` }
+    })
+      .then(r => r.ok ? r.json() : null)
+      .then(data => {
+        if (data?.poster_path) {
+          setPersonalizedPosterPath(data.poster_path);
+        }
+      })
+      .catch(() => {});
+  }, [movie.id, movie.isTv]);
 
   useEffect(() => {
     async function checkWatchlist() {
@@ -191,7 +210,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             title: movie.title,
             poster_path: movie.poster_path,
             vote_average: movie.vote_average,
-            release_date: movie.release_date
+            release_date: movie.release_date,
+            genres: movie.genres || []
           })
         });
         if (res.ok) {
@@ -256,7 +276,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               vote_average: movie.vote_average,
               release_date: movie.release_date,
               userRating: userRating,
-              reviewContent: finalContent
+              reviewContent: finalContent,
+              genres: movie.genres || []
             })
           });
           if (diaryRes.ok) {
@@ -321,8 +342,10 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   const displayBackdrop = movie.backdrop_path
     ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}`
     : null;
-  const displayPoster = movie.poster_path
-    ? `https://image.tmdb.org/t/p/w500${movie.poster_path}`
+  // Use personalizedPosterPath (from client-side JWT fetch with genre affinity) when available
+  const activePosterPath = personalizedPosterPath || movie.poster_path;
+  const displayPoster = activePosterPath
+    ? `https://image.tmdb.org/t/p/w500${activePosterPath}`
     : null;
 
   return (

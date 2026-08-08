@@ -128,8 +128,80 @@ app.get('/api/movies/trending', async (req, res) => {
   }
 });
 
+// ─── Poster Genre Affinity Engine ─────────────────────────────────────────────
+
+// Maps TMDB genre IDs to visual archetype keywords that inform poster selection.
+// TMDB doesn't tag individual posters by content, so we use vote_count as the
+// quality signal: high vote_count = widely-seen, likely a canonical artwork.
+// For matched genres, we prefer textless posters (iso_639_1 === null) for
+// cinematic quality, then fall back to en posters, then any poster.
+const GENRE_POSTER_PREFERENCE = {
+  28:    'action',      // Action
+  12:    'adventure',   // Adventure
+  16:    'animation',   // Animation
+  35:    'comedy',      // Comedy
+  80:    'crime',       // Crime
+  99:    'documentary', // Documentary
+  18:    'drama',       // Drama
+  10751: 'family',      // Family
+  14:    'fantasy',     // Fantasy
+  36:    'history',     // History
+  27:    'horror',      // Horror
+  10402: 'music',       // Music
+  9648:  'mystery',     // Mystery
+  10749: 'romance',     // Romance
+  878:   'scifi',       // Science Fiction
+  10770: 'tvmovie',     // TV Movie
+  53:    'thriller',    // Thriller
+  10752: 'war',         // War
+  37:    'western',     // Western
+};
+
+/**
+ * Selects the best poster for a movie given the user's top genre affinity.
+ *
+ * Strategy:
+ * 1. If user has a top genre AND the movie shares that genre:
+ *    → Prefer textless (null language) high-voted posters — cinematic quality
+ *    → Fall back to English high-voted posters
+ * 2. Otherwise (no auth / genre mismatch):
+ *    → Pick the globally highest vote_count poster (crowd-confirmed best artwork)
+ * 3. Final fallback: first poster in list, then the original poster_path.
+ *
+ * @param {Array}  posters        - Array of TMDB poster objects
+ * @param {Array}  movieGenres    - Array of { id, name } genre objects for this movie
+ * @param {string|null} topGenreId - The user's most-watched genre id (as string)
+ * @param {string} fallbackPosterPath - The default poster_path from TMDB details
+ * @returns {string} - The winning file_path for the selected poster
+ */
+const selectPosterByGenreAffinity = (posters, movieGenres, topGenreId, fallbackPosterPath) => {
+  if (!posters || posters.length === 0) return fallbackPosterPath;
+  if (posters.length === 1) return posters[0].file_path;
+
+  const movieGenreIds = new Set((movieGenres || []).map(g => String(g.id)));
+  const userSharesGenre = topGenreId && movieGenreIds.has(String(topGenreId));
+
+  if (userSharesGenre) {
+    // Tier 1: textless (null language) poster with highest vote_count
+    const textlessPosters = posters.filter(p => p.iso_639_1 === null);
+    if (textlessPosters.length > 0) {
+      return textlessPosters.sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0))[0].file_path;
+    }
+    // Tier 2: English poster with highest vote_count
+    const enPosters = posters.filter(p => p.iso_639_1 === 'en');
+    if (enPosters.length > 0) {
+      return enPosters.sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0))[0].file_path;
+    }
+  }
+
+  // Default: globally highest vote_count poster (best crowd-approved artwork)
+  const sorted = [...posters].sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0));
+  return sorted[0].file_path || fallbackPosterPath;
+};
+
 // Unified Movie Details Fetcher with Theatrical Override Logic
-const getUnifiedMovieDetails = async (movieId) => {
+// topGenreId: optional TMDB genre id string derived from user's genreAffinities map
+const getUnifiedMovieDetails = async (movieId, topGenreId = null) => {
   const [detailsRes, providersRes] = await Promise.all([
     axios.get(`${TMDB_BASE_URL}/movie/${movieId}`, {
       headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
@@ -165,12 +237,14 @@ const getUnifiedMovieDetails = async (movieId) => {
     }
   }
 
-  // Dynamic Poster Engine: Randomly select an alternative poster artwork from the TMDB posters list
-  let selectedPoster = movie.poster_path;
-  if (movie.images && movie.images.posters && movie.images.posters.length > 0) {
-    const randomIndex = Math.floor(Math.random() * movie.images.posters.length);
-    selectedPoster = movie.images.posters[randomIndex].file_path;
-  }
+  // Dynamic Poster Engine: Select best artwork using genre affinity (or highest vote_count fallback)
+  const allPosters = movie.images?.posters || [];
+  const selectedPoster = selectPosterByGenreAffinity(
+    allPosters,
+    movie.genres || [],
+    topGenreId,
+    movie.poster_path
+  );
 
   // Extract Indian Release Date
   let indianReleaseDate = movie.release_date;
@@ -265,6 +339,7 @@ const getUnifiedMovieDetails = async (movieId) => {
 };
 
 // Movie Details by ID (Unified endpoint)
+// Accepts optional Authorization header — if valid JWT, personalises poster via genre affinity.
 app.get('/api/movies/:id', async (req, res) => {
   const { id } = req.params;
 
@@ -275,8 +350,32 @@ app.get('/api/movies/:id', async (req, res) => {
     return res.status(404).json({ error: 'Movie not found in mock data' });
   }
 
+  // Optional auth: derive topGenreId from user's watch history for poster personalisation
+  let topGenreId = null;
+  const authHeader = req.headers['authorization'];
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    try {
+      const token = authHeader.split(' ')[1];
+      const decoded = jwt.verify(token, JWT_SECRET);
+      const user = await User.findById(decoded.id).select('genreAffinities');
+      if (user && user.genreAffinities && user.genreAffinities.size > 0) {
+        // Find the genre with the highest watch count
+        let maxCount = 0;
+        user.genreAffinities.forEach((count, genreId) => {
+          if (count > maxCount) {
+            maxCount = count;
+            topGenreId = genreId;
+          }
+        });
+      }
+    } catch {
+      // Token invalid/expired — proceed without personalisation (no error response)
+      topGenreId = null;
+    }
+  }
+
   try {
-    const data = await getUnifiedMovieDetails(id);
+    const data = await getUnifiedMovieDetails(id, topGenreId);
     res.json(data);
   } catch (error) {
     console.error(`TMDB unified details movie ${id} error: ${error.message}`);
@@ -761,8 +860,9 @@ app.get('/api/diary/check/:movieId', auth, async (req, res) => {
 });
 
 // Add or Update in diary log for authenticated user
+// Also increments genreAffinities on the User document for poster personalisation
 app.post('/api/diary', auth, async (req, res) => {
-  const { movieId, title, poster_path, vote_average, release_date, userRating, reviewContent } = req.body;
+  const { movieId, title, poster_path, vote_average, release_date, userRating, reviewContent, genres } = req.body;
   if (!movieId || !title) {
     return res.status(400).json({ error: 'movieId and title are required' });
   }
@@ -770,6 +870,7 @@ app.post('/api/diary', auth, async (req, res) => {
     const idNum = parseInt(movieId);
     let item = await Diary.findOne({ userId: req.user.id, movieId: idNum });
     if (item) {
+      // Updating existing diary entry — don't re-count genre affinities
       item.username = req.user.username;
       if (userRating !== undefined) item.userRating = userRating;
       if (reviewContent) item.reviewContent = reviewContent;
@@ -777,6 +878,8 @@ app.post('/api/diary', auth, async (req, res) => {
       await item.save();
       return res.json({ success: true, item, updated: true });
     }
+
+    // New diary entry — store genres and update user's affinity map
     item = new Diary({
       userId: req.user.id,
       movieId: idNum,
@@ -786,9 +889,24 @@ app.post('/api/diary', auth, async (req, res) => {
       release_date,
       username: req.user.username,
       userRating,
-      reviewContent
+      reviewContent,
+      genres: Array.isArray(genres) ? genres : []
     });
     await item.save();
+
+    // Atomically increment genre affinities: e.g. { "genreAffinities.28": 1, "genreAffinities.878": 1 }
+    if (Array.isArray(genres) && genres.length > 0) {
+      const genreIncrements = {};
+      for (const g of genres) {
+        if (g && g.id) {
+          genreIncrements[`genreAffinities.${g.id}`] = 1;
+        }
+      }
+      if (Object.keys(genreIncrements).length > 0) {
+        await User.findByIdAndUpdate(req.user.id, { $inc: genreIncrements });
+      }
+    }
+
     res.json({ success: true, item });
   } catch (error) {
     console.error('Error saving to diary log:', error.message);
