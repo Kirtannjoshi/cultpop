@@ -83,18 +83,45 @@ app.get('/api/movies/new-releases', async (req, res) => {
   }
 });
 
-// Trending Movies
+// Trending Movies (Global & Regional Blend)
 app.get('/api/movies/trending', async (req, res) => {
   if (!USE_LIVE_API) {
     return res.json({ results: MOCK_MOVIES, source: 'mock' });
   }
   try {
     const page = req.query.page || 1;
-    const response = await axios.get(`${TMDB_BASE_URL}/trending/movie/day`, {
-      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
-      params: { page }
+    const [globalRes, regionalRes] = await Promise.all([
+      axios.get(`${TMDB_BASE_URL}/trending/movie/week`, {
+        headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+        params: { page }
+      }),
+      axios.get(`${TMDB_BASE_URL}/discover/movie`, {
+        headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+        params: {
+          region: 'IN',
+          with_original_language: 'hi|gu|ta|te|ml',
+          sort_by: 'popularity.desc',
+          page
+        }
+      })
+    ]);
+
+    const globalMovies = globalRes.data.results || [];
+    const regionalMovies = regionalRes.data.results || [];
+
+    const blended = [];
+    const maxLen = Math.max(globalMovies.length, regionalMovies.length);
+    for (let i = 0; i < maxLen; i++) {
+      if (i < globalMovies.length) blended.push(globalMovies[i]);
+      if (i < regionalMovies.length) blended.push(regionalMovies[i]);
+    }
+
+    res.json({
+      page: globalRes.data.page,
+      results: blended,
+      total_pages: Math.max(globalRes.data.total_pages || 1, regionalRes.data.total_pages || 1),
+      total_results: (globalRes.data.total_results || 0) + (regionalRes.data.total_results || 0)
     });
-    res.json(response.data);
   } catch (error) {
     console.error(`TMDB trending error: ${error.message} — falling back to mock data`);
     res.json({ results: MOCK_MOVIES, source: 'mock' });
@@ -106,7 +133,10 @@ const getUnifiedMovieDetails = async (movieId) => {
   const [detailsRes, providersRes] = await Promise.all([
     axios.get(`${TMDB_BASE_URL}/movie/${movieId}`, {
       headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
-      params: { append_to_response: 'credits,videos,release_dates' }
+      params: { 
+        append_to_response: 'credits,videos,images,release_dates,similar',
+        include_image_language: 'en,hi,null'
+      }
     }),
     axios.get(`${TMDB_BASE_URL}/movie/${movieId}/watch/providers`, {
       headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
@@ -116,6 +146,31 @@ const getUnifiedMovieDetails = async (movieId) => {
   const movie = detailsRes.data;
   const providersData = providersRes.data.results || {};
   const inProviders = providersData.IN || {};
+
+  // OMDb Fusion: Query OMDb API using the imdb_id to fetch precise ratings
+  let omdbRatings = { imdbRating: 'N/A', rottenTomatoes: 'N/A' };
+  if (movie.imdb_id) {
+    try {
+      const omdbRes = await axios.get(`http://www.omdbapi.com/?i=${movie.imdb_id}&apikey=${process.env.OMDB_API_KEY}&tomatoes=true`);
+      const omdbData = omdbRes.data;
+      if (omdbData && omdbData.Response === 'True') {
+        const rt = (omdbData.Ratings || []).find(r => r.Source === 'Rotten Tomatoes');
+        omdbRatings = {
+          imdbRating: omdbData.imdbRating || 'N/A',
+          rottenTomatoes: rt ? rt.Value : 'N/A'
+        };
+      }
+    } catch (e) {
+      console.error(`OMDb fetch error for ${movie.imdb_id}: ${e.message}`);
+    }
+  }
+
+  // Dynamic Poster Engine: Randomly select an alternative poster artwork from the TMDB posters list
+  let selectedPoster = movie.poster_path;
+  if (movie.images && movie.images.posters && movie.images.posters.length > 0) {
+    const randomIndex = Math.floor(Math.random() * movie.images.posters.length);
+    selectedPoster = movie.images.posters[randomIndex].file_path;
+  }
 
   // Extract Indian Release Date
   let indianReleaseDate = movie.release_date;
@@ -178,12 +233,14 @@ const getUnifiedMovieDetails = async (movieId) => {
     id: movie.id,
     title: movie.title,
     overview: movie.overview,
-    poster_path: movie.poster_path,
+    poster_path: selectedPoster || movie.poster_path,
     backdrop_path: movie.backdrop_path,
     release_date: indianReleaseDate || movie.release_date,
     runtime: movie.runtime,
     vote_average: movie.vote_average,
     genres: movie.genres || [],
+    imdbRating: omdbRatings.imdbRating,
+    rottenTomatoes: omdbRatings.rottenTomatoes,
     credits: {
       cast: (movie.credits?.cast || []).slice(0, 10).map(c => ({
         id: c.id,

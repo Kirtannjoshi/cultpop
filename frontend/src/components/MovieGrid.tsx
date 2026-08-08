@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { MovieCard } from './MovieCard';
+import { MovieCard, SkeletonMovieCard } from './MovieCard';
 import { API_URL } from '@/lib/config';
 
 interface Movie {
@@ -89,15 +89,17 @@ export function MovieGrid({ movies: initialMovies, title, endpoint }: { movies: 
       </div>
 
       {endpoint && hasMore && (
-        <div ref={observerTarget} className="w-full flex justify-center mt-8 py-4">
+        <div ref={observerTarget} className="w-full mt-8">
           {loading ? (
-            <div className="flex gap-2">
-              <span className="w-2.5 h-2.5 bg-cultpop-yellow rounded-full animate-bounce [animation-delay:-0.3s]"></span>
-              <span className="w-2.5 h-2.5 bg-cultpop-yellow rounded-full animate-bounce [animation-delay:-0.15s]"></span>
-              <span className="w-2.5 h-2.5 bg-cultpop-yellow rounded-full animate-bounce"></span>
+            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-6">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <SkeletonMovieCard key={i} />
+              ))}
             </div>
           ) : (
-            <span className="text-xs text-cultpop-white/30 uppercase tracking-widest font-bold">Scroll to Load More</span>
+            <div className="w-full flex justify-center py-4">
+              <span className="text-xs text-cultpop-white/30 uppercase tracking-widest font-bold">Scroll to Load More</span>
+            </div>
           )}
         </div>
       )}

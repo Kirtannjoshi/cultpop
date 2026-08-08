@@ -59,3 +59,11 @@ export function MovieCard({ movie }: { movie: Media }) {
     </Link>
   );
 }
+
+export function SkeletonMovieCard() {
+  return (
+    <div className="relative aspect-[2/3] w-full overflow-hidden bg-white/5 border border-white/10 rounded-sm animate-pulse">
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/5 to-transparent animate-shimmer" style={{ backgroundSize: '200% 100%' }} />
+    </div>
+  );
+}
