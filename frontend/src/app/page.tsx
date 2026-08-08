@@ -53,14 +53,14 @@ export default async function Home() {
 
       {/* New Releases Section */}
       {newReleases.length > 0 && (
-        <MovieGrid movies={newReleases} title="New Releases This Week" />
+        <MovieGrid movies={newReleases} title="New Releases This Week" endpoint="/api/movies/new-releases" />
       )}
 
       {/* Personalized Recommendations Section */}
       <PersonalizedRecommendations />
 
       {/* Main Grid */}
-      <MovieGrid movies={trendingMovies} title="Trending Now" />
+      <MovieGrid movies={trendingMovies} title="Trending Now" endpoint="/api/movies/trending" />
     </div>
   );
 }

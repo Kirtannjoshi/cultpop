@@ -23,6 +23,7 @@ interface Movie {
   isTv?: boolean;
   number_of_seasons?: number;
   number_of_episodes?: number;
+  watch_providers?: any;
 }
 
 export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: boolean }) {
@@ -367,6 +368,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 year={movie.release_date ? new Date(movie.release_date).getFullYear().toString() : ''} 
                 imdbId={movie.id.toString()} 
                 isTv={isTv}
+                releaseDate={movie.release_date}
+                watchProviders={movie.watch_providers}
                 onAvailabilityLoaded={(streaming) => setHasStreaming(streaming)}
               />
             </div>

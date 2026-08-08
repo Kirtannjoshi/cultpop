@@ -54,12 +54,31 @@ app.get('/api/movies/new-releases', async (req, res) => {
     return res.json({ results: sorted });
   }
   try {
-    const response = await axios.get(`${TMDB_BASE_URL}/movie/now_playing`, {
-      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    const page = req.query.page || 1;
+
+    // Date math in IST (+5.5 hours)
+    const today = new Date();
+    const istOffset = 5.5 * 60 * 60 * 1000;
+    const istToday = new Date(today.getTime() + istOffset);
+    const formatDate = (date) => date.toISOString().split('T')[0];
+
+    const lte = formatDate(istToday);
+    const gteDate = new Date(istToday.getTime() - (7 * 24 * 60 * 60 * 1000));
+    const gte = formatDate(gteDate);
+
+    const response = await axios.get(`${TMDB_BASE_URL}/discover/movie`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+      params: {
+        region: 'IN',
+        with_release_type: '2|3',
+        'primary_release_date.gte': gte,
+        'primary_release_date.lte': lte,
+        page: page
+      }
     });
     res.json(response.data);
   } catch (error) {
-    console.error(`TMDB now_playing error: ${error.message}`);
+    console.error(`TMDB discover/new-releases error: ${error.message}`);
     res.json({ results: [] });
   }
 });
@@ -70,8 +89,10 @@ app.get('/api/movies/trending', async (req, res) => {
     return res.json({ results: MOCK_MOVIES, source: 'mock' });
   }
   try {
+    const page = req.query.page || 1;
     const response = await axios.get(`${TMDB_BASE_URL}/trending/movie/day`, {
-      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+      params: { page }
     });
     res.json(response.data);
   } catch (error) {
@@ -80,26 +101,129 @@ app.get('/api/movies/trending', async (req, res) => {
   }
 });
 
-// Movie Details by ID
+// Unified Movie Details Fetcher with Theatrical Override Logic
+const getUnifiedMovieDetails = async (movieId) => {
+  const [detailsRes, providersRes] = await Promise.all([
+    axios.get(`${TMDB_BASE_URL}/movie/${movieId}`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+      params: { append_to_response: 'credits,videos,release_dates' }
+    }),
+    axios.get(`${TMDB_BASE_URL}/movie/${movieId}/watch/providers`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    })
+  ]);
+
+  const movie = detailsRes.data;
+  const providersData = providersRes.data.results || {};
+  const inProviders = providersData.IN || {};
+
+  // Extract Indian Release Date
+  let indianReleaseDate = movie.release_date;
+  if (movie.release_dates && movie.release_dates.results) {
+    const inReleaseInfo = movie.release_dates.results.find(r => r.iso_3166_1 === 'IN');
+    if (inReleaseInfo && inReleaseInfo.release_dates && inReleaseInfo.release_dates.length > 0) {
+      const theatrical = inReleaseInfo.release_dates.find(d => d.type === 3 || d.type === 2);
+      indianReleaseDate = theatrical ? theatrical.release_date : inReleaseInfo.release_dates[0].release_date;
+    }
+  }
+
+  // Calculate difference relative to today's date
+  let inTheaters = false;
+  if (indianReleaseDate) {
+    const relDate = new Date(indianReleaseDate);
+    const today = new Date();
+    const diffTime = today.getTime() - relDate.getTime();
+    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+    // Released in last 45 days or in the future
+    if (diffDays >= -30 && diffDays <= 45) {
+      inTheaters = true;
+    }
+  }
+
+  // Map JustWatch providers helper
+  const mapProvider = (p) => ({
+    name: p.provider_name,
+    icon: p.logo_path ? `https://image.tmdb.org/t/p/w92${p.logo_path}` : null,
+    url: `https://www.justwatch.com/in/search?q=${encodeURIComponent(movie.title)}`,
+    type: 'stream'
+  });
+
+  let flatrate = (inProviders.flatrate || []).map(mapProvider);
+  let buy = (inProviders.buy || []).map(mapProvider);
+  let rent = (inProviders.rent || []).map(mapProvider);
+
+  if (inTheaters) {
+    // Construct DuckDuckGo !ducky redirect query to instantly find and redirect to the exact BookMyShow and Zomato District links for Vadodara
+    const bmsUrl = `https://duckduckgo.com/?q=%21ducky+site%3Ain.bookmyshow.com%2Fmovies%2Fvadodara%2F+${encodeURIComponent(movie.title)}`;
+    const distUrl = `https://duckduckgo.com/?q=%21ducky+site%3Adistrict.in%2Fmovies%2F+${encodeURIComponent(movie.title + ' vadodara')}`;
+    flatrate = [
+      {
+        name: 'BookMyShow',
+        icon: '/logos/bookmyshow.svg',
+        url: bmsUrl,
+        type: 'stream'
+      },
+      {
+        name: 'District',
+        icon: '/logos/district.svg',
+        url: distUrl,
+        type: 'stream'
+      }
+    ];
+    buy = [];
+    rent = [];
+  }
+
+  return {
+    id: movie.id,
+    title: movie.title,
+    overview: movie.overview,
+    poster_path: movie.poster_path,
+    backdrop_path: movie.backdrop_path,
+    release_date: indianReleaseDate || movie.release_date,
+    runtime: movie.runtime,
+    vote_average: movie.vote_average,
+    genres: movie.genres || [],
+    credits: {
+      cast: (movie.credits?.cast || []).slice(0, 10).map(c => ({
+        id: c.id,
+        name: c.name,
+        character: c.character,
+        profile_path: c.profile_path
+      })),
+      crew: (movie.credits?.crew || []).filter(c => c.job === 'Director').map(c => ({
+        id: c.id,
+        name: c.name,
+        job: c.job
+      }))
+    },
+    videos: (movie.videos?.results || []).filter(v => v.type === 'Trailer' && v.site === 'YouTube').slice(0, 3),
+    watch_providers: {
+      inTheaters,
+      flatrate,
+      buy,
+      rent
+    }
+  };
+};
+
+// Movie Details by ID (Unified endpoint)
 app.get('/api/movies/:id', async (req, res) => {
   const { id } = req.params;
 
-  // Check mock data first (works whether live or not)
   const mockMovie = MOCK_MOVIES.find(m => m.id === parseInt(id));
 
   if (!USE_LIVE_API) {
-    if (mockMovie) return res.json({ ...mockMovie, source: 'mock' });
+    if (mockMovie) return res.json({ ...mockMovie, watch_providers: { inTheaters: false, flatrate: [], buy: [], rent: [] }, source: 'mock' });
     return res.status(404).json({ error: 'Movie not found in mock data' });
   }
 
   try {
-    const response = await axios.get(`${TMDB_BASE_URL}/movie/${id}`, {
-      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
-    });
-    res.json(response.data);
+    const data = await getUnifiedMovieDetails(id);
+    res.json(data);
   } catch (error) {
-    console.error(`TMDB movie ${id} error: ${error.message}`);
-    if (mockMovie) return res.json({ ...mockMovie, source: 'mock' });
+    console.error(`TMDB unified details movie ${id} error: ${error.message}`);
+    if (mockMovie) return res.json({ ...mockMovie, watch_providers: { inTheaters: false, flatrate: [], buy: [], rent: [] }, source: 'mock' });
     res.status(404).json({ error: 'Movie not found' });
   }
 });

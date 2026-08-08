@@ -3,13 +3,28 @@
 import { MonitorPlay, Search, ChevronDown } from 'lucide-react';
 import { useState, useEffect } from 'react';
 
-export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvailabilityLoaded }: { title: string, year: string, imdbId: string, isTv?: boolean, onAvailabilityLoaded?: (hasStreaming: boolean) => void }) {
+export default function WhereToWatch({ title, year, imdbId, isTv = false, releaseDate, watchProviders, onAvailabilityLoaded }: { title: string, year: string, imdbId: string, isTv?: boolean, releaseDate?: string, watchProviders?: any, onAvailabilityLoaded?: (hasStreaming: boolean) => void }) {
     const [country, setCountry] = useState('US');
     const [platforms, setPlatforms] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [activeTab, setActiveTab] = useState<'stream' | 'rent' | 'buy'>('stream');
 
     const justWatchUrl = `https://www.justwatch.com/${country.toLowerCase()}/search?q=${encodeURIComponent(title)}`;
+
+    const checkActiveInTheaters = () => {
+        if (watchProviders && country === 'IN') {
+            return !!watchProviders.inTheaters;
+        }
+        if (isTv || country !== 'IN' || !releaseDate) return false;
+        const relDate = new Date(releaseDate);
+        const today = new Date();
+        const diffTime = today.getTime() - relDate.getTime();
+        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        // Active in theaters if released in the last 60 days, or releasing in the next 30 days
+        return (diffDays >= -30 && diffDays <= 60);
+    };
+
+    const isActiveInTheaters = checkActiveInTheaters();
 
     const getPlatformIcon = (name: string) => {
         const n = name.toLowerCase();
@@ -57,22 +72,37 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
 
     useEffect(() => {
         const init = async () => {
+            let targetCountry = localStorage.getItem('cultpop_user_country') || 'US';
+            if (!localStorage.getItem('cultpop_user_country')) {
+                try {
+                    const geoRes = await fetch('https://ipapi.co/json/');
+                    const geoData = await geoRes.json();
+                    if (geoData.country_code) {
+                        targetCountry = geoData.country_code;
+                    }
+                } catch (e) {
+                    // Quietly fallback to US
+                }
+            }
+            setCountry(targetCountry);
+
+            if (watchProviders && (country || targetCountry) === 'IN') {
+                const flat = watchProviders.flatrate || [];
+                const rent = watchProviders.rent || [];
+                const buy = watchProviders.buy || [];
+                const mapped = [
+                    ...flat.map((p: any) => ({ ...p, type: 'stream' })),
+                    ...rent.map((p: any) => ({ ...p, type: 'rent' })),
+                    ...buy.map((p: any) => ({ ...p, type: 'buy' }))
+                ];
+                setPlatforms(mapped);
+                onAvailabilityLoaded?.(flat.length > 0);
+                setLoading(false);
+                return;
+            }
+
             setLoading(true);
             try {
-                let targetCountry = localStorage.getItem('cultpop_user_country') || 'US';
-                if (!localStorage.getItem('cultpop_user_country')) {
-                    try {
-                        const geoRes = await fetch('https://ipapi.co/json/');
-                        const geoData = await geoRes.json();
-                        if (geoData.country_code) {
-                            targetCountry = geoData.country_code;
-                        }
-                    } catch (e) {
-                        // Quietly fallback to US
-                    }
-                }
-                setCountry(targetCountry);
-
                 const { scraperService } = await import('@/lib/services/scraper');
                 const data = await scraperService.getAvailability(imdbId, title, year, country || targetCountry, isTv);
                 const hasStrm = data.platforms && data.platforms.length > 0;
@@ -86,7 +116,7 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
             }
         };
         init();
-    }, [title, year, imdbId, country, isTv, onAvailabilityLoaded]);
+    }, [title, year, imdbId, country, isTv, watchProviders, onAvailabilityLoaded]);
 
     useEffect(() => {
         const handleStorage = () => {
@@ -143,8 +173,8 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
                 </div>
             </div>
 
-            {/* Tabs (Only show if streaming options are available) */}
-            {platforms.length > 0 && (
+            {/* Tabs (Only show if streaming options are available and not active in theaters) */}
+            {platforms.length > 0 && !isActiveInTheaters && (
                 <div className="flex p-1 bg-black/40 rounded-lg relative z-10">
                     {(['stream', 'rent', 'buy'] as const).map((tab) => (
                         <button
@@ -168,6 +198,56 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
                         {[1, 2, 3].map(i => (
                             <div key={i} className="h-14 bg-white/5 rounded animate-pulse" />
                         ))}
+                    </div>
+                ) : isActiveInTheaters ? (
+                    <div className="bg-yellow-500/5 border border-yellow-500/10 rounded-lg p-3.5 text-center space-y-2.5">
+                        <span className="text-[10px] font-bold text-[#E8FF00] uppercase tracking-wider block">
+                            🎟️ Currently In Theaters (India)
+                        </span>
+                        <p className="text-[10px] text-gray-400 leading-normal">
+                            This movie is actively screening in Indian theaters. Book tickets directly using the links below:
+                        </p>
+                        <div className="flex flex-col gap-2 pt-1">
+                            {/* BookMyShow Button */}
+                            <a
+                                href={`https://duckduckgo.com/?q=%21ducky+site%3Ain.bookmyshow.com%2Fmovies%2Fvadodara%2F+${encodeURIComponent(title)}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="group/bms flex items-center justify-between p-3 rounded-lg bg-[#1E1416] border border-[#EC1F26]/30 hover:border-[#EC1F26] hover:bg-[#EC1F26]/10 transition-all duration-300 shadow-md cursor-pointer"
+                            >
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center flex-shrink-0 relative border border-white/5 bg-transparent p-0">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src="/logos/bookmyshow.svg" alt="BookMyShow" className="w-full h-full object-cover" />
+                                    </div>
+                                    <div className="text-left">
+                                        <span className="text-xs font-bold text-white block group-hover/bms:text-[#EC1F26] transition-colors leading-tight">BookMyShow</span>
+                                        <span className="text-[9px] text-gray-400 block">Buy Movie Tickets</span>
+                                    </div>
+                                </div>
+                                <span className="text-xs text-gray-400 group-hover/bms:text-[#EC1F26] group-hover/bms:translate-x-0.5 transition-all">↗</span>
+                            </a>
+
+                            {/* Zomato District Button */}
+                            <a
+                                href={`https://duckduckgo.com/?q=%21ducky+site%3Adistrict.in%2Fmovies%2F+${encodeURIComponent(title + ' vadodara')}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="group/dist flex items-center justify-between p-3 rounded-lg bg-[#181324] border border-[#8B5CF6]/30 hover:border-[#8B5CF6] hover:bg-[#8B5CF6]/10 transition-all duration-300 shadow-md cursor-pointer"
+                            >
+                                <div className="flex items-center gap-2.5">
+                                    <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center flex-shrink-0 relative border border-white/5 bg-transparent p-0">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src="/logos/district.svg" alt="District" className="w-full h-full object-cover" />
+                                    </div>
+                                    <div className="text-left">
+                                        <span className="text-xs font-bold text-white block group-hover/dist:text-[#A78BFA] transition-colors leading-tight">District</span>
+                                        <span className="text-[9px] text-gray-400 block">By Zomato</span>
+                                    </div>
+                                </div>
+                                <span className="text-xs text-gray-400 group-hover/dist:text-[#A78BFA] group-hover/dist:translate-x-0.5 transition-all">↗</span>
+                            </a>
+                        </div>
                     </div>
                 ) : platforms.length > 0 ? (
                     filteredPlatforms.length > 0 ? (
@@ -233,14 +313,15 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
                                 <div className="flex flex-col gap-2 pt-1">
                                     {/* BookMyShow Button */}
                                     <a
-                                        href={`https://www.google.com/search?btnI=1&q=${encodeURIComponent('site:in.bookmyshow.com/explore/movies ' + title)}`}
+                                        href={`https://duckduckgo.com/?q=%21ducky+site%3Ain.bookmyshow.com%2Fmovies%2Fvadodara%2F+${encodeURIComponent(title)}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="group/bms flex items-center justify-between p-3 rounded-lg bg-[#1E1416] border border-[#EC1F26]/30 hover:border-[#EC1F26] hover:bg-[#EC1F26]/10 transition-all duration-300 shadow-md cursor-pointer"
                                     >
                                         <div className="flex items-center gap-2.5">
-                                            <div className="w-6 h-6 rounded-md bg-[#EC1F26] flex items-center justify-center font-black text-white text-[10px] shadow">
-                                                bms
+                                            <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center flex-shrink-0 relative border border-white/5 bg-transparent p-0">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img src="/logos/bookmyshow.svg" alt="BookMyShow" className="w-full h-full object-cover" />
                                             </div>
                                             <div className="text-left">
                                                 <span className="text-xs font-bold text-white block group-hover/bms:text-[#EC1F26] transition-colors leading-tight">BookMyShow</span>
@@ -249,17 +330,18 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
                                         </div>
                                         <span className="text-xs text-gray-400 group-hover/bms:text-[#EC1F26] group-hover/bms:translate-x-0.5 transition-all">↗</span>
                                     </a>
-                                    
-                                    {/* District by Zomato Button */}
+
+                                    {/* Zomato District Button */}
                                     <a
-                                        href={`https://www.district.in/movies`}
+                                        href={`https://duckduckgo.com/?q=%21ducky+site%3Adistrict.in%2Fmovies%2F+${encodeURIComponent(title + ' vadodara')}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
                                         className="group/dist flex items-center justify-between p-3 rounded-lg bg-[#181324] border border-[#8B5CF6]/30 hover:border-[#8B5CF6] hover:bg-[#8B5CF6]/10 transition-all duration-300 shadow-md cursor-pointer"
                                     >
                                         <div className="flex items-center gap-2.5">
-                                            <div className="w-6 h-6 rounded-md bg-gradient-to-br from-[#8B5CF6] to-[#6D28D9] flex items-center justify-center font-black text-white text-[9px] shadow uppercase tracking-tighter">
-                                                dist
+                                            <div className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center flex-shrink-0 relative border border-white/5 bg-transparent p-0">
+                                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                                <img src="/logos/district.svg" alt="District" className="w-full h-full object-cover" />
                                             </div>
                                             <div className="text-left">
                                                 <span className="text-xs font-bold text-white block group-hover/dist:text-[#A78BFA] transition-colors leading-tight">District</span>
@@ -282,6 +364,50 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, onAvai
                                     {country === 'US' ? 'Buy Tickets on Fandango ↗' : 'Find Local Movie Tickets ↗'}
                                 </a>
                             )
+                        )}
+
+                        {!isTv && !isRecentRelease && (
+                            <div className="flex flex-col gap-2 pt-1">
+                                {/* YouTube Search Button */}
+                                <a
+                                    href={`https://www.youtube.com/results?search_query=${encodeURIComponent(title + ' movie')}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group/yt flex items-center justify-between p-3 rounded-lg bg-[#1F1414] border border-[#FF0000]/30 hover:border-[#FF0000] hover:bg-[#FF0000]/10 transition-all duration-300 shadow-md cursor-pointer"
+                                >
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="w-8 h-8 rounded-lg overflow-hidden bg-black/40 flex items-center justify-center flex-shrink-0 relative border border-white/5 p-1">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/09/YouTube_full-color_icon_%282017%29.svg/256px-YouTube_full-color_icon_%282017%29.svg.png" alt="YouTube" className="w-full h-full object-contain" />
+                                        </div>
+                                        <div className="text-left">
+                                            <span className="text-xs font-bold text-white block group-hover/yt:text-[#FF0000] transition-colors leading-tight">YouTube Search</span>
+                                            <span className="text-[9px] text-gray-400 block">Search trailers or rentals</span>
+                                        </div>
+                                    </div>
+                                    <span className="text-xs text-gray-400 group-hover/yt:text-[#FF0000] group-hover/yt:translate-x-0.5 transition-all">↗</span>
+                                </a>
+
+                                {/* Google Search Button */}
+                                <a
+                                    href={`https://www.google.com/search?q=${encodeURIComponent(title + ' movie watch online')}`}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="group/gg flex items-center justify-between p-3 rounded-lg bg-[#14181E] border border-[#4285F4]/30 hover:border-[#4285F4] hover:bg-[#4285F4]/10 transition-all duration-300 shadow-md cursor-pointer"
+                                >
+                                    <div className="flex items-center gap-2.5">
+                                        <div className="w-8 h-8 rounded-lg overflow-hidden bg-black/40 flex items-center justify-center flex-shrink-0 relative border border-white/5 p-1.5">
+                                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                                            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/c/c1/Google_%22G%22_logo.svg/220px-Google_%22G%22_logo.svg.png" alt="Google" className="w-full h-full object-contain" />
+                                        </div>
+                                        <div className="text-left">
+                                            <span className="text-xs font-bold text-white block group-hover/gg:text-[#4285F4] transition-colors leading-tight">Google Search</span>
+                                            <span className="text-[9px] text-gray-400 block">Find streaming options</span>
+                                        </div>
+                                    </div>
+                                    <span className="text-xs text-gray-400 group-hover/gg:text-[#4285F4] group-hover/gg:translate-x-0.5 transition-all">↗</span>
+                                </a>
+                            </div>
                         )}
                     </div>
                 )}
