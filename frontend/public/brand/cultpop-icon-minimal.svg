@@ -1,0 +1,14 @@
+<svg viewBox="0 0 120 120" width="120" height="120" xmlns="http://www.w3.org/2000/svg">
+  <!-- Rounded square bg -->
+  <rect width="120" height="120" rx="26" fill="#111111"/>
+  <!-- Popcorn puffs (no circle ring - reads at tiny sizes) -->
+  <circle cx="60" cy="47" r="14" fill="#E8FF00"/>
+  <circle cx="44" cy="58" r="12" fill="#E8FF00"/>
+  <circle cx="76" cy="58" r="12" fill="#E8FF00"/>
+  <!-- Box -->
+  <path d="M34 68 L38 96 L82 96 L86 68 Z" fill="#E8FF00"/>
+  <!-- Box stripes -->
+  <line x1="50" y1="68" x2="48" y2="96" stroke="#111111" stroke-width="5"/>
+  <line x1="60" y1="68" x2="60" y2="96" stroke="#111111" stroke-width="5"/>
+  <line x1="70" y1="68" x2="72" y2="96" stroke="#111111" stroke-width="5"/>
+</svg>

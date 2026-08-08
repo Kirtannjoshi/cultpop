@@ -1,0 +1,31 @@
+@import "tailwindcss";
+
+:root {
+  --background: #111111;
+  --foreground: #F5F5F0;
+  
+  --color-cultpop-yellow: #E8FF00;
+  --color-cultpop-amber: #FFC107;
+  --color-cultpop-black: #111111;
+  --color-cultpop-white: #F5F5F0;
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-cultpop-yellow: var(--color-cultpop-yellow);
+  --color-cultpop-amber: var(--color-cultpop-amber);
+  --color-cultpop-black: var(--color-cultpop-black);
+  --color-cultpop-white: var(--color-cultpop-white);
+  
+  --font-sans: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

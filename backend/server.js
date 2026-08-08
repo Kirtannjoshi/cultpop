@@ -1,0 +1,1004 @@
+require('dotenv').config();
+const express = require('express');
+const cors = require('cors');
+const mongoose = require('mongoose');
+const axios = require('axios');
+const cheerio = require('cheerio');
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+
+const User = require('./models/User');
+const auth = require('./middleware/auth');
+
+const JWT_SECRET = process.env.JWT_SECRET || 'cultpop_secret_key_123';
+
+const app = express();
+const PORT = process.env.PORT || 5000;
+
+app.use(cors());
+app.use(express.json());
+
+// TMDB API Base URL
+const TMDB_BASE_URL = 'https://api.tmdb.org/3';
+
+// Determine if we have a valid TMDB token to use live data
+const USE_LIVE_API = !!(process.env.TMDB_TOKEN && process.env.TMDB_TOKEN !== 'your_tmdb_token_here');
+
+// ─── Mock Data ────────────────────────────────────────────────────────────────
+
+const MOCK_MOVIES = [
+  { id: 27205, title: "Inception", poster_path: "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg", backdrop_path: "/s3TBrRGB1iav7gFOCNx3H31MoES.jpg", vote_average: 8.8, release_date: "2010-07-15", overview: "A thief who steals corporate secrets through dream-sharing technology is given the inverse task of planting an idea into the mind of a C.E.O.", runtime: 148, genres: [{ id: 28, name: "Action" }, { id: 878, name: "Sci-Fi" }], imdb_id: "tt1375666" },
+  { id: 157336, title: "Interstellar", poster_path: "/gEU2QlsUUQZnSn4NbsmBlzCCzc.jpg", backdrop_path: "/pbrkL804c8yAv3zBZR4QPEafpAR.jpg", vote_average: 8.6, release_date: "2014-11-05", overview: "Explorers travel through a wormhole in space in an attempt to ensure humanity's survival.", runtime: 169, genres: [{ id: 18, name: "Drama" }, { id: 878, name: "Sci-Fi" }], imdb_id: "tt0816692" },
+  { id: 155, title: "The Dark Knight", poster_path: "/qJ2tW6WMUDux911r6m7haRef0WH.jpg", backdrop_path: "/hqkIcbrOHL86UncnHIsHVcVqzGm.jpg", vote_average: 9.0, release_date: "2008-07-16", overview: "Batman sets out to dismantle the remaining criminal organizations that plague Gotham City.", runtime: 152, genres: [{ id: 28, name: "Action" }, { id: 18, name: "Drama" }, { id: 80, name: "Crime" }], imdb_id: "tt0468569" },
+  { id: 438631, title: "Dune", poster_path: "/d5NXSklXo0qyIYkgV94XAgMIckC.jpg", backdrop_path: "/iopYFB1b6Bh7FWZh3onQhph1CZY.jpg", vote_average: 7.9, release_date: "2021-09-15", overview: "Paul Atreides must travel to the most dangerous planet in the universe to ensure the future of his family and his people.", runtime: 155, genres: [{ id: 878, name: "Sci-Fi" }, { id: 12, name: "Adventure" }], imdb_id: "tt1161736" },
+  { id: 335984, title: "Blade Runner 2049", poster_path: "/gajva2L0rIGDWE4SyB6RoIGK7Ed.jpg", backdrop_path: "/ilRyazdMJwN3HJLZ3MuGmtLSgEO.jpg", vote_average: 8.1, release_date: "2017-10-04", overview: "Thirty years after the events of the first film, a new blade runner unearths a long-buried secret.", runtime: 164, genres: [{ id: 878, name: "Sci-Fi" }, { id: 18, name: "Drama" }], imdb_id: "tt1856108" },
+  { id: 872585, title: "Oppenheimer", poster_path: "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg", backdrop_path: "/fm6KqXpkh7ysa0GnmYs76XFT4vW.jpg", vote_average: 8.1, release_date: "2023-07-19", overview: "The story of J. Robert Oppenheimer's role in the development of the atomic bomb during World War II.", runtime: 181, genres: [{ id: 18, name: "Drama" }, { id: 36, name: "History" }], imdb_id: "tt15398776" },
+  { id: 603692, title: "John Wick: Chapter 4", poster_path: "/vZloFAK7NmvMGKE7VkF5UHaz0I.jpg", backdrop_path: "/1inZm0xxXrpRfN0LxwE2zvIvvyY.jpg", vote_average: 7.7, release_date: "2023-03-22", overview: "John Wick uncovers a path to defeating The High Table. But before he can earn his freedom, Wick must face off against a new enemy.", runtime: 169, genres: [{ id: 28, name: "Action" }, { id: 53, name: "Thriller" }], imdb_id: "tt10366206" },
+  { id: 569094, title: "Spider-Man: Across the Spider-Verse", poster_path: "/8Vt6mWEReuy4Of61Lnj5Xj704m8.jpg", backdrop_path: "/nGxUxi3PcUFRB7DvuhpbKB4AkKj.jpg", vote_average: 8.7, release_date: "2023-05-31", overview: "Miles Morales catapults across the Multiverse, where he encounters a team of Spider-People.", runtime: 140, genres: [{ id: 16, name: "Animation" }, { id: 28, name: "Action" }, { id: 12, name: "Adventure" }], imdb_id: "tt9362722" },
+  { id: 641, title: "2001: A Space Odyssey", poster_path: "/ve72VxNqjGM69Uky4WTo2bK6rfq.jpg", backdrop_path: "/rSd3nMbpq2exaIer8FdHPj3ngmq.jpg", vote_average: 8.3, release_date: "1968-04-02", overview: "An evolution of mankind from the first uses of tools to the first journey to Jupiter.", runtime: 149, genres: [{ id: 878, name: "Sci-Fi" }, { id: 9648, name: "Mystery" }], imdb_id: "tt0062622" },
+  { id: 129, title: "Spirited Away", poster_path: "/39wmItIWsg5sZMyRUHLkWBcuVCM.jpg", backdrop_path: "/Ab8mkHmkYADjU7wQiOkia9BzGvS.jpg", vote_average: 8.5, release_date: "2001-07-20", overview: "During her family's move to the suburbs, a sullen 10-year-old girl wanders into a world ruled by gods and monsters.", runtime: 125, genres: [{ id: 16, name: "Animation" }, { id: 10751, name: "Family" }, { id: 14, name: "Fantasy" }], imdb_id: "tt0245429" },
+  { id: 24428, title: "The Avengers", poster_path: "/RYMX2wcKCBAr24UyPD7xwmjaTn.jpg", backdrop_path: "/9BBTo108OUb6oi4vWRB1kzqWMi5.jpg", vote_average: 7.7, release_date: "2012-04-25", overview: "Earth's mightiest heroes must come together and learn to fight as a team.", runtime: 143, genres: [{ id: 28, name: "Action" }, { id: 12, name: "Adventure" }, { id: 878, name: "Sci-Fi" }], imdb_id: "tt0848228" },
+  { id: 475557, title: "Joker", poster_path: "/udDclJoHjfjb8Ekgsd4FDteOkCU.jpg", backdrop_path: "/f5F4cRhQdUbyVbB5lTNCwURLTTa.jpg", vote_average: 8.2, release_date: "2019-10-02", overview: "A mentally troubled stand-up comedian embarks on a downward spiral that leads to the creation of an iconic villain.", runtime: 122, genres: [{ id: 80, name: "Crime" }, { id: 18, name: "Drama" }, { id: 53, name: "Thriller" }], imdb_id: "tt7286456" },
+];
+
+// ─── Routes ───────────────────────────────────────────────────────────────────
+
+app.get('/', (req, res) => {
+  res.json({ status: 'CultPop Backend is running', mode: USE_LIVE_API ? 'live' : 'mock' });
+});
+
+// New Weekly Releases — MUST be before /api/movies/:id to avoid Express matching 'new-releases' as an ID
+app.get('/api/movies/new-releases', async (req, res) => {
+  if (!USE_LIVE_API) {
+    const sorted = [...MOCK_MOVIES].sort((a, b) => new Date(b.release_date).getTime() - new Date(a.release_date).getTime());
+    return res.json({ results: sorted });
+  }
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/movie/now_playing`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB now_playing error: ${error.message}`);
+    res.json({ results: [] });
+  }
+});
+
+// Trending Movies
+app.get('/api/movies/trending', async (req, res) => {
+  if (!USE_LIVE_API) {
+    return res.json({ results: MOCK_MOVIES, source: 'mock' });
+  }
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/trending/movie/day`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB trending error: ${error.message} — falling back to mock data`);
+    res.json({ results: MOCK_MOVIES, source: 'mock' });
+  }
+});
+
+// Movie Details by ID
+app.get('/api/movies/:id', async (req, res) => {
+  const { id } = req.params;
+
+  // Check mock data first (works whether live or not)
+  const mockMovie = MOCK_MOVIES.find(m => m.id === parseInt(id));
+
+  if (!USE_LIVE_API) {
+    if (mockMovie) return res.json({ ...mockMovie, source: 'mock' });
+    return res.status(404).json({ error: 'Movie not found in mock data' });
+  }
+
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/movie/${id}`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB movie ${id} error: ${error.message}`);
+    if (mockMovie) return res.json({ ...mockMovie, source: 'mock' });
+    res.status(404).json({ error: 'Movie not found' });
+  }
+});
+
+// Movie Credits (Cast & Crew)
+app.get('/api/movies/:id/credits', async (req, res) => {
+  const { id } = req.params;
+  const mockMovie = MOCK_MOVIES.find(m => m.id === parseInt(id));
+  
+  if (!USE_LIVE_API || (mockMovie && !process.env.TMDB_TOKEN)) {
+    const mockCast = [
+      { name: "Leonardo DiCaprio", character: "Cobb", profile_path: "/wo2hJv01v5tZmh4nyq4Mix6urZs.jpg" },
+      { name: "Joseph Gordon-Levitt", character: "Arthur", profile_path: "/dhv9ns31w1cT5UmT5as9794E7tO.jpg" },
+      { name: "Elliot Page", character: "Ariadne", profile_path: "/tpNi96X0S7v8B7qfX9X7Q7Gk0a.jpg" },
+      { name: "Tom Hardy", character: "Eames", profile_path: "/nZGyV2r5VdG1s6zS1wS1G0k0h8z.jpg" }
+    ];
+    return res.json({ cast: mockCast, crew: [{ name: "Christopher Nolan", job: "Director" }] });
+  }
+
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/movie/${id}/credits`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB movie credits error: ${error.message}`);
+    res.json({ cast: [], crew: [] });
+  }
+});
+
+// Movie Recommendations
+app.get('/api/movies/:id/recommendations', async (req, res) => {
+  const { id } = req.params;
+
+  if (!USE_LIVE_API) {
+    const filtered = MOCK_MOVIES.filter(m => m.id !== parseInt(id));
+    const recommendations = filtered.sort(() => Math.random() - 0.5).slice(0, 4);
+    return res.json({ results: recommendations });
+  }
+
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/movie/${id}/recommendations`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB recommendations error: ${error.message}`);
+    res.json({ results: [] });
+  }
+});
+
+// Movie Videos (Trailers)
+app.get('/api/movies/:id/videos', async (req, res) => {
+  const { id } = req.params;
+  const mockMovie = MOCK_MOVIES.find(m => m.id === parseInt(id));
+
+  if (!USE_LIVE_API || (mockMovie && !process.env.TMDB_TOKEN)) {
+    return res.json({ results: [{ key: 'dQw4w9WgXcQ', site: 'YouTube', type: 'Trailer' }] });
+  }
+
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/movie/${id}/videos`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB videos error: ${error.message}`);
+    res.json({ results: [] });
+  }
+});
+
+// Actor Profile, Filmography & Social Media Links
+app.get('/api/person/:id', async (req, res) => {
+  const { id } = req.params;
+
+  if (!USE_LIVE_API) {
+    return res.json({
+      name: "Leonardo DiCaprio",
+      biography: "Leonardo Wilhelm DiCaprio is an American actor, film producer, and environmentalist. Known for his work in biopics and period films, he is the recipient of numerous accolades.",
+      profile_path: "/wo2hJv01v5tZmh4nyq4Mix6urZs.jpg",
+      external_ids: { instagram_id: "leonardodicaprio", twitter_id: "LeoDiCaprio", facebook_id: "LeonardoDiCaprio" },
+      movie_credits: {
+        cast: [
+          { id: 27205, title: "Inception", poster_path: "/oYuLEt3zVCKq57qu2F8dT7NIa6f.jpg" },
+          { id: 157336, title: "Interstellar", poster_path: "/gEU2QlsUUQZnSn4NbsmBlzCCzc.jpg" }
+        ]
+      }
+    });
+  }
+
+  try {
+    const [personRes, extRes, creditsRes] = await Promise.all([
+      axios.get(`${TMDB_BASE_URL}/person/${id}`, {
+        headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+      }),
+      axios.get(`${TMDB_BASE_URL}/person/${id}/external_ids`, {
+        headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+      }),
+      axios.get(`${TMDB_BASE_URL}/person/${id}/combined_credits`, {
+        headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+      })
+    ]);
+
+    // Normalize combined credits cast items (movies have title/release_date, TV shows have name/first_air_date)
+    const normalizedCast = (creditsRes.data?.cast || []).map(item => ({
+      ...item,
+      title: item.title || item.name,
+      release_date: item.release_date || item.first_air_date,
+      isTv: item.media_type === 'tv'
+    }));
+
+    res.json({
+      ...personRes.data,
+      external_ids: extRes.data,
+      movie_credits: {
+        ...creditsRes.data,
+        cast: normalizedCast
+      }
+    });
+  } catch (error) {
+    console.error(`TMDB person details error: ${error.message}`);
+    res.status(500).json({ error: 'Failed to fetch person details' });
+  }
+});
+
+
+// Search Movies + TV Series (multi-search)
+app.get('/api/search', async (req, res) => {
+  const { q } = req.query;
+  if (!q) return res.json({ results: [] });
+
+  if (!USE_LIVE_API) {
+    const results = MOCK_MOVIES.filter(m =>
+      m.title.toLowerCase().includes(q.toLowerCase())
+    );
+    return res.json({ results, source: 'mock' });
+  }
+
+  try {
+    // Use multi search to get both movies and TV series
+    const response = await axios.get(`${TMDB_BASE_URL}/search/multi`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+      params: { query: q, include_adult: false }
+    });
+
+    // Normalize TV shows to movie-like shape so frontend cards work
+    const normalized = (response.data.results || [])
+      .filter(item => item.media_type === 'movie' || item.media_type === 'tv')
+      .map(item => ({
+        ...item,
+        title: item.title || item.name,
+        release_date: item.release_date || item.first_air_date,
+        media_type: item.media_type,
+        // Flag TV for routing
+        isTv: item.media_type === 'tv'
+      }));
+
+    res.json({ results: normalized });
+  } catch (error) {
+    console.error(`TMDB multi-search error: ${error.message}`);
+    res.status(500).json({ error: 'Search failed' });
+  }
+});
+
+// Trending TV Series
+app.get('/api/tv/trending', async (req, res) => {
+  if (!USE_LIVE_API) {
+    return res.json({ results: [], source: 'mock' });
+  }
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/trending/tv/week`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    // Normalize TV fields
+    const normalized = (response.data.results || []).map(item => ({
+      ...item,
+      title: item.name,
+      release_date: item.first_air_date,
+      isTv: true
+    }));
+    res.json({ results: normalized });
+  } catch (error) {
+    console.error(`TMDB TV trending error: ${error.message}`);
+    res.json({ results: [] });
+  }
+});
+
+// TV Show Credits — MUST be before /api/tv/:id
+app.get('/api/tv/:id/credits', async (req, res) => {
+  const { id } = req.params;
+  if (!USE_LIVE_API) return res.json({ cast: [], crew: [] });
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/tv/${id}/credits`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB TV credits error: ${error.message}`);
+    res.json({ cast: [], crew: [] });
+  }
+});
+
+// TV Show Videos (Trailers) — MUST be before /api/tv/:id
+app.get('/api/tv/:id/videos', async (req, res) => {
+  const { id } = req.params;
+  if (!USE_LIVE_API) return res.json({ results: [] });
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/tv/${id}/videos`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB TV videos error: ${error.message}`);
+    res.json({ results: [] });
+  }
+});
+
+// TV Show Details — keep AFTER sub-routes above
+app.get('/api/tv/:id', async (req, res) => {
+  const { id } = req.params;
+  if (!USE_LIVE_API) {
+    return res.status(404).json({ error: 'TV show not found in mock data' });
+  }
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/tv/${id}`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    });
+    const data = response.data;
+    res.json({
+      ...data,
+      title: data.name,
+      release_date: data.first_air_date,
+      isTv: true
+    });
+  } catch (error) {
+    console.error(`TMDB TV show ${id} error: ${error.message}`);
+    res.status(404).json({ error: 'TV show not found' });
+  }
+});
+
+
+// Discover movies by genre
+app.get('/api/discover', async (req, res) => {
+  const { genre } = req.query;
+  if (!genre) return res.json({ results: [] });
+
+  if (!USE_LIVE_API) {
+    // Filter mock movies containing matching genre IDs or names
+    const genreId = parseInt(genre);
+    const results = MOCK_MOVIES.filter(m =>
+      m.genres && m.genres.some(g => g.id === genreId)
+    );
+    return res.json({ results });
+  }
+
+  try {
+    const response = await axios.get(`${TMDB_BASE_URL}/discover/movie`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+      params: { with_genres: genre, include_adult: false, sort_by: 'popularity.desc' }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB discover genre error: ${error.message}`);
+    res.status(500).json({ error: 'Discovery failed' });
+  }
+});
+
+// ─── Auth Routes ──────────────────────────────────────────────────────────────
+
+// Sign Up
+app.post('/api/auth/signup', async (req, res) => {
+  const { username, email, password } = req.body;
+  if (!username || !email || !password) {
+    return res.status(400).json({ error: 'All fields are required' });
+  }
+  if (username.length < 3) {
+    return res.status(400).json({ error: 'Username must be at least 3 characters long' });
+  }
+  if (password.length < 6) {
+    return res.status(400).json({ error: 'Password must be at least 6 characters long' });
+  }
+
+  try {
+    // Check if user already exists
+    let user = await User.findOne({ $or: [{ email: email.toLowerCase() }, { username }] });
+    if (user) {
+      return res.status(400).json({ error: 'User with this email or username already exists' });
+    }
+
+    user = new User({
+      username,
+      email,
+      password
+    });
+
+    // Hash password
+    const salt = await bcrypt.genSalt(10);
+    user.password = await bcrypt.hash(password, salt);
+
+    await user.save();
+
+    // Create JWT
+    const payload = {
+      id: user._id,
+      username: user.username,
+      email: user.email
+    };
+
+    jwt.sign(
+      payload,
+      JWT_SECRET,
+      { expiresIn: '30d' },
+      (err, token) => {
+        if (err) throw err;
+        res.status(201).json({
+          token,
+          user: {
+            id: user._id,
+            username: user.username,
+            avatar: user.username[0].toUpperCase()
+          }
+        });
+      }
+    );
+  } catch (error) {
+    console.error('Signup error:', error.message);
+    res.status(500).json({ error: 'Server error during signup' });
+  }
+});
+
+// Login
+app.post('/api/auth/login', async (req, res) => {
+  const { username, password } = req.body; // Can login with username or email
+  if (!username || !password) {
+    return res.status(400).json({ error: 'Username/email and password are required' });
+  }
+
+  try {
+    // Find user by username or email
+    const user = await User.findOne({
+      $or: [
+        { username: username },
+        { email: username.toLowerCase() }
+      ]
+    });
+
+    if (!user) {
+      return res.status(400).json({ error: 'Invalid credentials' });
+    }
+
+    // Check password
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      return res.status(400).json({ error: 'Invalid credentials' });
+    }
+
+    // Create JWT
+    const payload = {
+      id: user._id,
+      username: user.username,
+      email: user.email
+    };
+
+    jwt.sign(
+      payload,
+      JWT_SECRET,
+      { expiresIn: '30d' },
+      (err, token) => {
+        if (err) throw err;
+        res.json({
+          token,
+          user: {
+            id: user._id,
+            username: user.username,
+            avatar: user.username[0].toUpperCase()
+          }
+        });
+      }
+    );
+  } catch (error) {
+    console.error('Login error:', error.message);
+    res.status(500).json({ error: 'Server error during login' });
+  }
+});
+
+const Watchlist = require('./models/Watchlist');
+
+// ─── Watchlist Routes ─────────────────────────────────────────────────────────
+
+// Get all watchlisted movies for authenticated user
+app.get('/api/watchlist', auth, async (req, res) => {
+  try {
+    const list = await Watchlist.find({ userId: req.user.id }).sort({ addedAt: -1 });
+    res.json(list);
+  } catch (error) {
+    console.error('Error fetching watchlist:', error.message);
+    res.status(500).json({ error: 'Failed to fetch watchlist' });
+  }
+});
+
+// Check if a movie is watchlisted by authenticated user
+app.get('/api/watchlist/check/:movieId', auth, async (req, res) => {
+  const { movieId } = req.params;
+  try {
+    const item = await Watchlist.findOne({ userId: req.user.id, movieId: parseInt(movieId) });
+    res.json({ isWatchlisted: !!item });
+  } catch (error) {
+    res.status(500).json({ error: 'Database check failed' });
+  }
+});
+
+// Add to watchlist for authenticated user
+app.post('/api/watchlist', auth, async (req, res) => {
+  const { movieId, title, poster_path, vote_average, release_date } = req.body;
+  if (!movieId || !title) {
+    return res.status(400).json({ error: 'movieId and title are required' });
+  }
+  try {
+    let item = await Watchlist.findOne({ userId: req.user.id, movieId });
+    if (item) {
+      return res.status(400).json({ error: 'Movie already in watchlist' });
+    }
+    item = new Watchlist({
+      userId: req.user.id,
+      movieId,
+      title,
+      poster_path,
+      vote_average,
+      release_date
+    });
+    await item.save();
+    res.json({ success: true, item });
+  } catch (error) {
+    console.error('Error adding to watchlist:', error.message);
+    res.status(500).json({ error: 'Failed to add to watchlist' });
+  }
+});
+
+// Remove from watchlist for authenticated user
+app.delete('/api/watchlist/:movieId', auth, async (req, res) => {
+  const { movieId } = req.params;
+  try {
+    const result = await Watchlist.findOneAndDelete({ userId: req.user.id, movieId: parseInt(movieId) });
+    if (!result) {
+      return res.status(404).json({ error: 'Movie not found in watchlist' });
+    }
+    res.json({ success: true, message: 'Removed from watchlist' });
+  } catch (error) {
+    console.error('Error removing from watchlist:', error.message);
+    res.status(500).json({ error: 'Failed to remove from watchlist' });
+  }
+});
+
+const Diary = require('./models/Diary');
+
+// ─── Diary Routes ─────────────────────────────────────────────────────────────
+
+// Get all diary movies (watched history) for authenticated user
+app.get('/api/diary', auth, async (req, res) => {
+  try {
+    const list = await Diary.find({ userId: req.user.id }).sort({ watchedAt: -1 });
+    res.json(list);
+  } catch (error) {
+    console.error('Error fetching diary:', error.message);
+    res.status(500).json({ error: 'Failed to fetch diary log' });
+  }
+});
+
+// Check if a movie is watched by authenticated user
+app.get('/api/diary/check/:movieId', auth, async (req, res) => {
+  const { movieId } = req.params;
+  try {
+    const item = await Diary.findOne({ userId: req.user.id, movieId: parseInt(movieId) });
+    res.json({ isWatched: !!item });
+  } catch (error) {
+    res.status(500).json({ error: 'Database check failed' });
+  }
+});
+
+// Add or Update in diary log for authenticated user
+app.post('/api/diary', auth, async (req, res) => {
+  const { movieId, title, poster_path, vote_average, release_date, userRating, reviewContent } = req.body;
+  if (!movieId || !title) {
+    return res.status(400).json({ error: 'movieId and title are required' });
+  }
+  try {
+    const idNum = parseInt(movieId);
+    let item = await Diary.findOne({ userId: req.user.id, movieId: idNum });
+    if (item) {
+      item.username = req.user.username;
+      if (userRating !== undefined) item.userRating = userRating;
+      if (reviewContent) item.reviewContent = reviewContent;
+      item.watchedAt = new Date();
+      await item.save();
+      return res.json({ success: true, item, updated: true });
+    }
+    item = new Diary({
+      userId: req.user.id,
+      movieId: idNum,
+      title,
+      poster_path,
+      vote_average: vote_average ? parseFloat(vote_average) : undefined,
+      release_date,
+      username: req.user.username,
+      userRating,
+      reviewContent
+    });
+    await item.save();
+    res.json({ success: true, item });
+  } catch (error) {
+    console.error('Error saving to diary log:', error.message);
+    res.status(500).json({ error: 'Failed to save to diary log' });
+  }
+});
+
+// Remove from diary for authenticated user
+app.delete('/api/diary/:movieId', auth, async (req, res) => {
+  const { movieId } = req.params;
+  try {
+    const result = await Diary.findOneAndDelete({ userId: req.user.id, movieId: parseInt(movieId) });
+    if (!result) {
+      return res.status(404).json({ error: 'Movie not found in diary' });
+    }
+    res.json({ success: true, message: 'Removed from diary log' });
+  } catch (error) {
+    console.error('Error removing from diary:', error.message);
+    res.status(500).json({ error: 'Failed to remove from diary log' });
+  }
+});
+
+const Review = require('./models/Review');
+
+// Get all reviews (for stats, public)
+app.get('/api/reviews', async (req, res) => {
+  try {
+    const reviews = await Review.find().sort({ createdAt: -1 });
+    res.json(reviews);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to fetch all reviews' });
+  }
+});
+
+// ─── Review Routes ────────────────────────────────────────────────────────────
+
+// Get all reviews for a movie (public)
+app.get('/api/reviews/:movieId', async (req, res) => {
+  const { movieId } = req.params;
+  try {
+    const reviews = await Review.find({ movieId: parseInt(movieId) }).sort({ createdAt: -1 });
+    res.json(reviews);
+  } catch (error) {
+    console.error('Error fetching reviews:', error.message);
+    res.status(500).json({ error: 'Failed to fetch reviews' });
+  }
+});
+
+// Add a review (requires auth)
+app.post('/api/reviews', auth, async (req, res) => {
+  const { movieId, rating, content } = req.body;
+  if (!movieId || !rating || !content) {
+    return res.status(400).json({ error: 'movieId, rating, and content are required' });
+  }
+  try {
+    const review = new Review({
+      userId: req.user.id,
+      movieId: parseInt(movieId),
+      rating: parseInt(rating),
+      content,
+      author: req.user.username
+    });
+    await review.save();
+    res.status(201).json({ success: true, review });
+  } catch (error) {
+    console.error('Error saving review:', error.message);
+    res.status(500).json({ error: 'Failed to save review' });
+  }
+});
+
+const Comment = require('./models/Comment');
+
+// ─── Discussion/Comment Routes ───────────────────────────────────────────────
+
+// Fetch discussion comments for a movie (public)
+app.get('/api/comments/:movieId', async (req, res) => {
+  const { movieId } = req.params;
+  try {
+    const comments = await Comment.find({ movieId: parseInt(movieId) }).sort({ createdAt: 1 });
+    res.json(comments);
+  } catch (error) {
+    console.error('Error fetching comments:', error.message);
+    res.status(500).json({ error: 'Failed to fetch comments' });
+  }
+});
+
+// Post a comment or reply (requires auth)
+app.post('/api/comments', auth, async (req, res) => {
+  const { movieId, content, parentId } = req.body;
+  if (!movieId || !content) {
+    return res.status(400).json({ error: 'movieId and content are required' });
+  }
+  try {
+    const comment = new Comment({
+      userId: req.user.id,
+      movieId: parseInt(movieId),
+      content,
+      author: req.user.username,
+      parentId: parentId || null
+    });
+    await comment.save();
+    res.status(201).json({ success: true, comment });
+  } catch (error) {
+    console.error('Error posting comment:', error.message);
+    res.status(500).json({ error: 'Failed to post comment' });
+  }
+});
+
+// ─── Scraper Routes (Proxy Server-Side to Bypass CORS) ─────────────────────────
+
+app.get('/api/scraper/availability', async (req, res) => {
+  const { title, year, id, country = 'US', mediaType = 'movie' } = req.query;
+  if (!title) return res.status(400).json({ error: 'Title is required' });
+
+  // 1. Try TMDB watch providers first (highly accurate, live, global data)
+  if (USE_LIVE_API && id && id !== 'undefined') {
+    try {
+      const typePath = mediaType === 'tv' ? 'tv' : 'movie';
+      const tmdbUrl = `${TMDB_BASE_URL}/${typePath}/${id}/watch/providers`;
+      const providersRes = await axios.get(tmdbUrl, {
+        headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+      });
+      const countryCode = country.toUpperCase();
+      const countryData = providersRes.data.results?.[countryCode];
+      
+      if (countryData) {
+        const platforms = [];
+        const providerUrls = {
+          'Netflix': 'https://netflix.com',
+          'Amazon Prime Video': 'https://primevideo.com',
+          'Disney Plus': 'https://disneyplus.com',
+          'Hotstar': 'https://hotstar.com',
+          'Zee5': 'https://zee5.com',
+          'Sony Liv': 'https://sonyliv.com',
+          'Apple TV': 'https://tv.apple.com',
+          'Google Play Movies': 'https://play.google.com'
+        };
+
+        const getWatchUrl = (name) => {
+          return providerUrls[name] || `https://www.justwatch.com/${country.toLowerCase()}/search?q=${encodeURIComponent(title)}`;
+        };
+
+        if (countryData.flatrate) {
+          countryData.flatrate.forEach(p => {
+            platforms.push({
+              name: p.provider_name,
+              url: getWatchUrl(p.provider_name),
+              icon: p.logo_path ? `https://image.tmdb.org/t/p/original${p.logo_path}` : null,
+              color: '#E8FF00',
+              type: 'stream'
+            });
+          });
+        }
+        if (countryData.rent) {
+          countryData.rent.forEach(p => {
+            platforms.push({
+              name: p.provider_name,
+              url: getWatchUrl(p.provider_name),
+              icon: p.logo_path ? `https://image.tmdb.org/t/p/original${p.logo_path}` : null,
+              color: '#E8FF00',
+              type: 'rent'
+            });
+          });
+        }
+        if (countryData.buy) {
+          countryData.buy.forEach(p => {
+            platforms.push({
+              name: p.provider_name,
+              url: getWatchUrl(p.provider_name),
+              icon: p.logo_path ? `https://image.tmdb.org/t/p/original${p.logo_path}` : null,
+              color: '#E8FF00',
+              type: 'buy'
+            });
+          });
+        }
+
+        if (platforms.length > 0) {
+          return res.json({ imdbId: id, platforms, cached: false });
+        }
+      }
+    } catch (err) {
+      console.error('TMDB watch providers lookup failed, trying scraper:', err.message);
+    }
+  }
+
+  // 2. Fallback to JustWatch HTML scraper
+  const url = `https://www.justwatch.com/${country.toLowerCase()}/search?q=${encodeURIComponent(title)}`;
+  try {
+    const response = await axios.get(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+      }
+    });
+    const html = response.data;
+    const $ = cheerio.load(html);
+
+    const platforms = [];
+    const seen = new Set();
+
+    const getPlatformDetails = (alt) => {
+      let color = '#000';
+      let icon = alt[0];
+      let valid = false;
+
+      if (alt.includes('Netflix')) { color = '#E50914'; icon = 'N'; valid = true; }
+      else if (alt.includes('Amazon') || alt.includes('Prime')) { color = '#00A8E1'; icon = 'P'; valid = true; }
+      else if (alt.includes('Disney')) { color = '#113CCF'; icon = 'D'; valid = true; }
+      else if (alt.includes('Hulu')) { color = '#1CE783'; icon = 'H'; valid = true; }
+      else if (alt.includes('Max') || alt.includes('HBO')) { color = '#9900FF'; icon = 'M'; valid = true; }
+      else if (alt.includes('Apple')) { color = '#000000'; icon = 'A'; valid = true; }
+      else if (alt.includes('Peacock')) { color = '#000000'; icon = 'Pk'; valid = true; }
+      else if (alt.includes('Paramount')) { color = '#0066FF'; icon = 'Pt'; valid = true; }
+      else if (alt.includes('Hotstar')) { color = '#020E28'; icon = 'Hs'; valid = true; }
+      else if (alt.includes('Jio')) { color = '#D6195E'; icon = 'J'; valid = true; }
+      else if (alt.includes('Zee5')) { color = '#FF0000'; icon = 'Z'; valid = true; }
+      else if (alt.includes('Sony')) { color = '#2E0062'; icon = 'S'; valid = true; }
+      else if (alt.includes('Google Play')) { color = '#000000'; icon = 'G'; valid = true; }
+      else if (alt.includes('YouTube')) { color = '#FF0000'; icon = 'Y'; valid = true; }
+      else if (alt.includes('iTunes')) { color = '#000000'; icon = 'i'; valid = true; }
+
+      return { valid, color, icon };
+    };
+
+    const firstResult = $('.title-list-row__column').first();
+    if (firstResult.length > 0) {
+      firstResult.find('img[alt]').each((i, el) => {
+        const alt = $(el).attr('alt') || '';
+        const src = $(el).attr('data-src') || $(el).attr('src') || '';
+
+        if (alt && !seen.has(alt)) {
+          const { valid, color, icon: fallbackIcon } = getPlatformDetails(alt);
+          if (valid) {
+            let type = 'stream';
+            if (alt.includes('Google Play') || alt.includes('iTunes') || alt.includes('YouTube')) {
+              type = 'rent';
+            }
+            platforms.push({
+              name: alt.replace(' - ', ''),
+              url: `https://www.justwatch.com/${country.toLowerCase()}/search?q=${encodeURIComponent(title)}`,
+              icon: src || fallbackIcon,
+              color,
+              type
+            });
+            seen.add(alt);
+          }
+        }
+      });
+    }
+
+    res.json({ imdbId: id, platforms, cached: false });
+  } catch (error) {
+    console.error('Error fetching availability:', error.message);
+    res.json({ imdbId: id, platforms: [], cached: false });
+  }
+});
+
+app.get('/api/scraper/feed', async (req, res) => {
+  const { title } = req.query;
+  if (!title) return res.status(400).json({ error: 'Title is required' });
+
+  const results = [];
+  const promises = [];
+
+  // 1. Fetch Reddit
+  promises.push((async () => {
+    try {
+      const url = `https://www.reddit.com/search.json?q=${encodeURIComponent(title)}&sort=relevance&t=month&limit=12`;
+      const response = await axios.get(url, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)' } });
+      const children = response.data?.data?.children || [];
+      const items = children.map(child => ({
+        source: 'reddit',
+        id: `reddit-${child.data.id}`,
+        title: child.data.title,
+        url: `https://www.reddit.com${child.data.permalink}`,
+        author: `u/${child.data.author}`,
+        score: child.data.score,
+        comments: child.data.num_comments,
+        image: child.data.preview?.images?.[0]?.source?.url?.replace(/&amp;/g, '&'),
+        timestamp: new Date(child.data.created_utc * 1000).toISOString()
+      }));
+      results.push(...items);
+    } catch (e) {
+      console.error('Reddit fetch failed:', e.message);
+    }
+  })());
+
+  // 2. Fetch News RSS
+  promises.push((async () => {
+    try {
+      const url = `https://news.google.com/rss/search?q=${encodeURIComponent(title)}&hl=en-US&gl=US&ceid=US:en`;
+      const response = await axios.get(url, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+      const $ = cheerio.load(response.data, { xmlMode: true });
+      const items = [];
+      $('item').each((i, el) => {
+        items.push({
+          source: 'google',
+          id: `news-${Math.random().toString(36).substr(2, 9)}`,
+          title: $(el).find('title').text(),
+          url: $(el).find('link').text(),
+          timestamp: new Date($(el).find('pubDate').text()).toISOString(),
+          author: $(el).find('source').text() || 'Google News'
+        });
+      });
+      results.push(...items.slice(0, 8));
+    } catch (e) {
+      console.error('News fetch failed:', e.message);
+    }
+  })());
+
+  // 3. Fetch YouTube
+  promises.push((async () => {
+    try {
+      const url = `https://www.youtube.com/results?search_query=${encodeURIComponent(title + ' ending explained review breakdown theory trailer')}`;
+      const response = await axios.get(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        }
+      });
+      const data = response.data;
+      const videoIds = new Set();
+      const regex = /"videoId":"([a-zA-Z0-9_-]{11})"/g;
+      let match;
+      while ((match = regex.exec(data)) !== null) {
+        videoIds.add(match[1]);
+        if (videoIds.size >= 8) break;
+      }
+      
+      const items = Array.from(videoIds).map((id, index) => {
+        let videoTitle = `${title} - Theory & Breakdown`;
+        if (index === 0) videoTitle = `${title} - Official Trailer`;
+        else if (index === 1) videoTitle = `${title} Ending Explained & Details`;
+        else if (index === 2) videoTitle = `${title} Movie Review & Analysis`;
+
+        return {
+          source: 'youtube',
+          id: `yt-${id}`,
+          videoId: id,
+          title: videoTitle,
+          url: `https://www.youtube.com/watch?v=${id}`,
+          thumbnail: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+          timestamp: new Date().toISOString()
+        };
+      });
+      results.push(...items);
+    } catch (e) {
+      console.error('YouTube fetch failed:', e.message);
+    }
+  })());
+
+  // 4. Fetch DeviantArt
+  promises.push((async () => {
+    try {
+      const url = `https://www.deviantart.com/search?q=${encodeURIComponent(title + ' fan art')}`;
+      const response = await axios.get(url, {
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+        }
+      });
+      const $ = cheerio.load(response.data);
+      const items = [];
+      $('img').each((i, el) => {
+        const src = $(el).attr('src');
+        if (src && src.includes('wixmp.com') && !src.includes('avatar') && !src.includes('emoji')) {
+          items.push({
+            source: 'deviantart',
+            id: `art-${Math.random().toString(36).substr(2, 9)}`,
+            url: src,
+            title: $(el).attr('alt') || `${title} Fan Art`,
+            author: 'DeviantArt',
+            timestamp: new Date().toISOString()
+          });
+        }
+      });
+      results.push(...items.slice(0, 8));
+    } catch (e) {
+      console.error('DeviantArt fetch failed:', e.message);
+    }
+  })());
+
+  await Promise.all(promises);
+
+  const mixedResults = results.sort(() => Math.random() - 0.5);
+  res.json(mixedResults);
+});
+
+// ─── Database & Server ────────────────────────────────────────────────────────
+
+mongoose.connect(process.env.MONGO_URI)
+  .then(() => {
+    console.log('✓ MongoDB connected');
+    console.log(`✓ Mode: ${USE_LIVE_API ? '🌐 LIVE (TMDB API)' : '🎭 MOCK DATA'}`);
+    app.listen(PORT, () => console.log(`✓ Server running on http://localhost:${PORT}`));
+  })
+  .catch(err => console.error('MongoDB connection error:', err));

@@ -1,0 +1,57 @@
+import { MovieDetailView } from '@/components/MovieDetailView';
+
+interface TvShow {
+  id: number;
+  title: string;
+  name?: string;
+  poster_path: string | null;
+  backdrop_path: string | null;
+  vote_average?: number;
+  release_date?: string;
+  first_air_date?: string;
+  overview?: string;
+  runtime?: number;
+  episode_run_time?: number[];
+  genres?: { id: number; name: string }[];
+  number_of_seasons?: number;
+  number_of_episodes?: number;
+  isTv?: boolean;
+}
+
+async function getTvShow(id: string): Promise<TvShow | null> {
+  try {
+    const res = await fetch(`http://localhost:5000/api/tv/${id}`, {
+      cache: 'no-store'
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    // Normalize: backend already does name→title but be defensive
+    return {
+      ...data,
+      title: data.title || data.name,
+      release_date: data.release_date || data.first_air_date,
+      // TV shows have episode_run_time array; use first value as runtime
+      runtime: data.runtime || data.episode_run_time?.[0],
+      isTv: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export default async function TvPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const show = await getTvShow(id);
+
+  if (!show) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-screen bg-[#111111] text-white/50 gap-4">
+        <span className="text-5xl">📺</span>
+        <p className="text-xl">TV show not found.</p>
+        <a href="/search" className="text-[#E8FF00] text-sm hover:underline">← Back to Search</a>
+      </div>
+    );
+  }
+
+  return <MovieDetailView movie={show} isTv={true} />;
+}
