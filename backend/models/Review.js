@@ -24,6 +24,10 @@ const ReviewSchema = new mongoose.Schema({
     type: String,
     default: 'Anonymous'
   },
+  gifUrl: {
+    type: String,
+    default: ''
+  },
   createdAt: {
     type: Date,
     default: Date.now

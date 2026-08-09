@@ -247,8 +247,12 @@ function SearchContent() {
             )}
 
             {loadingTrending && (
-              <div className="flex justify-center py-20">
-                <div className="w-8 h-8 border-2 border-white/10 border-t-[#E8FF00] rounded-full animate-spin" />
+              <div className="w-full max-w-[2000px] mx-auto py-10">
+                <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                    <div key={i} className="relative aspect-[2/3] w-full overflow-hidden bg-white/5 border border-white/10 rounded-sm animate-pulse" />
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -261,8 +265,12 @@ function SearchContent() {
 export default function SearchPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-[#111111] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-white/10 border-t-[#E8FF00] rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#111111] w-full max-w-[2000px] mx-auto px-6 sm:px-8 lg:px-16 py-12">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 sm:gap-8 lg:gap-8">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <div key={i} className="relative aspect-[2/3] w-full overflow-hidden bg-white/5 border border-white/10 rounded-sm animate-pulse" />
+          ))}
+        </div>
       </div>
     }>
       <SearchContent />

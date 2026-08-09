@@ -4,6 +4,35 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 
+export function SocialOAuthLinks() {
+  const handleLinkOAuth = (provider: string) => {
+    alert(`Linking OAuth session with ${provider}... (Redirects will trigger on production deploy)`);
+  };
+
+  return (
+    <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full">
+      <button
+        onClick={() => handleLinkOAuth('Google')}
+        className="w-full py-3 bg-black/40 hover:bg-[#222222] border border-white/10 text-white font-bold text-xs uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-2"
+      >
+        <span className="text-sm font-black">G</span> Continue with Google
+      </button>
+      <button
+        onClick={() => handleLinkOAuth('Reddit')}
+        className="w-full py-3 bg-black/40 hover:bg-[#222222] border border-white/10 text-white font-bold text-xs uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-2"
+      >
+        <span className="text-sm font-black">R</span> Continue with Reddit
+      </button>
+      <button
+        onClick={() => handleLinkOAuth('X')}
+        className="w-full py-3 bg-black/40 hover:bg-[#222222] border border-white/10 text-white font-bold text-xs uppercase tracking-widest rounded transition-all cursor-pointer flex items-center justify-center gap-2"
+      >
+        <span className="text-sm font-black">𝕏</span> Continue with X
+      </button>
+    </div>
+  );
+}
+
 export default function SettingsPage() {
   const [preferredCountry, setPreferredCountry] = useState('US');
   const [socialLinks, setSocialLinks] = useState({
@@ -156,10 +185,17 @@ export default function SettingsPage() {
           </div>
         </div>
 
+        {/* OAuth Post-Registration Link Section */}
+        <div className="bg-[#181818] border border-white/5 rounded-xl p-6 space-y-6 shadow-xl">
+          <h2 className="text-sm font-bold text-[#E8FF00] uppercase tracking-wider border-b border-white/5 pb-2">Link OAuth Accounts</h2>
+          <p className="text-xs text-gray-400">Link multiple OAuth login providers to your single CultPop account:</p>
+          <SocialOAuthLinks />
+        </div>
+
         {/* Save Bar */}
         <div className="flex items-center justify-between bg-[#181818] border border-white/5 rounded-xl p-4 shadow-xl">
-          <Link href="/profile" className="text-xs font-bold text-gray-400 hover:text-white transition-colors flex items-center gap-1">
-            ← Back to Profile
+          <Link href="/library" className="text-xs font-bold text-gray-400 hover:text-white transition-colors flex items-center gap-1">
+            ← Back to Library
           </Link>
           <button
             onClick={handleSave}

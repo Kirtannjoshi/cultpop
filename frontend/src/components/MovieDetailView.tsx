@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import Image from 'next/image';
 import { SourceModal } from './SourceModal';
 import { VideoPlayer } from './VideoPlayer';
 import WhereToWatch from './WhereToWatch';
@@ -28,12 +29,123 @@ interface Movie {
   rottenTomatoes?: string;
 }
 
+const Thunder3D = ({ active }: { active: boolean }) => (
+  <svg 
+    viewBox="0 0 64 64" 
+    className={`w-10 h-10 transition-transform duration-300 ${active ? 'scale-110' : 'opacity-60 hover:opacity-100 hover:scale-105'}`}
+  >
+    <style>{`
+      @keyframes float3d {
+        0%, 100% { transform: translateY(0) rotateX(15deg); }
+        50% { transform: translateY(-4px) rotateX(15deg); }
+      }
+      .thunder-bolt {
+        animation: float3d 2s ease-in-out infinite;
+        transform-style: preserve-3d;
+      }
+    `}</style>
+    <g className="thunder-bolt">
+      <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#B38F00" transform="translate(2, 2)" />
+      <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#E8FF00" />
+      <path d="M35 22L26 31.6h6V43l6.5-7.8H35V22z" fill="#FFF6A3" opacity="0.6" />
+    </g>
+  </svg>
+);
+
+const ThunderMax3D = ({ active }: { active: boolean }) => (
+  <svg 
+    viewBox="0 0 64 64" 
+    className={`w-10 h-10 transition-transform duration-300 ${active ? 'scale-110' : 'opacity-60 hover:opacity-100 hover:scale-105'}`}
+  >
+    <style>{`
+      @keyframes activeMax {
+        0%, 100% { transform: translateY(0) scale(1) rotate(0deg); }
+        50% { transform: translateY(-5px) scale(1.05) rotate(5deg); }
+      }
+      .thunder-max-bolt {
+        animation: ${active ? 'activeMax 1.2s ease-in-out infinite' : 'none'};
+      }
+    `}</style>
+    <g className="thunder-max-bolt">
+      <path d="M36 14L16 38h16v18l20-22H36V14z" fill="#008EA6" transform="translate(2.5, 2.5)" />
+      <path d="M36 14L16 38h16v18l20-22H36V14z" fill="#00E5FF" />
+      <path d="M36 14L24.8 28.4h11.2V41l8.8-9.6H36V14z" fill="#B2F7FF" opacity="0.7" />
+    </g>
+  </svg>
+);
+
+const Thunderstrike3D = ({ active }: { active: boolean }) => (
+  <svg 
+    viewBox="0 0 64 64" 
+    className={`w-10 h-10 overflow-visible transition-transform duration-300 ${active ? 'scale-110' : 'opacity-60 hover:opacity-100 hover:scale-105'}`}
+  >
+    <style>{`
+      @keyframes strikeParticles {
+        0% { transform: translate(0, 0) scale(0); opacity: 0; }
+        50% { opacity: 1; }
+        100% { transform: translate(var(--x), var(--y)) scale(1.2); opacity: 0; }
+      }
+      @keyframes shake3d {
+        0%, 100% { transform: scale(1) rotate(0deg); }
+        25% { transform: scale(1.05) rotate(-3deg); }
+        75% { transform: scale(0.98) rotate(3deg); }
+      }
+      .strike-bolt {
+        animation: ${active ? 'shake3d 0.8s ease-in-out infinite' : 'none'};
+      }
+      .particle {
+        animation: strikeParticles 1.5s ease-out infinite;
+        fill: #A855F7;
+      }
+    `}</style>
+    {active && (
+      <>
+        <circle className="particle" cx="12" cy="20" r="2.5" style={{ '--x': '-12px', '--y': '-8px' } as any} />
+        <circle className="particle" cx="52" cy="24" r="2" style={{ '--x': '14px', '--y': '-6px' } as any} />
+        <circle className="particle" cx="16" cy="48" r="1.5" style={{ '--x': '-10px', '--y': '10px' } as any} />
+        <circle className="particle" cx="48" cy="46" r="2.5" style={{ '--x': '12px', '--y': '8px' } as any} />
+      </>
+    )}
+    <g className="strike-bolt">
+      <path d="M37 8L14 36h19v20l22-26H37V8z" fill="#6A22B0" transform="translate(3, 3)" />
+      <path d="M37 8L14 36h19v20l22-26H37V8z" fill="#A855F7" />
+      <path d="M37 8L22.6 27h15.4v14l11-13H37V8z" fill="#E6C2FF" opacity="0.75" />
+    </g>
+  </svg>
+);
+
+const TinyThunder = () => (
+  <span className="inline-flex items-center gap-1">
+    <svg viewBox="0 0 64 64" className="w-3.5 h-3.5 fill-current">
+      <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#E8FF00" />
+    </svg>
+  </span>
+);
+const TinyThunderMax = () => (
+  <span className="inline-flex items-center gap-1">
+    <svg viewBox="0 0 64 64" className="w-3.5 h-3.5 fill-current">
+      <path d="M36 14L16 38h16v18l20-22H36V14z" fill="#00E5FF" />
+    </svg>
+  </span>
+);
+const TinyThunderstrike = () => (
+  <span className="inline-flex items-center gap-1">
+    <svg viewBox="0 0 64 64" className="w-3.5 h-3.5 fill-current">
+      <path d="M37 8L14 36h19v20l22-26H37V8z" fill="#A855F7" />
+    </svg>
+  </span>
+);
+
 export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: boolean }) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
   const [activeSource, setActiveSource] = useState<string | null>(null);
   const [isWatchlisted, setIsWatchlisted] = useState(false);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
+  const [isWatchLater, setIsWatchLater] = useState(false);
+  const [watchLaterLoading, setWatchLaterLoading] = useState(false);
+  const [collections, setCollections] = useState<any[]>([]);
+  const [selectedColId, setSelectedColId] = useState('');
   const [isWatched, setIsWatched] = useState(false);
   const [watchedLoading, setWatchedLoading] = useState(false);
   const [credits, setCredits] = useState<{ cast: any[], crew: any[] }>({ cast: [], crew: [] });
@@ -51,10 +163,43 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   // Reviews States
   const [reviews, setReviews] = useState<any[]>([]);
-  const [userRating, setUserRating] = useState(5);
+  const [userRating, setUserRating] = useState(3);
   const [reviewContent, setReviewContent] = useState('');
   const [reviewAuthor, setReviewAuthor] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+
+  // GIF Picker States
+  const [selectedGif, setSelectedGif] = useState<string>('');
+  const [gifQuery, setGifQuery] = useState('');
+  const [gifResults, setGifResults] = useState<string[]>([]);
+  const [searchingGifs, setSearchingGifs] = useState(false);
+  const [showGifPicker, setShowGifPicker] = useState(false);
+
+  const handleGifSearch = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setSearchingGifs(true);
+    try {
+      const url = gifQuery.trim()
+        ? `https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&q=${encodeURIComponent(gifQuery)}&limit=12`
+        : `https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=12`;
+      const res = await fetch(url);
+      if (res.ok) {
+        const data = await res.json();
+        const urls = data.data.map((item: any) => item.images.fixed_height.url);
+        setGifResults(urls);
+      }
+    } catch (err) {
+      console.error('Failed to search GIFs:', err);
+    } finally {
+      setSearchingGifs(false);
+    }
+  };
+
+  useEffect(() => {
+    if (showGifPicker && gifResults.length === 0) {
+      handleGifSearch();
+    }
+  }, [showGifPicker]);
 
   const fetchReviews = async () => {
     try {
@@ -90,16 +235,37 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       const token = localStorage.getItem('cultpop_token');
       if (!token) return;
       try {
-        const res = await fetch(`${API_URL}/api/watchlist/check/${movie.id}`, {
+        const res = await fetch(`${API_URL}/api/watchlist/check/${movie.id}?listType=watchlist`, {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         if (res.ok) {
           const data = await res.json();
           setIsWatchlisted(data.isWatchlisted);
         }
+
+        const resLater = await fetch(`${API_URL}/api/watchlist/check/${movie.id}?listType=watch_later`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (resLater.ok) {
+          const dataLater = await resLater.json();
+          setIsWatchLater(dataLater.isWatchlisted);
+        }
       } catch (err) {
         console.error('Failed to check watchlist status:', err);
       }
+    }
+    async function fetchCollections() {
+      const token = localStorage.getItem('cultpop_token');
+      if (!token) return;
+      try {
+        const res = await fetch(`${API_URL}/api/collections`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setCollections(data);
+        }
+      } catch {}
     }
     async function fetchCredits() {
       try {
@@ -147,6 +313,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
     checkWatchlist();
     checkWatched();
+    fetchCollections();
     fetchReviews();
     fetchCredits();
     fetchTrailer();
@@ -235,12 +402,11 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
     
     const ratingLabels: Record<number, string> = {
-      1: 'Trash',
-      3: 'Timepass',
-      4: 'Nice',
-      5: 'Absolute Cinema'
+      3: 'Thunder',
+      4: 'Thunder Max',
+      5: 'Thunderstrike'
     };
-    const finalContent = reviewContent.trim() || `Marked as ${ratingLabels[userRating] || 'Nice'}`;
+    const finalContent = reviewContent.trim() || `Marked as ${ratingLabels[userRating] || 'Thunder'}`;
 
     setSubmittingReview(true);
     try {
@@ -253,11 +419,13 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         body: JSON.stringify({
           movieId: movie.id,
           rating: userRating,
-          content: finalContent
+          content: finalContent,
+          gifUrl: selectedGif
         })
       });
       if (res.ok) {
         setReviewContent('');
+        setSelectedGif('');
         setUserRating(5);
         fetchReviews();
 
@@ -296,6 +464,79 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   };
 
 
+  const handleWatchLaterToggle = async () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) {
+      window.dispatchEvent(new CustomEvent('open-login-modal'));
+      return;
+    }
+    setWatchLaterLoading(true);
+    try {
+      if (isWatchLater) {
+        const res = await fetch(`${API_URL}/api/watchlist/${movie.id}?listType=watch_later`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+          setIsWatchLater(false);
+        }
+      } else {
+        const res = await fetch(`${API_URL}/api/watchlist`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            movieId: movie.id,
+            title: movie.title,
+            poster_path: movie.poster_path,
+            vote_average: movie.vote_average,
+            release_date: movie.release_date,
+            listType: 'watch_later'
+          })
+        });
+        if (res.ok) {
+          setIsWatchLater(true);
+        }
+      }
+      window.dispatchEvent(new Event('storage'));
+    } catch (err) {
+      console.error('Failed to toggle watch later:', err);
+    } finally {
+      setWatchLaterLoading(false);
+    }
+  };
+
+  const handleAddToCollection = async (colId: string) => {
+    if (!colId) return;
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/collections/${colId}/movies`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          movieId: movie.id,
+          title: movie.title,
+          poster_path: movie.poster_path
+        })
+      });
+      if (res.ok) {
+        alert('Added to collection successfully!');
+        setSelectedColId('');
+      } else {
+        const d = await res.json();
+        alert(d.error || 'Failed to add to collection');
+      }
+    } catch {
+      alert('Error adding to collection');
+    }
+  };
+
   const handleWatchlistToggle = async () => {
     const token = localStorage.getItem('cultpop_token');
     if (!token) {
@@ -305,7 +546,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     setWatchlistLoading(true);
     try {
       if (isWatchlisted) {
-        const res = await fetch(`${API_URL}/api/watchlist/${movie.id}`, {
+        const res = await fetch(`${API_URL}/api/watchlist/${movie.id}?listType=watchlist`, {
           method: 'DELETE',
           headers: { 'Authorization': `Bearer ${token}` }
         });
@@ -324,7 +565,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             title: movie.title,
             poster_path: movie.poster_path,
             vote_average: movie.vote_average,
-            release_date: movie.release_date
+            release_date: movie.release_date,
+            listType: 'watchlist'
           })
         });
         if (res.ok) {
@@ -380,12 +622,14 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         <div className="flex flex-col md:flex-row gap-8">
           {displayPoster && (
             <div className="flex-shrink-0 w-full max-w-md mx-auto md:mx-0 md:w-64 flex flex-col gap-4">
-              <div className="border border-white/10 shadow-2xl shadow-black/50 overflow-hidden bg-white/5 aspect-[2/3]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+              <div className="border border-white/10 shadow-2xl shadow-black/50 overflow-hidden bg-white/5 aspect-[2/3] relative">
+                <Image
                   src={displayPoster}
                   alt={movie.title}
-                  className="w-full h-full object-cover"
+                  fill
+                  sizes="(max-width: 768px) 100vw, 256px"
+                  className="object-cover"
+                  priority
                 />
               </div>
               <WhereToWatch 
@@ -470,6 +714,53 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 ))}
               </div>
             )}
+
+            {/* Respectful Energy Meter UI */}
+            {(() => {
+              const totalRatings = reviews.reduce((sum, r) => sum + r.rating, 0);
+              const averageRating = reviews.length > 0 ? totalRatings / reviews.length : 0;
+
+              let chargeLabel = 'No Charge';
+              let chargeColor = 'text-gray-600';
+              let chargeBg = 'bg-transparent border-0 shadow-none p-0';
+              let boltElement = <svg viewBox="0 0 24 24" className="w-14 h-14 fill-current text-gray-500"><path d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>;
+
+              if (averageRating > 0) {
+                if (averageRating < 3.5) {
+                  chargeLabel = 'Thunder Charge';
+                  chargeColor = 'text-[#E8FF00]';
+                  chargeBg = 'bg-transparent border-0 shadow-none p-0';
+                  boltElement = <Thunder3D active={true} />;
+                } else if (averageRating < 4.5) {
+                  chargeLabel = 'Thunder Max Charge';
+                  chargeColor = 'text-[#3B82F6]';
+                  chargeBg = 'bg-transparent border-0 shadow-none p-0';
+                  boltElement = <ThunderMax3D active={true} />;
+                } else {
+                  chargeLabel = 'Thunderstrike Charge';
+                  chargeColor = 'text-[#A855F7]';
+                  chargeBg = 'bg-transparent border-0 shadow-none p-0';
+                  boltElement = <Thunderstrike3D active={true} />;
+                }
+              }
+
+              return (
+                <div className={`mt-6 flex items-center gap-5 transition-all duration-300 ${chargeBg}`}>
+                  <div className="relative flex-shrink-0">
+                    {boltElement}
+                  </div>
+                  <div>
+                    <span className="text-[9px] font-black uppercase tracking-widest text-white/40 block mb-1">Movie Charge State</span>
+                    <h3 className={`text-base font-black uppercase tracking-wider transition-colors duration-300 ${chargeColor}`}>{chargeLabel}</h3>
+                    <span className="text-xs text-gray-400 block mt-1">
+                      {reviews.length > 0 
+                        ? `Power Index: ${averageRating.toFixed(1)} / 5.0 (${reviews.length} readings)` 
+                        : 'Awaiting first energy reading'}
+                    </span>
+                  </div>
+                </div>
+              );
+            })()}
 
             {/* Seasons strip for TV shows */}
             {isTv && (movie as any).seasons && (movie as any).seasons.length > 0 && (
@@ -566,7 +857,18 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                           : 'border-white/30 text-white hover:border-[#E8FF00] hover:text-[#E8FF00]'
                       }`}
                     >
-                      {watchlistLoading ? '...' : isWatchlisted ? '✓ Watchlisted' : '+ Watchlist'}
+                      {watchlistLoading ? '...' : isWatchlisted ? '✓ Watchlist' : '+ Watchlist'}
+                    </button>
+                    <button
+                      onClick={handleWatchLaterToggle}
+                      disabled={watchLaterLoading}
+                      className={`px-6 py-3 border text-sm uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer ${
+                        isWatchLater
+                          ? 'border-[#E8FF00] text-[#E8FF00] bg-[#E8FF00]/10 hover:bg-[#E8FF00]/20'
+                          : 'border-white/30 text-white hover:border-[#E8FF00] hover:text-[#E8FF00]'
+                      }`}
+                    >
+                      {watchLaterLoading ? '...' : isWatchLater ? '✓ Watch Later' : '+ Watch Later'}
                     </button>
                     <button
                       onClick={handleWatchedToggle}
@@ -579,6 +881,25 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                     >
                       {watchedLoading ? '...' : isWatched ? '✓ Watched' : '👁 Watched'}
                     </button>
+
+                    {collections.length > 0 && (
+                      <div className="relative">
+                        <select
+                          value={selectedColId}
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            setSelectedColId(val);
+                            handleAddToCollection(val);
+                          }}
+                          className="px-4 py-3 bg-[#181818] border border-white/20 text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer outline-none focus:border-[#E8FF00]"
+                        >
+                          <option value="">+ Add to Collection</option>
+                          {collections.map((col) => (
+                            <option key={col._id} value={col._id}>{col.name}</option>
+                          ))}
+                        </select>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex items-center gap-4 border-l border-white/10 pl-4 h-10">
@@ -659,30 +980,27 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
         {activeTab === 'reviews' ? (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 animate-fadeIn">
-            <div className="lg:col-span-1 bg-white/5 border border-white/10 p-6 flex flex-col gap-6">
+            <div className="lg:col-span-1 bg-transparent p-0 border-0 shadow-none flex flex-col gap-6">
               <h3 className="text-lg font-semibold text-white/90">Add Your Review</h3>
               {currentUser ? (
                 <form onSubmit={handleReviewSubmit} className="flex flex-col gap-4">
                   <div className="flex flex-col gap-2">
                     <span className="text-xs text-white/60 uppercase tracking-wider">Rating</span>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex gap-4">
                       {([
-                        { label: 'Trash', rating: 1, color: 'hover:border-red-500 hover:text-red-500', activeColor: 'border-red-500 text-red-500 bg-red-500/10' },
-                        { label: 'Timepass', rating: 3, color: 'hover:border-yellow-500 hover:text-yellow-500', activeColor: 'border-yellow-500 text-yellow-500 bg-yellow-500/10' },
-                        { label: 'Nice', rating: 4, color: 'hover:border-blue-500 hover:text-blue-500', activeColor: 'border-blue-500 text-blue-500 bg-blue-500/10' },
-                        { label: 'Absolute Cinema', rating: 5, color: 'hover:border-[#E8FF00] hover:text-[#E8FF00]', activeColor: 'border-[#E8FF00] text-[#E8FF00] bg-[#E8FF00]/10' }
+                        { rating: 3, activeColor: 'scale-115 opacity-100', color: 'opacity-40 hover:opacity-100 hover:scale-110', icon: <Thunder3D active={userRating === 3} /> },
+                        { rating: 4, activeColor: 'scale-115 opacity-100', color: 'opacity-40 hover:opacity-100 hover:scale-110', icon: <ThunderMax3D active={userRating === 4} /> },
+                        { rating: 5, activeColor: 'scale-115 opacity-100', color: 'opacity-40 hover:opacity-100 hover:scale-110', icon: <Thunderstrike3D active={userRating === 5} /> }
                       ]).map((tag) => (
                         <button
-                          key={tag.label}
+                          key={tag.rating}
                           type="button"
                           onClick={() => setUserRating(tag.rating)}
-                          className={`px-3 py-1.5 border text-xs font-bold uppercase tracking-wider transition-all rounded cursor-pointer ${
-                            userRating === tag.rating
-                              ? tag.activeColor
-                              : `border-white/10 text-white/60 ${tag.color}`
+                          className={`w-12 h-12 flex items-center justify-center transition-all duration-300 active:translate-y-0.5 cursor-pointer bg-transparent border-0 outline-none ${
+                            userRating === tag.rating ? tag.activeColor : tag.color
                           }`}
                         >
-                          {tag.label}
+                          {tag.icon}
                         </button>
                       ))}
                     </div>
@@ -707,6 +1025,83 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       onChange={(e) => setReviewContent(e.target.value)}
                       className="bg-black/40 border border-white/10 focus:border-[#E8FF00] px-4 py-2.5 text-sm text-white placeholder-white/20 outline-none transition-colors resize-none"
                     />
+                  </div>
+
+                  {/* GIF Trigger & Selected Preview */}
+                  <div className="flex flex-col gap-2">
+                    <div className="flex justify-between items-center">
+                      <span className="text-xs text-white/60 uppercase tracking-wider">Reaction GIF</span>
+                      <button
+                        type="button"
+                        onClick={() => setShowGifPicker(!showGifPicker)}
+                        className="text-[10px] uppercase font-black tracking-widest text-[#E8FF00] hover:underline cursor-pointer"
+                      >
+                        {showGifPicker ? 'Close Picker' : '+ Add GIF/Sticker'}
+                      </button>
+                    </div>
+
+                    {selectedGif && (
+                      <div className="relative w-36 aspect-video border border-white/10 rounded overflow-hidden bg-black/40">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={selectedGif} alt="Selected GIF" className="w-full h-full object-cover" />
+                        <button
+                          type="button"
+                          onClick={() => setSelectedGif('')}
+                          className="absolute top-1 right-1 w-5 h-5 bg-black/85 text-white text-[10px] rounded-full flex items-center justify-center font-bold hover:bg-red-500 cursor-pointer"
+                        >
+                          ✕
+                        </button>
+                      </div>
+                    )}
+
+                    {showGifPicker && (
+                      <div className="space-y-3 p-3 bg-black/45 border border-white/5 rounded">
+                        <div className="flex gap-2">
+                          <input
+                            type="text"
+                            placeholder="Search GIPHY (e.g. Cinema)..."
+                            value={gifQuery}
+                            onChange={(e) => setGifQuery(e.target.value)}
+                            className="flex-grow bg-black/40 border border-white/10 focus:border-[#E8FF00] px-3 py-1.5 text-xs text-white outline-none"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                e.preventDefault();
+                                handleGifSearch(e);
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => handleGifSearch()}
+                            className="px-3 bg-white/10 text-white text-xs font-bold uppercase rounded hover:bg-white/20 cursor-pointer"
+                          >
+                            Find
+                          </button>
+                        </div>
+                        {searchingGifs && <div className="text-[10px] text-white/40 italic">Searching GIPHY...</div>}
+                        {gifResults.length > 0 && (
+                          <div className="grid grid-cols-3 gap-1.5 max-h-32 overflow-y-auto pr-1">
+                            {gifResults.map((url, idx) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => {
+                                  setSelectedGif(url);
+                                  setShowGifPicker(false);
+                                }}
+                                className="relative aspect-video border border-white/5 rounded overflow-hidden hover:border-[#E8FF00] focus:border-[#E8FF00] transition-colors cursor-pointer"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={url} alt="gif preview" className="w-full h-full object-cover" />
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        <div className="text-[9px] text-white/30 text-right uppercase tracking-wider font-bold">
+                          ⚡ Powered by GIPHY
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <button
@@ -740,10 +1135,11 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 <div className="flex flex-col gap-5 max-h-[600px] overflow-y-auto pr-2">
                   {reviews.map((rev) => {
                     const initials = rev.author ? rev.author[0].toUpperCase() : '?';
-                    const ratingTag = rev.rating === 1 ? { label: 'Trash', color: 'text-red-500 border-red-500/30 bg-red-500/5' }
-                      : rev.rating === 3 ? { label: 'Timepass', color: 'text-yellow-500 border-yellow-500/30 bg-yellow-500/5' }
-                      : rev.rating === 4 ? { label: 'Nice', color: 'text-blue-400 border-blue-400/30 bg-blue-400/5' }
-                      : { label: 'Absolute Cinema', color: 'text-[#E8FF00] border-[#E8FF00]/30 bg-[#E8FF00]/5' };
+                    const ratingTag = (rev.rating === 1 || rev.rating === 3) 
+                      ? { label: 'THUNDER', color: 'text-[#E8FF00] border-white/10 bg-amber-500/10', icon: <TinyThunder /> }
+                      : rev.rating === 4 
+                        ? { label: 'THUNDER MAX', color: 'text-[#3B82F6] border-white/10 bg-cyan-500/10', icon: <TinyThunderMax /> }
+                        : { label: 'THUNDERSTRIKE', color: 'text-[#A855F7] border-white/10 bg-purple-500/10', icon: <TinyThunderstrike /> };
                     return (
                       <div key={rev._id} className="flex gap-3 border-b border-white/5 pb-5">
                         {/* Avatar chip */}
@@ -756,11 +1152,18 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                               <span className="font-bold text-white/90 text-sm">{rev.author}</span>
                               <span className="text-[10px] text-white/25 ml-2">{new Date(rev.createdAt).toLocaleDateString()}</span>
                             </div>
-                            <span className={`text-[10px] font-black uppercase tracking-widest px-2.5 py-1 border rounded-full flex-shrink-0 ${ratingTag.color}`}>
-                              {ratingTag.label}
+                            <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 border rounded-full flex-shrink-0 flex items-center gap-1 ${ratingTag.color}`}>
+                              {ratingTag.icon}
+                              <span>{ratingTag.label}</span>
                             </span>
                           </div>
                           <p className="text-white/65 text-sm leading-relaxed whitespace-pre-wrap">{rev.content}</p>
+                          {rev.gifUrl && (
+                            <div className="mt-3 max-w-[240px] rounded border border-white/10 overflow-hidden bg-black/40">
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img src={rev.gifUrl} alt="Reaction GIF" className="w-full h-auto object-cover" />
+                            </div>
+                          )}
                         </div>
                       </div>
                     );

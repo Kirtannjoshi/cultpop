@@ -10,13 +10,7 @@ export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
   const [user, setUser] = useState<{ username: string; avatar: string } | null>(null);
-  const [showAuthModal, setShowAuthModal] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
-  const [usernameInput, setUsernameInput] = useState('');
-  const [emailInput, setEmailInput] = useState('');
-  const [passwordInput, setPasswordInput] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
-  const [authError, setAuthError] = useState<string | null>(null);
   const [stats, setStats] = useState({ watchlist: 0, reviews: 0, watched: 0 });
   const [diaryLog, setDiaryLog] = useState<any[]>([]);
 
@@ -82,8 +76,7 @@ export function Navbar() {
     };
 
     const handleOpenModal = () => {
-      setAuthError(null);
-      setShowAuthModal(true);
+      router.push('/auth');
     };
 
     window.addEventListener('storage', handleStorage);
@@ -92,52 +85,13 @@ export function Navbar() {
       window.removeEventListener('storage', handleStorage);
       window.removeEventListener('open-login-modal', handleOpenModal);
     };
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     if (user) {
       fetchStats();
     }
   }, [user]);
-
-  const handleAuthSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthError(null);
-
-    const url = isSignUp 
-      ? `${API_URL}/api/auth/signup` 
-      : `${API_URL}/api/auth/login`;
-
-    const body = isSignUp 
-      ? { username: usernameInput.trim(), email: emailInput.trim(), password: passwordInput }
-      : { username: usernameInput.trim(), password: passwordInput };
-
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body)
-      });
-
-      const data = await res.json();
-      if (!res.ok) {
-        setAuthError(data.error || 'Authentication failed');
-        return;
-      }
-
-      localStorage.setItem('cultpop_token', data.token);
-      localStorage.setItem('cultpop_user', JSON.stringify(data.user));
-      setUser(data.user);
-      setShowAuthModal(false);
-      setUsernameInput('');
-      setEmailInput('');
-      setPasswordInput('');
-      // Trigger storage event for page component sync
-      window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      setAuthError('Failed to connect to authentication server');
-    }
-  };
 
   const navLink = (href: string, label: string) => {
     const active = pathname === href || pathname.startsWith(href + '/');
@@ -172,7 +126,7 @@ export function Navbar() {
         {/* Desktop-only Navigation Links */}
         <div className="hidden md:flex items-center space-x-6">
           {navLink('/', 'Home')}
-          {navLink('/watchlist', 'Watchlist')}
+          {navLink('/library', 'Library')}
           {user && navLink('/profile', 'Profile')}
         </div>
 
@@ -207,8 +161,7 @@ export function Navbar() {
         ) : (
           <button
             onClick={() => {
-              setAuthError(null);
-              setShowAuthModal(true);
+              router.push('/auth');
             }}
             className="text-xs font-bold uppercase tracking-wider text-black bg-[#E8FF00] hover:bg-[#E8FF00]/90 px-4 py-2 transition-colors rounded cursor-pointer"
           >
@@ -216,89 +169,6 @@ export function Navbar() {
           </button>
         )}
       </div>
-
-      {/* Auth Modal Overlay */}
-      {showAuthModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-sm bg-[#181818] border border-white/10 rounded-lg p-6 shadow-2xl space-y-6">
-            <button
-              onClick={() => setShowAuthModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white text-sm"
-            >
-              ✕
-            </button>
-            <div className="text-center">
-              <h3 className="text-lg font-bold text-white">{isSignUp ? 'Join CultPop' : 'Welcome Back'}</h3>
-              <p className="text-xs text-gray-400 mt-1">Track your watchlists and write reviews</p>
-            </div>
-
-            {authError && (
-              <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-xs p-3 rounded text-center font-medium">
-                {authError}
-              </div>
-            )}
-
-            <form onSubmit={handleAuthSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Username</label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. cinema_buff"
-                  value={usernameInput}
-                  onChange={(e) => setUsernameInput(e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded px-3 py-2 text-xs text-white outline-none"
-                />
-              </div>
-
-              {isSignUp && (
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Email Address</label>
-                  <input
-                    type="email"
-                    required
-                    placeholder="e.g. curator@cultpop.com"
-                    value={emailInput}
-                    onChange={(e) => setEmailInput(e.target.value)}
-                    className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded px-3 py-2 text-xs text-white outline-none"
-                  />
-                </div>
-              )}
-
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Password</label>
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={passwordInput}
-                  onChange={(e) => setPasswordInput(e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded px-3 py-2 text-xs text-white outline-none"
-                />
-              </div>
-
-              <button
-                type="submit"
-                className="w-full py-2.5 bg-[#E8FF00] hover:bg-[#E8FF00]/90 text-black font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer"
-              >
-                {isSignUp ? 'Sign Up' : 'Log In'}
-              </button>
-            </form>
-
-            <div className="text-center pt-2">
-              <button
-                onClick={() => {
-                  setAuthError(null);
-                  setIsSignUp(!isSignUp);
-                }}
-                className="text-xs text-gray-400 hover:text-[#E8FF00] transition-colors"
-              >
-                {isSignUp ? 'Already have an account? Log In' : 'Need an account? Sign Up'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
       {/* Sticky Mobile Bottom Navigation Bar */}
       <div className="fixed bottom-0 left-0 right-0 z-50 bg-[#111111]/90 backdrop-blur-md border-t border-white/5 py-2 px-6 flex items-center justify-around md:hidden">
         <Link href="/" className={`flex flex-col items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${pathname === '/' ? 'text-[#E8FF00]' : 'text-white/60 hover:text-white'}`}>
@@ -307,13 +177,13 @@ export function Navbar() {
           </svg>
           <span>Home</span>
         </Link>
-        <Link href="/watchlist" className={`flex flex-col items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${pathname === '/watchlist' ? 'text-[#E8FF00]' : 'text-white/60 hover:text-white'}`}>
+        <Link href="/library" className={`flex flex-col items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${pathname === '/library' ? 'text-[#E8FF00]' : 'text-white/60 hover:text-white'}`}>
           <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
             <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
           </svg>
-          <span>Watchlist</span>
+          <span>Library</span>
         </Link>
-        {user ? (
+         {user ? (
           <Link href="/profile" className={`flex flex-col items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${pathname === '/profile' ? 'text-[#E8FF00]' : 'text-white/60 hover:text-white'}`}>
             <div className="w-5 h-5 rounded-full bg-gradient-to-tr from-[#E8FF00] to-yellow-500 flex items-center justify-center border border-black overflow-hidden flex-shrink-0">
               <span className="text-[9px] font-bold text-black">{user.avatar}</span>
@@ -321,7 +191,7 @@ export function Navbar() {
             <span>Profile</span>
           </Link>
         ) : (
-          <button onClick={() => setShowAuthModal(true)} className={`flex flex-col items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider transition-colors text-white/60 hover:text-white`}>
+          <button onClick={() => router.push('/auth')} className={`flex flex-col items-center gap-0.5 text-[10px] font-bold uppercase tracking-wider transition-colors text-white/60 hover:text-white`}>
             <svg className="w-5 h-5" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0A17.933 17.933 0 0 1 12 21.75c-2.676 0-5.216-.584-7.499-1.632Z" />
             </svg>

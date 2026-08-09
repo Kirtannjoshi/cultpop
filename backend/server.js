@@ -2,13 +2,39 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
-const axios = require('axios');
+const axiosOriginal = require('axios');
+const cacheStore = new Map();
+const CACHE_TTL = 3600 * 1000; // 1 hour
+
+const axios = {
+  ...axiosOriginal,
+  get: async (url, config = {}) => {
+    if (url.includes('api.tmdb.org') || url.includes('omdbapi.com')) {
+      const cacheKey = JSON.stringify({ url, params: config.params || {} });
+      const cached = cacheStore.get(cacheKey);
+      if (cached && (Date.now() - cached.timestamp < CACHE_TTL)) {
+        return { data: cached.data };
+      }
+      const response = await axiosOriginal.get(url, config);
+      cacheStore.set(cacheKey, {
+        data: response.data,
+        timestamp: Date.now()
+      });
+      return response;
+    }
+    return axiosOriginal.get(url, config);
+  },
+  post: axiosOriginal.post,
+  delete: axiosOriginal.delete,
+  put: axiosOriginal.put,
+};
 const cheerio = require('cheerio');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 const User = require('./models/User');
 const auth = require('./middleware/auth');
+const Collection = require('./models/Collection');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'cultpop_secret_key_123';
 
@@ -770,9 +796,11 @@ const Watchlist = require('./models/Watchlist');
 // ─── Watchlist Routes ─────────────────────────────────────────────────────────
 
 // Get all watchlisted movies for authenticated user
+// Get all watchlisted movies for authenticated user (supports listType query param)
 app.get('/api/watchlist', auth, async (req, res) => {
+  const listType = req.query.listType || 'watchlist';
   try {
-    const list = await Watchlist.find({ userId: req.user.id }).sort({ addedAt: -1 });
+    const list = await Watchlist.find({ userId: req.user.id, listType }).sort({ addedAt: -1 });
     res.json(list);
   } catch (error) {
     console.error('Error fetching watchlist:', error.message);
@@ -783,8 +811,9 @@ app.get('/api/watchlist', auth, async (req, res) => {
 // Check if a movie is watchlisted by authenticated user
 app.get('/api/watchlist/check/:movieId', auth, async (req, res) => {
   const { movieId } = req.params;
+  const listType = req.query.listType || 'watchlist';
   try {
-    const item = await Watchlist.findOne({ userId: req.user.id, movieId: parseInt(movieId) });
+    const item = await Watchlist.findOne({ userId: req.user.id, movieId: parseInt(movieId), listType });
     res.json({ isWatchlisted: !!item });
   } catch (error) {
     res.status(500).json({ error: 'Database check failed' });
@@ -793,14 +822,15 @@ app.get('/api/watchlist/check/:movieId', auth, async (req, res) => {
 
 // Add to watchlist for authenticated user
 app.post('/api/watchlist', auth, async (req, res) => {
-  const { movieId, title, poster_path, vote_average, release_date } = req.body;
+  const { movieId, title, poster_path, vote_average, release_date, listType } = req.body;
   if (!movieId || !title) {
     return res.status(400).json({ error: 'movieId and title are required' });
   }
+  const type = listType || 'watchlist';
   try {
-    let item = await Watchlist.findOne({ userId: req.user.id, movieId });
+    let item = await Watchlist.findOne({ userId: req.user.id, movieId, listType: type });
     if (item) {
-      return res.status(400).json({ error: 'Movie already in watchlist' });
+      return res.status(400).json({ error: `Movie already in ${type}` });
     }
     item = new Watchlist({
       userId: req.user.id,
@@ -808,7 +838,8 @@ app.post('/api/watchlist', auth, async (req, res) => {
       title,
       poster_path,
       vote_average,
-      release_date
+      release_date,
+      listType: type
     });
     await item.save();
     res.json({ success: true, item });
@@ -821,15 +852,96 @@ app.post('/api/watchlist', auth, async (req, res) => {
 // Remove from watchlist for authenticated user
 app.delete('/api/watchlist/:movieId', auth, async (req, res) => {
   const { movieId } = req.params;
+  const listType = req.query.listType || 'watchlist';
   try {
-    const result = await Watchlist.findOneAndDelete({ userId: req.user.id, movieId: parseInt(movieId) });
+    const result = await Watchlist.findOneAndDelete({ userId: req.user.id, movieId: parseInt(movieId), listType });
     if (!result) {
-      return res.status(404).json({ error: 'Movie not found in watchlist' });
+      return res.status(404).json({ error: `Movie not found in ${listType}` });
     }
-    res.json({ success: true, message: 'Removed from watchlist' });
+    res.json({ success: true, message: `Removed from ${listType}` });
   } catch (error) {
     console.error('Error removing from watchlist:', error.message);
     res.status(500).json({ error: 'Failed to remove from watchlist' });
+  }
+});
+
+// ─── Collection Routes ────────────────────────────────────────────────────────
+// Get all collections of user
+app.get('/api/collections', auth, async (req, res) => {
+  try {
+    const list = await Collection.find({ userId: req.user.id }).sort({ createdAt: -1 });
+    res.json(list);
+  } catch (error) {
+    console.error('Error fetching collections:', error.message);
+    res.status(500).json({ error: 'Failed to fetch collections' });
+  }
+});
+
+// Create a collection
+app.post('/api/collections', auth, async (req, res) => {
+  const { name, description } = req.body;
+  if (!name) return res.status(400).json({ error: 'Collection name is required' });
+  try {
+    const existing = await Collection.findOne({ userId: req.user.id, name: name.trim() });
+    if (existing) return res.status(400).json({ error: 'A collection with this name already exists' });
+    const col = new Collection({
+      userId: req.user.id,
+      name: name.trim(),
+      description: description ? description.trim() : ''
+    });
+    await col.save();
+    res.status(201).json(col);
+  } catch (error) {
+    console.error('Error creating collection:', error.message);
+    res.status(500).json({ error: 'Failed to create collection' });
+  }
+});
+
+// Delete a collection
+app.delete('/api/collections/:id', auth, async (req, res) => {
+  const { id } = req.params;
+  try {
+    const result = await Collection.findOneAndDelete({ _id: id, userId: req.user.id });
+    if (!result) return res.status(404).json({ error: 'Collection not found' });
+    res.json({ success: true, message: 'Collection deleted' });
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to delete collection' });
+  }
+});
+
+// Add movie to collection
+app.post('/api/collections/:id/movies', auth, async (req, res) => {
+  const { id } = req.params;
+  const { movieId, title, poster_path } = req.body;
+  if (!movieId || !title) return res.status(400).json({ error: 'movieId and title are required' });
+  try {
+    const col = await Collection.findOne({ _id: id, userId: req.user.id });
+    if (!col) return res.status(404).json({ error: 'Collection not found' });
+    const exists = col.movies.some(m => m.movieId === parseInt(movieId));
+    if (exists) return res.status(400).json({ error: 'Movie already in this collection' });
+    col.movies.push({
+      movieId: parseInt(movieId),
+      title,
+      poster_path
+    });
+    await col.save();
+    res.json(col);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to add movie to collection' });
+  }
+});
+
+// Remove movie from collection
+app.delete('/api/collections/:id/movies/:movieId', auth, async (req, res) => {
+  const { id, movieId } = req.params;
+  try {
+    const col = await Collection.findOne({ _id: id, userId: req.user.id });
+    if (!col) return res.status(404).json({ error: 'Collection not found' });
+    col.movies = col.movies.filter(m => m.movieId !== parseInt(movieId));
+    await col.save();
+    res.json(col);
+  } catch (error) {
+    res.status(500).json({ error: 'Failed to remove movie from collection' });
   }
 });
 
@@ -957,7 +1069,7 @@ app.get('/api/reviews/:movieId', async (req, res) => {
 
 // Add a review (requires auth)
 app.post('/api/reviews', auth, async (req, res) => {
-  const { movieId, rating, content } = req.body;
+  const { movieId, rating, content, gifUrl } = req.body;
   if (!movieId || !rating || !content) {
     return res.status(400).json({ error: 'movieId, rating, and content are required' });
   }
@@ -967,7 +1079,8 @@ app.post('/api/reviews', auth, async (req, res) => {
       movieId: parseInt(movieId),
       rating: parseInt(rating),
       content,
-      author: req.user.username
+      author: req.user.username,
+      gifUrl: gifUrl || ''
     });
     await review.save();
     res.status(201).json({ success: true, review });

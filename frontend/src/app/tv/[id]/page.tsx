@@ -1,4 +1,5 @@
 import { MovieDetailView } from '@/components/MovieDetailView';
+import { Metadata } from 'next';
 import { API_URL } from '../../../lib/config';
 
 interface TvShow {
@@ -26,18 +27,43 @@ async function getTvShow(id: string): Promise<TvShow | null> {
     });
     if (!res.ok) return null;
     const data = await res.json();
-    // Normalize: backend already does name→title but be defensive
     return {
       ...data,
       title: data.title || data.name,
       release_date: data.release_date || data.first_air_date,
-      // TV shows have episode_run_time array; use first value as runtime
       runtime: data.runtime || data.episode_run_time?.[0],
       isTv: true,
     };
   } catch {
     return null;
   }
+}
+
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {
+  const { id } = await params;
+  const show = await getTvShow(id);
+  if (!show) return { title: 'TV Show Not Found - CultPop' };
+
+  const titleText = `${show.title} - CultPop`;
+  const descText = show.overview || `Deep-dive details of ${show.title} on CultPop.`;
+  const ogImageUrl = show.poster_path ? `https://image.tmdb.org/t/p/w500${show.poster_path}` : undefined;
+
+  return {
+    title: titleText,
+    description: descText,
+    openGraph: {
+      title: titleText,
+      description: descText,
+      images: ogImageUrl ? [{ url: ogImageUrl }] : [],
+      type: 'video.tv_show'
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: titleText,
+      description: descText,
+      images: ogImageUrl ? [ogImageUrl] : []
+    }
+  };
 }
 
 export default async function TvPage({ params }: { params: Promise<{ id: string }> }) {

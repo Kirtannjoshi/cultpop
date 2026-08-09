@@ -102,8 +102,27 @@ export default function PersonPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#111111] flex items-center justify-center">
-        <div className="w-8 h-8 border-2 border-white/10 border-t-[#E8FF00] rounded-full animate-spin" />
+      <div className="min-h-screen bg-[#111111] text-white pb-20">
+        <div className="w-full bg-[#181818] border-b border-white/5 py-12 px-6 lg:px-12">
+          <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-10 items-start">
+            <div className="w-44 h-64 bg-white/5 border border-white/10 rounded-xl animate-pulse flex-shrink-0 mx-auto md:mx-0" />
+            <div className="flex-grow space-y-4 w-full">
+              <div className="h-8 w-1/3 bg-white/5 rounded animate-pulse" />
+              <div className="h-4 w-1/4 bg-white/5 rounded animate-pulse" />
+              <div className="space-y-2">
+                <div className="h-3 w-full bg-white/5 rounded animate-pulse" />
+                <div className="h-3 w-5/6 bg-white/5 rounded animate-pulse" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 sm:gap-8 lg:gap-8">
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="relative aspect-[2/3] w-full overflow-hidden bg-white/5 border border-white/10 rounded-sm animate-pulse" />
+            ))}
+          </div>
+        </div>
       </div>
     );
   }

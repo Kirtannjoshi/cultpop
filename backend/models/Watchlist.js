@@ -23,13 +23,18 @@ const WatchlistSchema = new mongoose.Schema({
   release_date: {
     type: String
   },
+  listType: {
+    type: String,
+    enum: ['watchlist', 'watch_later'],
+    default: 'watchlist'
+  },
   addedAt: {
     type: Date,
     default: Date.now
   }
 });
 
-// Enforce unique movie per user
-WatchlistSchema.index({ userId: 1, movieId: 1 }, { unique: true });
+// Enforce unique movie per user per list type
+WatchlistSchema.index({ userId: 1, movieId: 1, listType: 1 }, { unique: true });
 
 module.exports = mongoose.model('Watchlist', WatchlistSchema);

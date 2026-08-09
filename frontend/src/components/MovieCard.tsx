@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import Image from 'next/image';
 
 interface Media {
   id: number;
@@ -21,14 +22,16 @@ export function MovieCard({ movie }: { movie: Media }) {
   return (
     <Link href={href} className="group block relative aspect-[2/3] overflow-hidden bg-white/5 border border-white/10 hover:border-[#E8FF00] transition-colors duration-300">
       {imageUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
+        <Image
           src={imageUrl}
           alt={movie.title}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+          fill
+          sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, (max-width: 1024px) 25vw, 16vw"
+          className="object-cover group-hover:scale-105 transition-transform duration-500 ease-out"
+          priority={false}
         />
       ) : (
-        <div className="w-full h-full flex items-center justify-center bg-white/5">
+        <div className="absolute inset-0 flex items-center justify-center bg-white/5">
           <span className="text-white/30 text-sm text-center px-2">{movie.title}</span>
         </div>
       )}
