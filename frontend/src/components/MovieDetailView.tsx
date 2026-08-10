@@ -849,53 +849,94 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             )}
 
             {/* ── Soundtrack & Music ───────────────────────────────────────── */}
-            <div className="mt-6 max-w-2xl">
-              <div className="flex items-center justify-between mb-2">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-white/40">
-                  🎵 Soundtrack & Music
-                </h3>
-                <button
-                  onClick={() => setShowArtistCard((p) => !p)}
-                  className="text-[9px] uppercase tracking-widest font-black text-[#1DB954] hover:underline cursor-pointer"
-                >
-                  {showArtistCard ? 'Hide' : soundtrackArtist ? 'Show Artist' : 'Search Artist'}
-                </button>
-              </div>
+            {(() => {
+              const composer = credits.crew?.find(
+                (c: any) => c.job === 'Original Music Composer' || c.job === 'Composer' || c.job === 'Music'
+              );
+              
+              const artistName = composer?.name || soundtrackArtist;
+              const displayProfile = composer?.profile_path 
+                ? `https://image.tmdb.org/t/p/w185${composer.profile_path}`
+                : null;
 
-              {/* Manual search form */}
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  if (artistSearchInput.trim()) {
-                    setSoundtrackArtist(artistSearchInput.trim());
-                    setShowArtistCard(true);
-                  }
-                }}
-                className="flex gap-2"
-              >
-                <input
-                  type="text"
-                  value={artistSearchInput}
-                  onChange={(e) => setArtistSearchInput(e.target.value)}
-                  placeholder={soundtrackArtist ? soundtrackArtist : 'Search soundtrack artist…'}
-                  className="flex-grow bg-black/40 border border-white/10 focus:border-[#1DB954]/50 px-3 py-2 text-xs text-white placeholder-white/20 outline-none transition-colors rounded-l"
-                />
-                <button
-                  type="submit"
-                  className="px-4 py-2 bg-[#1DB954]/20 hover:bg-[#1DB954]/30 border border-[#1DB954]/30 text-[#1DB954] font-bold text-[10px] uppercase tracking-wider rounded-r transition-colors cursor-pointer flex items-center gap-1"
-                >
-                  <svg viewBox="0 0 24 24" className="w-3 h-3 fill-[#1DB954]">
-                    <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
-                  </svg>
-                  Find
-                </button>
-              </form>
-
-              {/* Artist card */}
-              {showArtistCard && soundtrackArtist && (
-                <SpotifyArtistCard artistName={soundtrackArtist} />
-              )}
-            </div>
+              return (
+                <div className="mt-8 border-t border-white/5 pt-6 max-w-2xl">
+                  <h3 className="text-[10px] font-black uppercase tracking-widest text-white/40 mb-4">
+                    🎵 Soundtrack & Composer
+                  </h3>
+                  
+                  {artistName ? (
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white/5 border border-white/10 rounded-xl p-4">
+                      <div className="flex items-center gap-3.5">
+                        <div className="w-12 h-12 rounded-full overflow-hidden bg-white/10 border border-white/10 flex-shrink-0 relative">
+                          {displayProfile ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={displayProfile} alt={artistName} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/30">
+                              {artistName[0]}
+                            </div>
+                          )}
+                        </div>
+                        <div>
+                          <span className="text-[9px] text-[#E8FF00] font-black uppercase tracking-widest block">Original Score</span>
+                          <h4 className="text-sm font-bold text-white leading-tight mt-0.5">{artistName}</h4>
+                        </div>
+                      </div>
+                      
+                      <div className="flex items-center gap-2">
+                        <a
+                          href={`https://open.spotify.com/search/${encodeURIComponent(artistName)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1DB954]/10 hover:bg-[#1DB954]/20 border border-[#1DB954]/30 text-[#1DB954] font-bold text-[9px] uppercase tracking-widest rounded-full transition-colors cursor-pointer"
+                        >
+                          <svg viewBox="0 0 24 24" className="w-3 h-3 fill-current">
+                            <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
+                          </svg>
+                          Spotify
+                        </a>
+                        <a
+                          href={`https://music.youtube.com/search?q=${encodeURIComponent(artistName)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-1.5 px-3 py-1.5 bg-[#FF0000]/10 hover:bg-[#FF0000]/20 border border-[#FF0000]/30 text-[#FF0000] font-bold text-[9px] uppercase tracking-widest rounded-full transition-colors cursor-pointer"
+                        >
+                          <svg viewBox="0 0 24 24" className="w-3 h-3 fill-current">
+                            <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-2-12.5l6 4.5-6 4.5v-9z" />
+                          </svg>
+                          YouTube Music
+                        </a>
+                      </div>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (artistSearchInput.trim()) {
+                          setSoundtrackArtist(artistSearchInput.trim());
+                        }
+                      }}
+                      className="flex gap-2"
+                    >
+                      <input
+                        type="text"
+                        value={artistSearchInput}
+                        onChange={(e) => setArtistSearchInput(e.target.value)}
+                        placeholder="Search soundtrack artist…"
+                        className="flex-grow bg-black/40 border border-white/10 focus:border-[#E8FF00]/50 px-3 py-2 text-xs text-white placeholder-white/20 outline-none transition-colors rounded-l"
+                      />
+                      <button
+                        type="submit"
+                        className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-[10px] uppercase tracking-wider rounded-r transition-colors cursor-pointer"
+                      >
+                        Search
+                      </button>
+                    </form>
+                  )}
+                </div>
+              );
+            })()}
 
             {(() => {
               const imdbId = movie.imdb_id || (movie as any).imdb_id;
@@ -903,6 +944,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               const imdbUrl = imdbId ? `https://www.imdb.com/title/${imdbId}/` : `https://www.imdb.com/find?q=${encodeURIComponent(movie.title)}`;
               const letterboxdUrl = imdbId ? `https://letterboxd.com/imdb/${imdbId}/` : `https://letterboxd.com/search/${encodeURIComponent(movie.title)}/`;
               const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(movie.title + ' movie')}`;
+              const spotifySearchUrl = `https://open.spotify.com/search/${encodeURIComponent(movie.title + ' soundtrack')}`;
+              const youtubeMusicSearchUrl = `https://music.youtube.com/search?q=${encodeURIComponent(movie.title + ' soundtrack')}`;
 
               return (
                 <div className="flex flex-wrap items-center gap-4 mt-2">
@@ -1012,6 +1055,28 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                     >
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Google_2015_logo.svg" alt="Google" className="h-4" />
+                    </a>
+                    <a
+                      href={spotifySearchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-105 transform duration-200 flex items-center justify-center"
+                      title="Search Soundtrack on Spotify"
+                    >
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-[#1DB954]">
+                        <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
+                      </svg>
+                    </a>
+                    <a
+                      href={youtubeMusicSearchUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-105 transform duration-200 flex items-center justify-center"
+                      title="Search Soundtrack on YouTube Music"
+                    >
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-[#FF0000]">
+                        <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8zm-2-12.5l6 4.5-6 4.5v-9z" />
+                      </svg>
                     </a>
                   </div>
                 </div>
