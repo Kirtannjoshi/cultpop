@@ -948,6 +948,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(movie.title + ' movie')}`;
               const spotifySearchUrl = `https://open.spotify.com/search/${encodeURIComponent(movie.title + ' soundtrack')}`;
               const youtubeMusicSearchUrl = `https://music.youtube.com/search?q=${encodeURIComponent(movie.title + ' soundtrack')}`;
+              const redditUrl = `https://www.reddit.com/search/?q=${encodeURIComponent(movie.title + ' film')}`;
+              const twitterUrl = `https://x.com/search?q=${encodeURIComponent(movie.title + ' movie')}`;
 
               return (
                 <div className="flex flex-wrap items-center gap-4 mt-2">
@@ -1049,14 +1051,26 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       </svg>
                     </a>
                     <a
-                      href={googleUrl}
+                      href={redditUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-105 transform duration-200"
-                      title="Google Search"
+                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-105 transform duration-200 flex items-center justify-center"
+                      title="Search Reddit Discussions"
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Google_2015_logo.svg" alt="Google" className="h-4" />
+                      <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-[#FF4500]">
+                        <path d="M24 11.5c0-1.65-1.35-3-3-3-.96 0-1.86.48-2.42 1.24-1.64-1-3.75-1.64-5.99-1.72l1.22-3.8 3.99.88c.04.97.85 1.74 1.83 1.74 1.02 0 1.85-.83 1.85-1.85s-.83-1.85-1.85-1.85c-.88 0-1.62.62-1.8 1.44l-4.39-.97c-.24-.06-.49.07-.57.3l-1.42 4.41c-2.31.06-4.5.71-6.19 1.73-.55-.73-1.43-1.19-2.41-1.19-1.65 0-3 1.35-3 3 0 1.12.61 2.1 1.53 2.61-.06.3-.1.6-.1.9 0 3.72 4.44 6.75 9.9 6.75s9.9-3.03 9.9-6.75c0-.3-.04-.6-.1-.9.89-.51 1.49-1.48 1.49-2.59zM6 13.5c0-1.1.9-2 2-2s2 .9 2 2-.9 2-2 2-2-.9-2-2zm10.96 4.3c-1.31 1.31-3.78 1.41-4.96 1.41s-3.65-.1-4.96-1.41c-.19-.19-.19-.51 0-.7.19-.19.51-.19.7 0 1.02 1.02 3.1 1.11 4.26 1.11 1.15 0 3.24-.09 4.26-1.11.19-.19.51-.19.7 0 .19.19.19.51 0 .7zm-.96-2.3c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/>
+                      </svg>
+                    </a>
+                    <a
+                      href={twitterUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-105 transform duration-200 flex items-center justify-center"
+                      title="Search X Discussions"
+                    >
+                      <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current text-white">
+                        <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
+                      </svg>
                     </a>
                     <a
                       href={spotifySearchUrl}
@@ -1081,6 +1095,16 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                         <circle cx="12" cy="12" r="7" fill="none" stroke="#FFFFFF" strokeWidth="1.2" />
                         <polygon points="10.5,9 15.5,12 10.5,15" fill="#FFFFFF" />
                       </svg>
+                    </a>
+                    <a
+                      href={googleUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-105 transform duration-200"
+                      title="Google Search"
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Google_2015_logo.svg" alt="Google" className="h-4" />
                     </a>
                   </div>
                 </div>
