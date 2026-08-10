@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Settings, Film, Eye, Users } from 'lucide-react';
+import { useSession } from 'next-auth/react';
 import { API_URL } from '../../lib/config';
 
 interface DiaryEntry {
@@ -17,6 +18,7 @@ interface DiaryEntry {
 }
 
 export default function ProfilePage() {
+  const { data: session } = useSession();
   const [user, setUser] = useState<any>(null);
   const [diary, setDiary] = useState<DiaryEntry[]>([]);
   const [followedActors, setFollowedActors] = useState<any[]>([]);
@@ -118,6 +120,24 @@ export default function ProfilePage() {
                 </Link>
               </div>
               <p className="text-sm text-gray-400">Cinematic library custodian</p>
+              
+              {/* Linked Accounts Badges */}
+              {(session?.provider === 'spotify' || session?.provider === 'google') && (
+                <div className="flex items-center gap-2 mt-3 flex-wrap justify-center md:justify-start">
+                  {session?.provider === 'spotify' && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-[#1DB954]/10 border border-[#1DB954]/20 text-[#1DB954] shadow-sm animate-fadeIn">
+                      <span className="w-1.5 h-1.5 rounded-full bg-[#1DB954] animate-pulse" />
+                      Spotify Connected
+                    </span>
+                  )}
+                  {session?.provider === 'google' && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-blue-500/10 border border-blue-500/20 text-blue-400 shadow-sm animate-fadeIn">
+                      <span className="w-1.5 h-1.5 rounded-full bg-blue-400 animate-pulse" />
+                      Google Connected
+                    </span>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 
