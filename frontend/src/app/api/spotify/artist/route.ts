@@ -88,7 +88,21 @@ export async function GET(req: NextRequest) {
       `https://api.spotify.com/v1/search?q=${encodeURIComponent(name)}&type=artist&limit=1`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    const searchData = await searchRes.json();
+    
+    const searchRaw = await searchRes.text();
+    if (!searchRes.ok) {
+      console.error(`[Spotify Search] HTTP ${searchRes.status} — response:\n${searchRaw.slice(0, 500)}`);
+      throw new Error(`Spotify Search HTTP ${searchRes.status}: ${searchRaw.slice(0, 120)}`);
+    }
+
+    let searchData: any;
+    try {
+      searchData = JSON.parse(searchRaw);
+    } catch {
+      console.error(`[Spotify Search] Non-JSON response:\n${searchRaw.slice(0, 500)}`);
+      throw new Error(`Spotify Search returned invalid JSON`);
+    }
+
     const artist = searchData?.artists?.items?.[0];
     if (!artist) {
       return NextResponse.json({ error: 'Artist not found' }, { status: 404 });
@@ -99,14 +113,40 @@ export async function GET(req: NextRequest) {
       `https://api.spotify.com/v1/artists/${artist.id}/top-tracks?market=IN`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    const tracksData = await tracksRes.json();
+
+    const tracksRaw = await tracksRes.text();
+    if (!tracksRes.ok) {
+      console.error(`[Spotify Tracks] HTTP ${tracksRes.status} — response:\n${tracksRaw.slice(0, 500)}`);
+      throw new Error(`Spotify Tracks HTTP ${tracksRes.status}: ${tracksRaw.slice(0, 120)}`);
+    }
+
+    let tracksData: any;
+    try {
+      tracksData = JSON.parse(tracksRaw);
+    } catch {
+      console.error(`[Spotify Tracks] Non-JSON response:\n${tracksRaw.slice(0, 500)}`);
+      throw new Error(`Spotify Tracks returned invalid JSON`);
+    }
 
     // 3. Get albums (latest 6)
     const albumsRes = await fetch(
       `https://api.spotify.com/v1/artists/${artist.id}/albums?include_groups=album,single&market=IN&limit=6`,
       { headers: { Authorization: `Bearer ${token}` } }
     );
-    const albumsData = await albumsRes.json();
+
+    const albumsRaw = await albumsRes.text();
+    if (!albumsRes.ok) {
+      console.error(`[Spotify Albums] HTTP ${albumsRes.status} — response:\n${albumsRaw.slice(0, 500)}`);
+      throw new Error(`Spotify Albums HTTP ${albumsRes.status}: ${albumsRaw.slice(0, 120)}`);
+    }
+
+    let albumsData: any;
+    try {
+      albumsData = JSON.parse(albumsRaw);
+    } catch {
+      console.error(`[Spotify Albums] Non-JSON response:\n${albumsRaw.slice(0, 500)}`);
+      throw new Error(`Spotify Albums returned invalid JSON`);
+    }
 
     // Normalize shape
     const topTracks = (tracksData.tracks || []).slice(0, 5).map((t: any) => ({
