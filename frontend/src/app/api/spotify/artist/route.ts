@@ -184,6 +184,15 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[Spotify Artist API]', err.message);
+    const isPremiumError = err.message?.includes('Active premium') || err.message?.includes('403');
+    if (isPremiumError) {
+      console.warn("Spotify API blocked (Premium required). Returning YouTube Music fallback status.");
+      return NextResponse.json({
+        fallback: true,
+        message: "Spotify API locked (Premium required). Redirecting to YouTube Music.",
+        artistName: name
+      });
+    }
     return NextResponse.json(
       { error: err.message || 'Spotify fetch failed' },
       { status: 500 }
