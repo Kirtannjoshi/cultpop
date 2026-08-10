@@ -32,3 +32,12 @@ logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# Secrets
+*.json
+!package.json
+!tsconfig.json
+!eslint.config.mjs
+!package-lock.json
+!manifest.json
+client_secret_*.json

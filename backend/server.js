@@ -1411,6 +1411,30 @@ mongoose.connect(process.env.MONGO_URI)
   .then(() => {
     console.log('✓ MongoDB connected');
     console.log(`✓ Mode: ${USE_LIVE_API ? '🌐 LIVE (TMDB API)' : '🎭 MOCK DATA'}`);
-    app.listen(PORT, () => console.log(`✓ Server running on http://localhost:${PORT}`));
+    
+    try {
+      const https = require('https');
+      const fs = require('fs');
+      const path = require('path');
+      
+      const keyPath = path.join(__dirname, '../frontend/certificates/localhost-key.pem');
+      const certPath = path.join(__dirname, '../frontend/certificates/localhost.pem');
+      
+      if (fs.existsSync(keyPath) && fs.existsSync(certPath)) {
+        const options = {
+          key: fs.readFileSync(keyPath),
+          cert: fs.readFileSync(certPath)
+        };
+        https.createServer(options, app).listen(PORT, () => {
+          console.log(`✓ Server running on https://localhost:${PORT}`);
+        });
+      } else {
+        console.warn('⚠️ SSL Certificates not found. Falling back to HTTP.');
+        app.listen(PORT, () => console.log(`✓ Server running on http://localhost:${PORT}`));
+      }
+    } catch (error) {
+      console.error('Failed to start HTTPS server, falling back to HTTP:', error);
+      app.listen(PORT, () => console.log(`✓ Server running on http://localhost:${PORT}`));
+    }
   })
   .catch(err => console.error('MongoDB connection error:', err));
