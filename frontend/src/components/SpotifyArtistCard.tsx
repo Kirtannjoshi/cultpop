@@ -197,7 +197,46 @@ export default function SpotifyArtistCard({ artistName }: { artistName: string }
     );
   }
 
-  if (error || !data) return null;
+  if (error) {
+    const isPremiumError = error.includes('Active premium') || error.includes('403');
+    return (
+      <div className="mt-6 bg-gradient-to-br from-[#1e1414] via-[#0d0d0d] to-[#0d0d0d] border border-red-500/15 rounded-xl p-5 shadow-lg">
+        <div className="flex items-start gap-4">
+          <div className="w-10 h-10 rounded-full bg-red-500/10 border border-red-500/20 flex items-center justify-center text-red-400 flex-shrink-0 text-sm">
+            ⚠️
+          </div>
+          <div className="flex-grow min-w-0">
+            <h4 className="text-xs font-black text-white uppercase tracking-widest">Soundtrack Integration Limited</h4>
+            <p className="text-[11px] text-white/50 mt-1.5 leading-relaxed">
+              {isPremiumError
+                ? "The Spotify Developer App owner must have an active Spotify Premium subscription to allow live API calls. You can still search for the artist directly:"
+                : `Error fetching live Spotify data: ${error}`}
+            </p>
+            <div className="flex gap-2 mt-4 flex-wrap">
+              <a
+                href={`https://open.spotify.com/search/${encodeURIComponent(artistName)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#1DB954] hover:bg-[#1DB954]/80 text-black font-bold text-[9px] uppercase tracking-widest rounded-full transition-colors cursor-pointer"
+              >
+                Search Spotify
+              </a>
+              <a
+                href={ytMusicUrl || `https://music.youtube.com/search?q=${encodeURIComponent(artistName)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-[#FF0000]/10 hover:bg-[#FF0000]/20 border border-[#FF0000]/30 text-[#FF0000] font-bold text-[9px] uppercase tracking-widest rounded-full transition-colors cursor-pointer"
+              >
+                YouTube Music
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (!data) return null;
 
   const { artist, topTracks, albums } = data;
   const tracksWithPreview = topTracks.filter((t) => t.previewUrl);
