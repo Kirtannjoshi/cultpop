@@ -1,3 +1,5 @@
+export const dynamic = 'force-dynamic';
+
 import { HomeClientLayout } from '@/components/HomeClientLayout';
 import { DiscoverHub } from '@/components/DiscoverHub';
 import { API_URL } from '../lib/config';
