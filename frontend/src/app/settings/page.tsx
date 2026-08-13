@@ -7,9 +7,37 @@ import { useSession, signIn, signOut } from 'next-auth/react';
 
 export function SocialOAuthLinks() {
   const { data: session } = useSession();
+  const [letterboxdUser, setLetterboxdUser] = useState('');
+  const [savedLetterboxd, setSavedLetterboxd] = useState('');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('letterboxd_user');
+      if (saved) {
+        setSavedLetterboxd(saved);
+        setLetterboxdUser(saved);
+      }
+    }
+  }, []);
+
+  const handleConnectLetterboxd = () => {
+    if (letterboxdUser.trim()) {
+      localStorage.setItem('letterboxd_user', letterboxdUser.trim());
+      setSavedLetterboxd(letterboxdUser.trim());
+      window.dispatchEvent(new Event('storage'));
+    }
+  };
+
+  const handleDisconnectLetterboxd = () => {
+    localStorage.removeItem('letterboxd_user');
+    setSavedLetterboxd('');
+    setLetterboxdUser('');
+    window.dispatchEvent(new Event('storage'));
+  };
 
   const isGoogleLinked = session?.provider === 'google';
   const isSpotifyLinked = session?.provider === 'spotify';
+  const isRedditLinked = session?.provider === 'reddit';
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 w-full">
@@ -101,6 +129,96 @@ export function SocialOAuthLinks() {
           </p>
         )}
       </div>
+
+      {/* Reddit */}
+      <div className="flex flex-col gap-2">
+        <div className={`w-full py-4 px-4 border rounded-xl flex items-center gap-3 transition-all ${
+          isRedditLinked
+            ? 'bg-[#FF4500]/10 border-[#FF4500]/30'
+            : 'bg-black/40 border-white/10'
+        }`}>
+          {/* Reddit icon */}
+          <svg viewBox="0 0 24 24" className="w-5 h-5 flex-shrink-0 fill-[#FF4500]">
+            <path d="M12 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0zm5.01 4.744c.688 0 1.25.561 1.25 1.249a1.25 1.25 0 0 1-2.498.056l-2.597-.547-.8 3.747c1.824.07 3.48.632 4.674 1.488.308-.309.73-.491 1.207-.491.968 0 1.754.786 1.754 1.754 0 .716-.435 1.333-1.01 1.614a3.111 3.111 0 0 1 .042.52c0 2.694-3.13 4.87-7.004 4.87-3.874 0-7.004-2.176-7.004-4.87 0-.183.015-.366.043-.534A1.748 1.748 0 0 1 4.028 12c0-.968.786-1.754 1.754-1.754.463 0 .898.196 1.207.49 1.207-.883 2.878-1.43 4.744-1.487l.885-4.182a.342.342 0 0 1 .14-.197.35.35 0 0 1 .238-.042l2.906.617a1.214 1.214 0 0 1 1.108-.701zM9.25 12C8.561 12 8 12.562 8 13.25c0 .687.561 1.248 1.25 1.248.687 0 1.248-.561 1.248-1.249c0-.688-.561-1.249-1.249-1.249zm5.5 0c-.687 0-1.248.561-1.248 1.25 0 .687.561 1.248 1.249 1.248.688 0 1.249-.561 1.249-1.249c0-.688-.561-1.249-1.25-1.249zm-5.466 3.99a.327.327 0 0 0-.231.094.33.33 0 0 0 0 .466c.843.84 2.4.912 2.98.912.579 0 2.168-.092 2.979-.912a.324.324 0 0 0 0-.466.33.33 0 0 0-.466 0c-.463.46-1.563.593-2.513.593-.95 0-2.022-.113-2.515-.593a.322.322 0 0 0-.234-.094z" />
+          </svg>
+          <div className="flex-grow">
+            <p className="text-xs font-bold text-white">Reddit</p>
+            {isRedditLinked && session?.user?.name && (
+              <p className="text-[10px] text-[#FF4500] mt-0.5 truncate">{session.user.name}</p>
+            )}
+          </div>
+          {isRedditLinked ? (
+            <div className="flex items-center gap-2">
+              <span className="text-[9px] font-black uppercase tracking-widest text-green-400">✓ Linked</span>
+              <button
+                onClick={() => signOut({ callbackUrl: '/settings' })}
+                className="text-[9px] text-white/30 hover:text-red-400 transition-colors cursor-pointer"
+              >
+                Unlink
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={() => signIn('reddit', { callbackUrl: '/settings' })}
+              className="text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-[#FF4500] border border-white/20 hover:border-[#FF4500]/50 px-3 py-1.5 rounded-lg transition-all cursor-pointer"
+            >
+              Link
+            </button>
+          )}
+        </div>
+        {isRedditLinked && (
+          <p className="text-[9px] text-white/30 px-1">
+            ✓ Import Reddit watch discussions enabled
+          </p>
+        )}
+      </div>
+
+      {/* Letterboxd Custom Link */}
+      <div className="flex flex-col gap-2">
+        <div className={`w-full py-4 px-4 border rounded-xl flex items-center gap-3 transition-all ${
+          savedLetterboxd
+            ? 'bg-[#00E054]/10 border-[#00E054]/30'
+            : 'bg-black/40 border-white/10'
+        }`}>
+          <div className="flex-grow flex flex-col gap-1.5">
+            <p className="text-xs font-bold text-white flex items-center gap-1.5">
+              🎬 Letterboxd
+            </p>
+            {savedLetterboxd ? (
+              <p className="text-[10px] text-[#00E054] truncate font-medium">✓ Connected as {savedLetterboxd}</p>
+            ) : (
+              <input
+                type="text"
+                placeholder="your username"
+                value={letterboxdUser}
+                onChange={(e) => setLetterboxdUser(e.target.value)}
+                className="w-full bg-black/60 border border-white/10 focus:border-[#00E054]/50 px-2.5 py-1.5 text-[10px] text-white placeholder-white/20 outline-none transition-colors rounded"
+              />
+            )}
+          </div>
+          {savedLetterboxd ? (
+            <button
+              onClick={handleDisconnectLetterboxd}
+              className="text-[9px] text-white/30 hover:text-red-400 transition-colors cursor-pointer whitespace-nowrap px-1"
+            >
+              Disconnect
+            </button>
+          ) : (
+            <button
+              onClick={handleConnectLetterboxd}
+              disabled={!letterboxdUser.trim()}
+              className="text-[9px] font-black uppercase tracking-widest text-white/60 hover:text-[#00E054] border border-white/20 hover:border-[#00E054]/50 px-3 py-1.5 rounded-lg transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Connect
+            </button>
+          )}
+        </div>
+        {savedLetterboxd && (
+          <p className="text-[9px] text-white/30 px-1">
+            ✓ Public diary RSS sync enabled
+          </p>
+        )}
+      </div>
     </div>
   );
 }
@@ -110,8 +228,6 @@ export default function SettingsPage() {
   const [socialLinks, setSocialLinks] = useState({
     instagram: '',
     twitter: '',
-    reddit: '',
-    letterboxd: '',
     facebook: '',
   });
   const [socialSaved, setSocialSaved] = useState(false);
@@ -219,30 +335,6 @@ export default function SettingsPage() {
               />
             </div>
 
-            {/* Reddit */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-gray-300 block">🤖 Reddit</label>
-              <input
-                type="text"
-                placeholder="u/your_username"
-                value={socialLinks.reddit}
-                onChange={(e) => setSocialLinks(prev => ({ ...prev, reddit: e.target.value }))}
-                className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00]/50 px-3 py-2.5 text-xs text-white placeholder-white/20 outline-none transition-colors rounded"
-              />
-            </div>
-
-            {/* Letterboxd */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold text-gray-300 block">🎬 Letterboxd</label>
-              <input
-                type="text"
-                placeholder="your_username"
-                value={socialLinks.letterboxd}
-                onChange={(e) => setSocialLinks(prev => ({ ...prev, letterboxd: e.target.value }))}
-                className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00]/50 px-3 py-2.5 text-xs text-white placeholder-white/20 outline-none transition-colors rounded"
-              />
-            </div>
-
             {/* Facebook */}
             <div className="space-y-2">
               <label className="text-xs font-bold text-gray-300 block">👤 Facebook</label>
@@ -286,10 +378,11 @@ export default function SettingsPage() {
               <p className="text-[10px] text-gray-500 mt-0.5">Disconnects your device from CultPop server.</p>
             </div>
             <button
-              onClick={() => {
+              onClick={async () => {
                 localStorage.removeItem('cultpop_user');
                 localStorage.removeItem('cultpop_token');
                 window.dispatchEvent(new Event('storage'));
+                await signOut({ redirect: false });
                 router.push('/');
               }}
               className="px-5 py-2.5 bg-red-600/10 hover:bg-red-600 border border-red-500/20 text-red-400 hover:text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer"

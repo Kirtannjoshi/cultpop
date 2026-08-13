@@ -25,7 +25,7 @@ const WatchlistSchema = new mongoose.Schema({
   },
   listType: {
     type: String,
-    enum: ['watchlist', 'watch_later'],
+    enum: ['watchlist', 'likes'],
     default: 'watchlist'
   },
   addedAt: {

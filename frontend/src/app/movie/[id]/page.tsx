@@ -1,4 +1,4 @@
-import { MovieDetailView } from '@/components/MovieDetailView';
+import { MediaDetailView } from '@/components/MediaDetailView';
 import { Metadata } from 'next';
 import { API_URL } from '../../../lib/config';
 
@@ -88,5 +88,5 @@ export default async function MoviePage({ params }: { params: Promise<{ id: stri
     );
   }
 
-  return <MovieDetailView movie={displayMovie} />;
+  return <MediaDetailView movie={displayMovie} />;
 }

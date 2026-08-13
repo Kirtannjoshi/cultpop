@@ -1,6 +1,7 @@
 import NextAuth, { AuthOptions } from 'next-auth';
 import GoogleProvider from 'next-auth/providers/google';
 import SpotifyProvider from 'next-auth/providers/spotify';
+import RedditProvider from 'next-auth/providers/reddit';
 
 const SPOTIFY_SCOPES = [
   'user-read-email',
@@ -29,6 +30,10 @@ export const authOptions: AuthOptions = {
       authorization: {
         params: { scope: SPOTIFY_SCOPES },
       },
+    }),
+    RedditProvider({
+      clientId: process.env.REDDIT_CLIENT_ID!,
+      clientSecret: process.env.REDDIT_CLIENT_SECRET!,
     }),
   ],
 

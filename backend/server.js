@@ -246,7 +246,7 @@ const getUnifiedMovieDetails = async (movieId, topGenreId = null) => {
   const inProviders = providersData.IN || {};
 
   // OMDb Fusion: Query OMDb API using the imdb_id to fetch precise ratings
-  let omdbRatings = { imdbRating: 'N/A', rottenTomatoes: 'N/A' };
+  let omdbRatings = { imdbRating: 'N/A', rottenTomatoes: 'N/A', rated: 'N/A' };
   if (movie.imdb_id) {
     try {
       const omdbRes = await axios.get(`http://www.omdbapi.com/?i=${movie.imdb_id}&apikey=${process.env.OMDB_API_KEY}&tomatoes=true`);
@@ -255,7 +255,8 @@ const getUnifiedMovieDetails = async (movieId, topGenreId = null) => {
         const rt = (omdbData.Ratings || []).find(r => r.Source === 'Rotten Tomatoes');
         omdbRatings = {
           imdbRating: omdbData.imdbRating || 'N/A',
-          rottenTomatoes: rt ? rt.Value : 'N/A'
+          rottenTomatoes: rt ? rt.Value : 'N/A',
+          rated: omdbData.Rated || 'N/A'
         };
       }
     } catch (e) {
@@ -272,13 +273,29 @@ const getUnifiedMovieDetails = async (movieId, topGenreId = null) => {
     movie.poster_path
   );
 
-  // Extract Indian Release Date
+  // Extract Indian Release Date & Age Rating
   let indianReleaseDate = movie.release_date;
+  let ageRating = 'N/A';
   if (movie.release_dates && movie.release_dates.results) {
     const inReleaseInfo = movie.release_dates.results.find(r => r.iso_3166_1 === 'IN');
     if (inReleaseInfo && inReleaseInfo.release_dates && inReleaseInfo.release_dates.length > 0) {
       const theatrical = inReleaseInfo.release_dates.find(d => d.type === 3 || d.type === 2);
       indianReleaseDate = theatrical ? theatrical.release_date : inReleaseInfo.release_dates[0].release_date;
+      
+      const certObj = inReleaseInfo.release_dates.find(d => d.certification);
+      if (certObj) {
+        ageRating = certObj.certification;
+      }
+    }
+    
+    if (ageRating === 'N/A') {
+      const usReleaseInfo = movie.release_dates.results.find(r => r.iso_3166_1 === 'US');
+      if (usReleaseInfo && usReleaseInfo.release_dates) {
+        const certObj = usReleaseInfo.release_dates.find(d => d.certification);
+        if (certObj) {
+          ageRating = certObj.certification;
+        }
+      }
     }
   }
 
@@ -341,6 +358,7 @@ const getUnifiedMovieDetails = async (movieId, topGenreId = null) => {
     genres: movie.genres || [],
     imdbRating: omdbRatings.imdbRating,
     rottenTomatoes: omdbRatings.rottenTomatoes,
+    ageRating: omdbRatings.rated && omdbRatings.rated !== 'N/A' ? omdbRatings.rated : ageRating,
     credits: {
       cast: (movie.credits?.cast || []).slice(0, 10).map(c => ({
         id: c.id,
@@ -791,6 +809,67 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// Google OAuth Login/Signup
+app.post('/api/auth/google', async (req, res) => {
+  const { email, name } = req.body;
+  if (!email || !name) {
+    return res.status(400).json({ error: 'Email and name are required' });
+  }
+
+  try {
+    let user = await User.findOne({ email: email.toLowerCase() });
+
+    if (!user) {
+      // Create new user with random password
+      const crypto = require('crypto');
+      const randomPassword = crypto.randomBytes(16).toString('hex');
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(randomPassword, salt);
+
+      // Generate a unique username if necessary (fallback to email prefix)
+      let username = name.replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || email.split('@')[0];
+      const existingUser = await User.findOne({ username });
+      if (existingUser) {
+        username = username + crypto.randomBytes(3).toString('hex');
+      }
+
+      user = new User({
+        username,
+        email,
+        password: hashedPassword
+      });
+      await user.save();
+    }
+
+    // Create JWT
+    const payload = {
+      id: user._id,
+      username: user.username,
+      email: user.email
+    };
+
+    jwt.sign(
+      payload,
+      JWT_SECRET,
+      { expiresIn: '30d' },
+      (err, token) => {
+        if (err) throw err;
+        res.json({
+          token,
+          user: {
+            id: user._id,
+            username: user.username,
+            avatar: user.username[0].toUpperCase()
+          }
+        });
+      }
+    );
+  } catch (error) {
+    console.error('Google Auth error:', error.message);
+    res.status(500).json({ error: 'Server error during Google auth' });
+  }
+});
+
 const Watchlist = require('./models/Watchlist');
 
 // ─── Watchlist Routes ─────────────────────────────────────────────────────────
@@ -1069,7 +1148,7 @@ app.get('/api/reviews/:movieId', async (req, res) => {
 
 // Add a review (requires auth)
 app.post('/api/reviews', auth, async (req, res) => {
-  const { movieId, rating, content, gifUrl } = req.body;
+  const { movieId, rating, content, gifUrl, parentId } = req.body;
   if (!movieId || !rating || !content) {
     return res.status(400).json({ error: 'movieId, rating, and content are required' });
   }
@@ -1080,13 +1159,55 @@ app.post('/api/reviews', auth, async (req, res) => {
       rating: parseInt(rating),
       content,
       author: req.user.username,
-      gifUrl: gifUrl || ''
+      gifUrl: gifUrl || '',
+      parentId: parentId || null
     });
     await review.save();
     res.status(201).json({ success: true, review });
   } catch (error) {
     console.error('Error saving review:', error.message);
     res.status(500).json({ error: 'Failed to save review' });
+  }
+});
+
+// Update a review (requires auth)
+app.put('/api/reviews/:id', auth, async (req, res) => {
+  const { rating, content, gifUrl } = req.body;
+  try {
+    const review = await Review.findById(req.params.id);
+    if (!review) return res.status(404).json({ error: 'Review not found' });
+    if (review.userId.toString() !== req.user.id) {
+      return res.status(401).json({ error: 'Not authorized to edit this review' });
+    }
+    
+    if (rating !== undefined) review.rating = parseInt(rating);
+    if (content !== undefined) review.content = content;
+    if (gifUrl !== undefined) review.gifUrl = gifUrl;
+    
+    await review.save();
+    res.json({ success: true, review });
+  } catch (error) {
+    console.error('Error updating review:', error.message);
+    res.status(500).json({ error: 'Failed to update review' });
+  }
+});
+
+// Delete a review (requires auth)
+app.delete('/api/reviews/:id', auth, async (req, res) => {
+  try {
+    const review = await Review.findById(req.params.id);
+    if (!review) return res.status(404).json({ error: 'Review not found' });
+    if (review.userId.toString() !== req.user.id) {
+      return res.status(401).json({ error: 'Not authorized to delete this review' });
+    }
+    
+    await Review.deleteMany({ parentId: review._id });
+    await Review.findByIdAndDelete(req.params.id);
+    
+    res.json({ success: true, message: 'Review deleted' });
+  } catch (error) {
+    console.error('Error deleting review:', error.message);
+    res.status(500).json({ error: 'Failed to delete review' });
   }
 });
 
@@ -1420,7 +1541,7 @@ mongoose.connect(process.env.MONGO_URI)
       const keyPath = path.join(__dirname, '../frontend/certificates/localhost-key.pem');
       const certPath = path.join(__dirname, '../frontend/certificates/localhost.pem');
       
-      if (fs.existsSync(keyPath) && fs.existsSync(certPath)) {
+      if (false) { // fs.existsSync(keyPath) && fs.existsSync(certPath)
         const options = {
           key: fs.readFileSync(keyPath),
           cert: fs.readFileSync(certPath)
@@ -1429,7 +1550,6 @@ mongoose.connect(process.env.MONGO_URI)
           console.log(`✓ Server running on https://localhost:${PORT}`);
         });
       } else {
-        console.warn('⚠️ SSL Certificates not found. Falling back to HTTP.');
         app.listen(PORT, () => console.log(`✓ Server running on http://localhost:${PORT}`));
       }
     } catch (error) {

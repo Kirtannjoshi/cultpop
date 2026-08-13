@@ -29,12 +29,12 @@ interface Collection {
 export default function LibraryPage() {
   const [user, setUser] = useState<any>(null);
   const [watchlist, setWatchlist] = useState<Movie[]>([]);
-  const [watchLater, setWatchLater] = useState<Movie[]>([]);
+  const [history, setHistory] = useState<Movie[]>([]);
   const [collections, setCollections] = useState<Collection[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  const [activeTab, setActiveTab] = useState<'watchlist' | 'watch_later' | 'collections'>('watchlist');
+  const [activeTab, setActiveTab] = useState<'watchlist' | 'collections' | 'history'>('watchlist');
 
   // Create Collection states
   const [showCreateCol, setShowCreateCol] = useState(false);
@@ -62,16 +62,14 @@ export default function LibraryPage() {
         setWatchlist(wlData);
       }
 
-      // 2. Fetch Watch Later
-      const wlLaterRes = await fetch(`${API_URL}/api/watchlist?listType=watch_later`, {
+      const historyRes = await fetch(`${API_URL}/api/diary`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
-      if (wlLaterRes.ok) {
-        const wlLaterData = await wlLaterRes.json();
-        setWatchLater(wlLaterData);
+      if (historyRes.ok) {
+        setHistory(await historyRes.json());
       }
 
-      // 3. Fetch Collections
+      // 2. Fetch Collections
       const colRes = await fetch(`${API_URL}/api/collections`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
@@ -112,19 +110,15 @@ export default function LibraryPage() {
     }
   }, [user]);
 
-  const handleRemoveMovie = async (movieId: number, listType: 'watchlist' | 'watch_later') => {
+  const handleRemoveMovie = async (movieId: number) => {
     const token = localStorage.getItem('cultpop_token');
     try {
-      const res = await fetch(`${API_URL}/api/watchlist/${movieId}?listType=${listType}`, {
+      const res = await fetch(`${API_URL}/api/watchlist/${movieId}?listType=watchlist`, {
         method: 'DELETE',
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (res.ok) {
-        if (listType === 'watchlist') {
-          setWatchlist(prev => prev.filter(m => m.movieId !== movieId));
-        } else {
-          setWatchLater(prev => prev.filter(m => m.movieId !== movieId));
-        }
+        setWatchlist(prev => prev.filter(m => m.movieId !== movieId));
         window.dispatchEvent(new Event('storage'));
       }
     } catch (e) {
@@ -222,7 +216,7 @@ export default function LibraryPage() {
       <div className="max-w-6xl mx-auto px-6 lg:px-12 pt-12 flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/5 pb-8">
         <div>
           <h1 className="text-4xl font-black tracking-tight">Your Library</h1>
-          <p className="text-sm text-gray-400 mt-2">Manage watchlist tracking, casual saves, and custom curated cinema shelves.</p>
+          <p className="text-sm text-gray-400 mt-2">Manage your watchlist and custom curated cinema shelves.</p>
         </div>
         
         {/* Glassmorphic Quick Statistics */}
@@ -233,13 +227,13 @@ export default function LibraryPage() {
           </div>
           <div className="w-px bg-white/10" />
           <div className="text-center">
-            <span className="block text-xl font-black text-white">{watchLater.length}</span>
-            <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Watch Later</span>
+            <span className="block text-xl font-black text-white">{collections.length}</span>
+            <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Collections</span>
           </div>
           <div className="w-px bg-white/10" />
           <div className="text-center">
-            <span className="block text-xl font-black text-white">{collections.length}</span>
-            <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Collections</span>
+            <span className="block text-xl font-black text-white">{history.length}</span>
+            <span className="text-[9px] text-gray-400 font-bold uppercase tracking-wider">History</span>
           </div>
         </div>
       </div>
@@ -251,8 +245,8 @@ export default function LibraryPage() {
         <div className="flex border-b border-white/5 gap-8 text-xs font-black uppercase tracking-widest mb-10">
           {[
             { id: 'watchlist', label: `Watchlist` },
-            { id: 'watch_later', label: `Watch Later` },
             { id: 'collections', label: `Collections` },
+            { id: 'history', label: `History` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -300,7 +294,7 @@ export default function LibraryPage() {
                           Details <ExternalLink className="w-3 h-3" />
                         </Link>
                         <button
-                          onClick={() => handleRemoveMovie(movie.movieId, 'watchlist')}
+                          onClick={() => handleRemoveMovie(movie.movieId)}
                           className="px-4 py-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white rounded text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
                         >
                           Remove
@@ -327,59 +321,26 @@ export default function LibraryPage() {
           </div>
         )}
 
-        {activeTab === 'watch_later' && (
+        {activeTab === 'history' && (
           <div className="animate-fadeIn">
-            {watchLater.length > 0 ? (
+            {history.length > 0 ? (
               <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                {watchLater.map((movie) => (
-                  <div key={movie.movieId} className="group relative bg-[#181818] border border-white/5 hover:border-white/15 rounded-md overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-md">
+                {history.map((movie) => (
+                  <Link key={movie.movieId} href={`/movie/${movie.movieId}`} className="group relative bg-[#181818] border border-white/5 hover:border-white/15 rounded-md overflow-hidden transition-all duration-300 shadow-md">
                     <div className="relative aspect-[2/3] w-full bg-black/40 overflow-hidden">
                       {movie.poster_path ? (
                         /* eslint-disable-next-line @next/next/no-img-element */
-                        <img
-                          src={movie.poster_path.startsWith('http') ? movie.poster_path : `https://image.tmdb.org/t/p/w342${movie.poster_path}`}
-                          alt={movie.title}
-                          className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-4">
-                          {movie.title}
-                        </div>
-                      )}
-                      <div className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-3 p-4">
-                        <Link
-                          href={`/movie/${movie.movieId}`}
-                          className="px-4 py-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded text-black text-[10px] font-black uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                        >
-                          Details <ExternalLink className="w-3 h-3" />
-                        </Link>
-                        <button
-                          onClick={() => handleRemoveMovie(movie.movieId, 'watch_later')}
-                          className="px-4 py-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white rounded text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
-                        >
-                          Remove
-                        </button>
-                      </div>
+                        <img src={movie.poster_path.startsWith('http') ? movie.poster_path : `https://image.tmdb.org/t/p/w342${movie.poster_path}`} alt={movie.title} className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300" />
+                      ) : <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 p-4 text-center">{movie.title}</div>}
                     </div>
-                    <div className="p-3 bg-black/20 border-t border-white/5">
-                      <h3 className="text-xs font-bold text-white truncate group-hover:text-[#E8FF00] transition-colors">{movie.title}</h3>
-                      <div className="flex justify-between items-center mt-1.5 text-[9px] text-gray-500 font-bold uppercase tracking-wider">
-                        <span className="flex items-center gap-0.5"><Calendar className="w-2.5 h-2.5" /> {movie.release_date ? new Date(movie.release_date).getFullYear() : 'N/A'}</span>
-                        <span className="flex items-center gap-0.5 text-yellow-500"><Star className="w-2.5 h-2.5 fill-current" /> {movie.vote_average ? movie.vote_average.toFixed(1) : 'N/A'}</span>
-                      </div>
-                    </div>
-                  </div>
+                    <div className="p-3 bg-black/20 border-t border-white/5"><h3 className="text-xs font-bold text-white truncate group-hover:text-[#E8FF00] transition-colors">{movie.title}</h3></div>
+                  </Link>
                 ))}
               </div>
-            ) : (
-              <div className="text-center py-20 bg-white/5 border border-white/10 rounded-lg flex flex-col justify-center items-center">
-                <span className="text-4xl mb-2 opacity-35">⏳</span>
-                <p className="text-sm text-gray-500">Your Watch Later feed is currently empty.</p>
-                <Link href="/" className="text-xs text-[#E8FF00] hover:underline mt-2.5 uppercase font-black tracking-widest">Explore Movies</Link>
-              </div>
-            )}
+            ) : <div className="text-center py-20 bg-white/5 border border-white/10 rounded-lg"><p className="text-sm text-gray-500">Your watch history is currently empty.</p></div>}
           </div>
         )}
+
 
         {activeTab === 'collections' && (
           <div className="space-y-8 animate-fadeIn">

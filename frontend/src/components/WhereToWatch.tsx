@@ -86,27 +86,34 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, releas
             }
             setCountry(targetCountry);
 
-            if (watchProviders && (country || targetCountry) === 'IN') {
-                const flat = watchProviders.flatrate || [];
-                const rent = watchProviders.rent || [];
-                const buy = watchProviders.buy || [];
-                const mapped = [
-                    ...flat.map((p: any) => ({ ...p, type: 'stream' })),
-                    ...rent.map((p: any) => ({ ...p, type: 'rent' })),
-                    ...buy.map((p: any) => ({ ...p, type: 'buy' }))
-                ];
-                setPlatforms(mapped);
-                onAvailabilityLoaded?.(flat.length > 0);
-                setLoading(false);
-                return;
-            }
-
             setLoading(true);
             try {
                 const { scraperService } = await import('@/lib/services/scraper');
                 const data = await scraperService.getAvailability(imdbId, title, year, country || targetCountry, isTv);
-                const hasStrm = data.platforms && data.platforms.length > 0;
-                setPlatforms(data.platforms || []);
+                let allPlatforms = data.platforms || [];
+
+                if (watchProviders) {
+                    const flat = watchProviders.flatrate || [];
+                    const rent = watchProviders.rent || [];
+                    const buy = watchProviders.buy || [];
+                    const mappedTmdb = [
+                        ...flat.map((p: any) => ({ ...p, type: 'stream' })),
+                        ...rent.map((p: any) => ({ ...p, type: 'rent' })),
+                        ...buy.map((p: any) => ({ ...p, type: 'buy' }))
+                    ];
+
+                    mappedTmdb.forEach(mp => {
+                        const exists = allPlatforms.find((ap: any) => 
+                            ap.name.toLowerCase() === mp.name.toLowerCase() && ap.type === mp.type
+                        );
+                        if (!exists) {
+                            allPlatforms.push(mp);
+                        }
+                    });
+                }
+
+                const hasStrm = allPlatforms.some((p: any) => p.type === 'stream' || !p.type);
+                setPlatforms(allPlatforms);
                 onAvailabilityLoaded?.(hasStrm);
             } catch (e) {
                 console.error(e);

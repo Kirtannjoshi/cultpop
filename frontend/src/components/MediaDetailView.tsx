@@ -4,10 +4,12 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
+import { Play, Plus, Check, FolderPlus, RotateCcw, Bookmark, Heart, Repeat, BookmarkPlus } from 'lucide-react';
+import toast from 'react-hot-toast';
 import { SourceModal } from './SourceModal';
 import { VideoPlayer } from './VideoPlayer';
-import WhereToWatch from './WhereToWatch';
 import SutraFeed from './SutraFeed';
+import MovieSoundtrack from './MovieSoundtrack';
 import SpotifyArtistCard from './SpotifyArtistCard';
 import { API_URL } from '../lib/config';
 
@@ -28,6 +30,7 @@ interface Movie {
   watch_providers?: any;
   imdbRating?: string;
   rottenTomatoes?: string;
+  ageRating?: string;
 }
 
 const Thunder3D = ({ active }: { active: boolean }) => (
@@ -137,16 +140,19 @@ const TinyThunderstrike = () => (
   </span>
 );
 
-export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: boolean }) {
+export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: boolean }) {
   const router = useRouter();
   const [showModal, setShowModal] = useState(false);
   const [activeSource, setActiveSource] = useState<string | null>(null);
   const [isWatchlisted, setIsWatchlisted] = useState(false);
   const [watchlistLoading, setWatchlistLoading] = useState(false);
-  const [isWatchLater, setIsWatchLater] = useState(false);
-  const [watchLaterLoading, setWatchLaterLoading] = useState(false);
+  const [isLiked, setIsLiked] = useState(false);
+  const [likeLoading, setLikeLoading] = useState(false);
   const [collections, setCollections] = useState<any[]>([]);
   const [selectedColId, setSelectedColId] = useState('');
+  const [showColPopover, setShowColPopover] = useState(false);
+  const [newCollectionName, setNewCollectionName] = useState('');
+  const [activeDetailTab, setActiveDetailTab] = useState<'feed' | 'soundtrack'>('feed');
   const [isWatched, setIsWatched] = useState(false);
   const [watchedLoading, setWatchedLoading] = useState(false);
   const [credits, setCredits] = useState<{ cast: any[], crew: any[] }>({ cast: [], crew: [] });
@@ -159,65 +165,173 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   const [currentUser, setCurrentUser] = useState<{ username: string; avatar: string } | null>(null);
   const [followedActors, setFollowedActors] = useState<any[]>([]);
 
-  // Tab State
-  const [activeTab, setActiveTab] = useState<'reviews' | 'sutra'>('reviews');
+
 
   // Soundtrack / Music
   const [soundtrackArtist, setSoundtrackArtist] = useState<string>('');
   const [artistSearchInput, setArtistSearchInput] = useState<string>('');
   const [showArtistCard, setShowArtistCard] = useState(false);
 
-  // Reviews States
-  const [reviews, setReviews] = useState<any[]>([]);
-  const [userRating, setUserRating] = useState(3);
-  const [reviewContent, setReviewContent] = useState('');
-  const [reviewAuthor, setReviewAuthor] = useState('');
-  const [submittingReview, setSubmittingReview] = useState(false);
 
-  // GIF Picker States
-  const [selectedGif, setSelectedGif] = useState<string>('');
-  const [gifQuery, setGifQuery] = useState('');
-  const [gifResults, setGifResults] = useState<string[]>([]);
-  const [searchingGifs, setSearchingGifs] = useState(false);
-  const [showGifPicker, setShowGifPicker] = useState(false);
 
-  const handleGifSearch = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    setSearchingGifs(true);
-    try {
-      const url = gifQuery.trim()
-        ? `https://api.giphy.com/v1/gifs/search?api_key=dc6zaTOxFJmzC&q=${encodeURIComponent(gifQuery)}&limit=12`
-        : `https://api.giphy.com/v1/gifs/trending?api_key=dc6zaTOxFJmzC&limit=12`;
-      const res = await fetch(url);
-      if (res.ok) {
-        const data = await res.json();
-        const urls = data.data.map((item: any) => item.images.fixed_height.url);
-        setGifResults(urls);
-      }
-    } catch (err) {
-      console.error('Failed to search GIFs:', err);
-    } finally {
-      setSearchingGifs(false);
-    }
-  };
+  // Rewatch & Availability States
+  const [rewatchCount, setRewatchCount] = useState(0);
+  const [isRewatching, setIsRewatching] = useState(false);
+  const [availabilityPlatforms, setAvailabilityPlatforms] = useState<any[]>([]);
 
   useEffect(() => {
-    if (showGifPicker && gifResults.length === 0) {
-      handleGifSearch();
-    }
-  }, [showGifPicker]);
-
-  const fetchReviews = async () => {
-    try {
-      const res = await fetch(`${API_URL}/api/reviews/${movie.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setReviews(data);
+    const savedUser = localStorage.getItem('cultpop_user');
+    if (savedUser) {
+      const parsed = JSON.parse(savedUser);
+      const key = `rewatch_${parsed.id || parsed._id || parsed.username}_${movie.id}`;
+      const savedCount = localStorage.getItem(key);
+      if (savedCount) {
+        setRewatchCount(parseInt(savedCount));
+      } else {
+        setRewatchCount(0);
       }
+    }
+  }, [movie.id, currentUser]);
+
+  useEffect(() => {
+    const fetchAvailability = async () => {
+      let targetCountry = localStorage.getItem('cultpop_user_country') || 'US';
+      if (!localStorage.getItem('cultpop_user_country')) {
+        try {
+          const geoRes = await fetch('https://ipapi.co/json/');
+          const geoData = await geoRes.json();
+          if (geoData.country_code) {
+            targetCountry = geoData.country_code;
+          }
+        } catch (e) {
+          // Quietly fallback
+        }
+      }
+      try {
+        const { scraperService } = await import('@/lib/services/scraper');
+        const data = await scraperService.getAvailability(
+          movie.id.toString(),
+          movie.title,
+          movie.release_date ? new Date(movie.release_date).getFullYear().toString() : '',
+          targetCountry,
+          isTv
+        );
+        let allPlatforms = data.platforms || [];
+
+        if (movie.watch_providers) {
+          const flat = movie.watch_providers.flatrate || [];
+          const rent = movie.watch_providers.rent || [];
+          const buy = movie.watch_providers.buy || [];
+          const mappedTmdb = [
+            ...flat.map((p: any) => ({ ...p, type: 'stream' })),
+            ...rent.map((p: any) => ({ ...p, type: 'rent' })),
+            ...buy.map((p: any) => ({ ...p, type: 'buy' }))
+          ];
+
+          mappedTmdb.forEach((mp: any) => {
+            const exists = allPlatforms.find((ap: any) => 
+              ap.name.toLowerCase() === mp.name.toLowerCase() && ap.type === mp.type
+            );
+            if (!exists) {
+              allPlatforms.push(mp);
+            }
+          });
+        }
+        setAvailabilityPlatforms(allPlatforms);
+        
+        const hasStrm = allPlatforms.some((p: any) => p.type === 'stream' || !p.type);
+        setHasStreaming(hasStrm);
+      } catch (err) {
+        console.error('Failed to load availability:', err);
+      }
+    };
+    if (movie.id) {
+      fetchAvailability();
+    }
+  }, [movie.id, movie.title, movie.release_date, movie.watch_providers, isTv]);
+
+  const handleRewatch = async () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) {
+      window.dispatchEvent(new CustomEvent('open-login-modal'));
+      return;
+    }
+    
+    // Trigger retweet/repost style spin animation
+    setIsRewatching(true);
+    setTimeout(() => setIsRewatching(false), 600);
+
+    const newCount = rewatchCount + 1;
+    setRewatchCount(newCount);
+    const savedUser = localStorage.getItem('cultpop_user');
+    let userKey = '';
+    if (savedUser) {
+      const parsed = JSON.parse(savedUser);
+      userKey = `rewatch_${parsed.id || parsed._id || parsed.username}_${movie.id}`;
+      localStorage.setItem(userKey, newCount.toString());
+    }
+    try {
+      await fetch(`${API_URL}/api/diary`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          movieId: movie.id,
+          title: movie.title,
+          poster_path: movie.poster_path,
+          vote_average: movie.vote_average,
+          release_date: movie.release_date,
+          genres: movie.genres || []
+        })
+      });
+      setIsWatched(true);
+      window.dispatchEvent(new Event('storage'));
+
+      toast.success((t) => (
+        <span className="flex items-center gap-3">
+          <span>Rewatch logged!</span>
+          <button
+            onClick={async () => {
+              toast.dismiss(t.id);
+              setRewatchCount(prev => {
+                const nextCount = Math.max(0, prev - 1);
+                if (userKey) {
+                  localStorage.setItem(userKey, nextCount.toString());
+                }
+                return nextCount;
+              });
+              try {
+                await fetch(`${API_URL}/api/diary/${movie.id}`, {
+                  method: 'DELETE',
+                  headers: {
+                    'Authorization': `Bearer ${token}`
+                  }
+                });
+                window.dispatchEvent(new Event('storage'));
+                toast('Rewatch undone', { style: { background: '#18181b', color: '#fff' } });
+              } catch (err) {
+                console.error('Failed to undo rewatch:', err);
+              }
+            }}
+            className="px-2 py-0.5 bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-white uppercase tracking-wider rounded border border-zinc-700 transition-colors cursor-pointer"
+          >
+            Undo
+          </button>
+        </span>
+      ), {
+        style: { background: '#18181b', color: '#fff' },
+        duration: 5000
+      });
     } catch (err) {
-      console.error('Failed to fetch reviews:', err);
+      console.error('Failed to save rewatch:', err);
     }
   };
+
+
+
+
 
   // Fetch personalised poster on client mount (sends JWT so backend can apply genre affinity)
   useEffect(() => {
@@ -248,16 +362,23 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
           const data = await res.json();
           setIsWatchlisted(data.isWatchlisted);
         }
-
-        const resLater = await fetch(`${API_URL}/api/watchlist/check/${movie.id}?listType=watch_later`, {
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (resLater.ok) {
-          const dataLater = await resLater.json();
-          setIsWatchLater(dataLater.isWatchlisted);
-        }
       } catch (err) {
         console.error('Failed to check watchlist status:', err);
+      }
+    }
+    async function checkLiked() {
+      const token = localStorage.getItem('cultpop_token');
+      if (!token) return;
+      try {
+        const res = await fetch(`${API_URL}/api/watchlist/check/${movie.id}?listType=likes`, {
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+          const data = await res.json();
+          setIsLiked(data.isWatchlisted);
+        }
+      } catch (err) {
+        console.error('Failed to check liked status:', err);
       }
     }
     async function fetchCollections() {
@@ -318,9 +439,9 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       }
     }
     checkWatchlist();
+    checkLiked();
     checkWatched();
     fetchCollections();
-    fetchReviews();
     fetchCredits();
     fetchTrailer();
   }, [movie.id, movie.title]);
@@ -346,17 +467,14 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     if (savedUser) {
       const parsed = JSON.parse(savedUser);
       setCurrentUser(parsed);
-      setReviewAuthor(parsed.username);
     }
     const handleStorage = () => {
       const savedUser = localStorage.getItem('cultpop_user');
       if (savedUser) {
         const parsed = JSON.parse(savedUser);
         setCurrentUser(parsed);
-        setReviewAuthor(parsed.username);
       } else {
         setCurrentUser(null);
-        setReviewAuthor('');
         setIsWatchlisted(false);
         setIsWatched(false);
       }
@@ -411,120 +529,8 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
   };
 
-  const handleReviewSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const token = localStorage.getItem('cultpop_token');
-    if (!token) {
-      window.dispatchEvent(new CustomEvent('open-login-modal'));
-      return;
-    }
-    
-    const ratingLabels: Record<number, string> = {
-      3: 'Thunder',
-      4: 'Thunder Max',
-      5: 'Thunderstrike'
-    };
-    const finalContent = reviewContent.trim() || `Marked as ${ratingLabels[userRating] || 'Thunder'}`;
-
-    setSubmittingReview(true);
-    try {
-      const res = await fetch(`${API_URL}/api/reviews`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          movieId: movie.id,
-          rating: userRating,
-          content: finalContent,
-          gifUrl: selectedGif
-        })
-      });
-      if (res.ok) {
-        setReviewContent('');
-        setSelectedGif('');
-        setUserRating(5);
-        fetchReviews();
-
-        // Automatically log movie into user's Diary Log upon review submission with attached review
-        try {
-          const diaryRes = await fetch(`${API_URL}/api/diary`, {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': `Bearer ${token}`
-            },
-            body: JSON.stringify({
-              movieId: movie.id,
-              title: movie.title,
-              poster_path: movie.poster_path,
-              vote_average: movie.vote_average,
-              release_date: movie.release_date,
-              userRating: userRating,
-              reviewContent: finalContent,
-              genres: movie.genres || []
-            })
-          });
-          if (diaryRes.ok) {
-            setIsWatched(true);
-            window.dispatchEvent(new Event('storage'));
-          }
-        } catch (diaryErr) {
-          console.error('Failed to auto-add to diary on review submit:', diaryErr);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to submit review:', err);
-    } finally {
-      setSubmittingReview(false);
-    }
-  };
 
 
-  const handleWatchLaterToggle = async () => {
-    const token = localStorage.getItem('cultpop_token');
-    if (!token) {
-      window.dispatchEvent(new CustomEvent('open-login-modal'));
-      return;
-    }
-    setWatchLaterLoading(true);
-    try {
-      if (isWatchLater) {
-        const res = await fetch(`${API_URL}/api/watchlist/${movie.id}?listType=watch_later`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (res.ok) {
-          setIsWatchLater(false);
-        }
-      } else {
-        const res = await fetch(`${API_URL}/api/watchlist`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            movieId: movie.id,
-            title: movie.title,
-            poster_path: movie.poster_path,
-            vote_average: movie.vote_average,
-            release_date: movie.release_date,
-            listType: 'watch_later'
-          })
-        });
-        if (res.ok) {
-          setIsWatchLater(true);
-        }
-      }
-      window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.error('Failed to toggle watch later:', err);
-    } finally {
-      setWatchLaterLoading(false);
-    }
-  };
 
   const handleAddToCollection = async (colId: string) => {
     if (!colId) return;
@@ -544,14 +550,42 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         })
       });
       if (res.ok) {
-        alert('Added to collection successfully!');
+        toast.success('Added to collection!', { style: { background: '#18181b', color: '#fff' } });
         setSelectedColId('');
       } else {
         const d = await res.json();
-        alert(d.error || 'Failed to add to collection');
+        toast.error(d.error || 'Failed to add to collection', { style: { background: '#18181b', color: '#fff' } });
       }
     } catch {
-      alert('Error adding to collection');
+      toast.error('Error adding to collection', { style: { background: '#18181b', color: '#fff' } });
+    }
+  };
+
+  const handleCreateInlineCollection = async () => {
+    if (!newCollectionName.trim()) return;
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/collections`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({ name: newCollectionName.trim() })
+      });
+      if (res.ok) {
+        const newCol = await res.json();
+        setCollections(prev => [...prev, newCol]);
+        setNewCollectionName('');
+        // Instantly add this movie to the newly created collection!
+        handleAddToCollection(newCol._id);
+      } else {
+        toast.error('Failed to create collection', { style: { background: '#18181b', color: '#fff' } });
+      }
+    } catch (err) {
+      console.error('Failed to create inline collection:', err);
+      toast.error('Error creating collection', { style: { background: '#18181b', color: '#fff' } });
     }
   };
 
@@ -599,6 +633,50 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
   };
 
+  const handleLikeToggle = async () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) {
+      window.dispatchEvent(new CustomEvent('open-login-modal'));
+      return;
+    }
+    setLikeLoading(true);
+    try {
+      if (isLiked) {
+        const res = await fetch(`${API_URL}/api/watchlist/${movie.id}?listType=likes`, {
+          method: 'DELETE',
+          headers: { 'Authorization': `Bearer ${token}` }
+        });
+        if (res.ok) {
+          setIsLiked(false);
+        }
+      } else {
+        const res = await fetch(`${API_URL}/api/watchlist`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${token}`
+          },
+          body: JSON.stringify({
+            movieId: movie.id,
+            title: movie.title,
+            poster_path: movie.poster_path,
+            vote_average: movie.vote_average,
+            release_date: movie.release_date,
+            listType: 'likes'
+          })
+        });
+        if (res.ok) {
+          setIsLiked(true);
+        }
+      }
+      window.dispatchEvent(new Event('storage'));
+    } catch (err) {
+      console.error('Failed to toggle like:', err);
+    } finally {
+      setLikeLoading(false);
+    }
+  };
+
   const displayBackdrop = movie.backdrop_path
     ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}`
     : null;
@@ -609,9 +687,18 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     : null;
 
   return (
-    <div className="min-h-screen bg-[#111111] text-white">
-      <div className="relative w-full min-h-[40vh] md:h-[60vh] bg-black overflow-hidden flex items-center justify-center">
-        {activeSource ? (
+    <div className="min-h-screen bg-[#111111] text-white relative">
+      {movie.backdrop_path && (
+        <div className="absolute top-0 left-0 w-full h-[65vh] md:h-[80vh] z-0 overflow-hidden pointer-events-none">
+          <div className="absolute inset-0 bg-cover bg-center opacity-40 mix-blend-luminosity" style={{ backgroundImage: `url(https://image.tmdb.org/t/p/original${movie.backdrop_path})` }} />
+          {/* This gradient fades the image perfectly into the dark background */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#111111] via-[#111111]/50 to-transparent" />
+        </div>
+      )}
+
+      <div className="relative w-full min-h-[40vh] md:h-[60vh] bg-transparent overflow-hidden flex items-center justify-center z-10">
+        {activeSource && (
           <div className="w-full h-full max-w-6xl mx-auto flex items-center justify-center p-4">
             <VideoPlayer
               src={activeSource}
@@ -620,69 +707,58 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               onChangeSource={() => setShowModal(true)}
             />
           </div>
-        ) : (
-          <>
-            {displayBackdrop ? (
-              <div
-                className="absolute inset-0 bg-cover bg-center"
-                style={{ backgroundImage: `url(${displayBackdrop})` }}
-              />
-            ) : (
-              <div className="absolute inset-0 bg-white/5" />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/60 to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[#111111]/80 via-transparent to-transparent" />
-          </>
         )}
       </div>
 
       <div className="max-w-6xl mx-auto px-6 lg:px-12 -mt-20 md:-mt-48 relative z-10 pb-20">
-        <div className="flex flex-col md:flex-row gap-8">
+      {/* Back button — fixed pill, top-left below navbar, works on touch/Android */}
+      <button
+        onClick={() => router.back()}
+        className="fixed top-[4.25rem] left-3 z-50 flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/70 backdrop-blur-md border border-white/10 text-white/80 text-xs font-semibold hover:bg-black/90 active:scale-95 transition-all shadow-lg"
+        aria-label="Go back"
+        style={{ WebkitTapHighlightColor: 'transparent' }}
+      >
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        Back
+      </button>
+
+        {/* Always flex-row: poster left-anchored beside title on all screen sizes */}
+        <div className="flex flex-row gap-5 md:gap-8 items-start">
           {displayPoster && (
-            <div className="flex-shrink-0 w-full max-w-md mx-auto md:mx-0 md:w-64 flex flex-col gap-4">
-              <div className="border border-white/10 shadow-2xl shadow-black/50 overflow-hidden bg-white/5 aspect-[2/3] relative">
-                <Image
-                  src={displayPoster}
-                  alt={movie.title}
-                  fill
-                  sizes="(max-width: 768px) 100vw, 256px"
-                  className="object-cover"
-                  priority
-                />
+            <div className="flex-shrink-0">
+              <div className="w-28 sm:w-36 md:w-64">
+                <div className="border border-white/10 shadow-2xl shadow-black/60 overflow-hidden bg-white/5 aspect-[2/3] relative rounded-md hover:border-white/20 transition-colors">
+                  <Image
+                    src={displayPoster}
+                    alt={movie.title}
+                    fill
+                    sizes="(max-width: 640px) 112px, (max-width: 768px) 144px, 256px"
+                    className="object-cover hover:scale-[1.02] transition-transform duration-500"
+                    priority
+                  />
+                </div>
               </div>
-              <WhereToWatch 
-                title={movie.title} 
-                year={movie.release_date ? new Date(movie.release_date).getFullYear().toString() : ''} 
-                imdbId={movie.id.toString()} 
-                isTv={isTv}
-                releaseDate={movie.release_date}
-                watchProviders={movie.watch_providers}
-                onAvailabilityLoaded={(streaming) => setHasStreaming(streaming)}
-              />
             </div>
           )}
 
-          <div className="flex flex-col justify-end gap-4">
+
+          <div className="flex flex-col justify-end gap-3 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-4xl md:text-6xl font-bold text-white leading-tight">
+              <h1 className="text-2xl md:text-6xl font-bold text-white leading-tight">
                 {movie.title}
               </h1>
-              {hasStreaming !== null && (
-                <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                  hasStreaming 
-                    ? 'bg-green-500/10 border border-green-500/20 text-green-400' 
-                    : isTv
-                      ? 'bg-blue-500/10 border border-blue-500/20 text-blue-400'
-                      : 'bg-[#E8FF00]/10 border border-[#E8FF00]/20 text-[#E8FF00]'
-                }`}>
-                  {hasStreaming ? '📺 Streaming Now' : isTv ? '🔍 Check JustWatch' : '🎟️ In Theaters Only'}
-                </span>
-              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-sm text-white/60">
               {movie.release_date && (
                 <span>{new Date(movie.release_date).getFullYear()}</span>
+              )}
+              {movie.ageRating && movie.ageRating !== 'N/A' && (
+                <span className="px-1.5 py-0.5 border border-white/30 text-white/90 text-xs font-bold rounded uppercase tracking-wider">
+                  {movie.ageRating}
+                </span>
               )}
               {isTv && (movie as any).number_of_seasons && (
                 <span className="text-white/80 font-semibold">{(movie as any).number_of_seasons} Season{(movie as any).number_of_seasons > 1 ? 's' : ''}</span>
@@ -732,53 +808,13 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 ))}
               </div>
             )}
+          </div>
+        </div>
 
-            {/* Respectful Energy Meter UI */}
-            {(() => {
-              const totalRatings = reviews.reduce((sum, r) => sum + r.rating, 0);
-              const averageRating = reviews.length > 0 ? totalRatings / reviews.length : 0;
+        {/* Details Block: Rendered below the poster-title block */}
+        <div className="flex flex-col gap-6 mt-6 pl-0 sm:pl-[164px] md:pl-[288px]">
 
-              let chargeLabel = 'No Charge';
-              let chargeColor = 'text-gray-600';
-              let chargeBg = 'bg-transparent border-0 shadow-none p-0';
-              let boltElement = <svg viewBox="0 0 24 24" className="w-14 h-14 fill-current text-gray-500"><path d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>;
 
-              if (averageRating > 0) {
-                if (averageRating < 3.5) {
-                  chargeLabel = 'Thunder Charge';
-                  chargeColor = 'text-[#E8FF00]';
-                  chargeBg = 'bg-transparent border-0 shadow-none p-0';
-                  boltElement = <Thunder3D active={true} />;
-                } else if (averageRating < 4.5) {
-                  chargeLabel = 'Thunder Max Charge';
-                  chargeColor = 'text-[#3B82F6]';
-                  chargeBg = 'bg-transparent border-0 shadow-none p-0';
-                  boltElement = <ThunderMax3D active={true} />;
-                } else {
-                  chargeLabel = 'Thunderstrike Charge';
-                  chargeColor = 'text-[#A855F7]';
-                  chargeBg = 'bg-transparent border-0 shadow-none p-0';
-                  boltElement = <Thunderstrike3D active={true} />;
-                }
-              }
-
-              return (
-                <div className={`mt-6 flex items-center gap-5 transition-all duration-300 ${chargeBg}`}>
-                  <div className="relative flex-shrink-0">
-                    {boltElement}
-                  </div>
-                  <div>
-                    <span className="text-[9px] font-black uppercase tracking-widest text-white/40 block mb-1">Movie Charge State</span>
-                    <h3 className={`text-base font-black uppercase tracking-wider transition-colors duration-300 ${chargeColor}`}>{chargeLabel}</h3>
-                    <span className="text-xs text-gray-400 block mt-1">
-                      {reviews.length > 0 
-                        ? `Power Index: ${averageRating.toFixed(1)} / 5.0 (${reviews.length} readings)` 
-                        : 'Awaiting first energy reading'}
-                    </span>
-                  </div>
-                </div>
-              );
-            })()}
 
             {/* Seasons strip for TV shows */}
             {isTv && (movie as any).seasons && (movie as any).seasons.length > 0 && (
@@ -848,7 +884,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               </div>
             )}
 
-            {/* ── Soundtrack & Music ───────────────────────────────────────── */}
+            {/* â”€â”€ Soundtrack & Music â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
             {(() => {
               const composer = credits.crew?.find(
                 (c: any) => c.job === 'Original Music Composer' || c.job === 'Composer' || c.job === 'Music'
@@ -925,7 +961,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                         type="text"
                         value={artistSearchInput}
                         onChange={(e) => setArtistSearchInput(e.target.value)}
-                        placeholder="Search soundtrack artist…"
+                        placeholder="Search soundtrack artistâ€¦"
                         className="flex-grow bg-black/40 border border-white/10 focus:border-[#E8FF00]/50 px-3 py-2 text-xs text-white placeholder-white/20 outline-none transition-colors rounded-l"
                       />
                       <button
@@ -952,71 +988,115 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               const twitterUrl = `https://x.com/search?q=${encodeURIComponent(movie.title + ' movie')}`;
 
               return (
-                <div className="flex flex-wrap items-center gap-4 mt-2">
-                  <div className="flex flex-wrap gap-3">
+                <div className="flex flex-col gap-6 mt-6">
+                  {/* Action Buttons */}
+                  <div className="flex flex-row items-center gap-2 mt-6 overflow-x-auto whitespace-nowrap scrollbar-hide pb-2">
+                    {/* 1. Trailer */}
                     {trailerId && (
                       <button
                         onClick={() => setShowTrailerModal(true)}
-                        className="px-6 py-3 border border-white/20 text-white font-bold text-sm uppercase tracking-wider hover:border-[#E8FF00] hover:text-[#E8FF00] transition-colors cursor-pointer"
+                        className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-white font-medium transition-all cursor-pointer"
                       >
-                        🎬 Trailer
+                        <Play size={18} className="fill-white" /> Trailer
                       </button>
                     )}
+
+                    {/* Like Button */}
+                    <button
+                      onClick={handleLikeToggle}
+                      disabled={likeLoading}
+                      className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all disabled:opacity-50 cursor-pointer"
+                    >
+                      <Heart size={18} className={isLiked ? "fill-pink-500 text-pink-500" : ""} /> {isLiked ? 'Liked' : 'Like'}
+                    </button>
+
+                    {/* 2. Watchlist */}
                     <button
                       onClick={handleWatchlistToggle}
                       disabled={watchlistLoading}
-                      className={`px-6 py-3 border text-sm uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer ${
-                        isWatchlisted
-                          ? 'border-[#E8FF00] text-[#E8FF00] bg-[#E8FF00]/10 hover:bg-[#E8FF00]/20'
-                          : 'border-white/30 text-white hover:border-[#E8FF00] hover:text-[#E8FF00]'
-                      }`}
+                      className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all disabled:opacity-50 cursor-pointer"
                     >
-                      {watchlistLoading ? '...' : isWatchlisted ? '✓ Watchlist' : '+ Watchlist'}
+                      <Plus size={18} className={isWatchlisted ? "text-emerald-400" : ""} /> {isWatchlisted ? 'In Watchlist' : 'Watchlist'}
                     </button>
-                    <button
-                      onClick={handleWatchLaterToggle}
-                      disabled={watchLaterLoading}
-                      className={`px-6 py-3 border text-sm uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer ${
-                        isWatchLater
-                          ? 'border-[#E8FF00] text-[#E8FF00] bg-[#E8FF00]/10 hover:bg-[#E8FF00]/20'
-                          : 'border-white/30 text-white hover:border-[#E8FF00] hover:text-[#E8FF00]'
-                      }`}
-                    >
-                      {watchLaterLoading ? '...' : isWatchLater ? '✓ Watch Later' : '+ Watch Later'}
-                    </button>
+
+                    {/* 3. Watched */}
                     <button
                       onClick={handleWatchedToggle}
                       disabled={watchedLoading}
-                      className={`px-6 py-3 border text-sm uppercase tracking-wider transition-colors disabled:opacity-50 cursor-pointer ${
-                        isWatched
-                          ? 'border-green-500 text-green-500 bg-green-500/10 hover:bg-green-500/20'
-                          : 'border-white/30 text-white hover:border-green-500 hover:text-green-500'
-                      }`}
+                      className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all disabled:opacity-50 cursor-pointer"
                     >
-                      {watchedLoading ? '...' : isWatched ? '✓ Watched' : '👁 Watched'}
+                      <Check size={18} className={isWatched ? "text-emerald-400" : ""} /> {isWatched ? 'Watched' : 'Mark Watched'}
                     </button>
 
-                    {collections.length > 0 && (
-                      <div className="relative">
-                        <select
-                          value={selectedColId}
-                          onChange={(e) => {
-                            const val = e.target.value;
-                            setSelectedColId(val);
-                            handleAddToCollection(val);
-                          }}
-                          className="px-4 py-3 bg-[#181818] border border-white/20 text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer outline-none focus:border-[#E8FF00]"
-                        >
-                          <option value="">+ Add to Collection</option>
-                          {collections.map((col) => (
-                            <option key={col._id} value={col._id}>{col.name}</option>
-                          ))}
-                        </select>
-                      </div>
+                    {/* 4. Rewatch (Retweet Animation) */}
+                    {isWatched && (
+                      <button
+                        onClick={handleRewatch}
+                        className="group flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all cursor-pointer"
+                      >
+                        <Repeat size={18} className="transition-transform duration-300 active:rotate-180 group-hover:text-blue-400" />
+                        {rewatchCount > 0 ? rewatchCount : 'Rewatch'}
+                      </button>
                     )}
+
+                    {/* 5. Add to Collection Popover */}
+                    <div className="relative">
+                      <button
+                        onClick={() => setShowColPopover(!showColPopover)}
+                        title="Add to Collection"
+                        className="flex items-center justify-center p-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white transition-colors cursor-pointer"
+                      >
+                        <BookmarkPlus size={18} />
+                      </button>
+
+                      {showColPopover && (
+                        <div className="absolute left-0 sm:left-auto sm:right-0 bottom-full mb-2 w-56 bg-zinc-950 border border-zinc-800 rounded-lg p-3 shadow-xl z-20">
+                          <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 block mb-2">Select Collection</span>
+                          <div className="max-h-32 overflow-y-auto space-y-1 scrollbar-thin">
+                            {collections.length > 0 ? (
+                              collections.map((col) => (
+                                <button
+                                  key={col._id}
+                                  onClick={() => {
+                                    handleAddToCollection(col._id);
+                                    setShowColPopover(false);
+                                  }}
+                                  className="w-full text-left px-2 py-1 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded transition-colors cursor-pointer"
+                                >
+                                  {col.name}
+                                </button>
+                              ))
+                            ) : (
+                              <span className="text-[10px] text-zinc-600 block px-2">No collections found.</span>
+                            )}
+                          </div>
+                          
+                          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-zinc-800">
+                            <input 
+                              type="text" 
+                              placeholder="New collection..." 
+                              value={newCollectionName} 
+                              onChange={(e) => setNewCollectionName(e.target.value)}
+                              className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
+                            />
+                            <button 
+                              onClick={() => {
+                                handleCreateInlineCollection();
+                                setShowColPopover(false);
+                              }}
+                              disabled={!newCollectionName.trim()}
+                              className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-md text-white disabled:opacity-50 cursor-pointer"
+                            >
+                              <Plus size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="flex items-center gap-4 border-l border-white/10 pl-4 h-10">
+                  {/* Social & Database Links Row */}
+                  <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-white/5">
                     <a
                       href={wikipediaUrl}
                       target="_blank"
@@ -1107,238 +1187,75 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       <img src="https://upload.wikimedia.org/wikipedia/commons/2/2f/Google_2015_logo.svg" alt="Google" className="h-4" />
                     </a>
                   </div>
+
+                  {/* Stream On Row */}
+                  {availabilityPlatforms.length > 0 && (
+                    <div className="flex items-center gap-3 mt-4 pt-4 border-t border-zinc-800/60">
+                      <span className="text-xs font-black uppercase tracking-wider text-white/50">Stream On:</span>
+                      <div className="flex items-center gap-2">
+                        {availabilityPlatforms
+                          .filter(p => p.type === 'stream' || !p.type)
+                          .map((platform) => {
+                            const providerUrl = platform.url || `https://www.justwatch.com/us/search?q=${encodeURIComponent(movie.title)}`;
+                            return (
+                              <a
+                                key={platform.name}
+                                href={providerUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                title={`Stream on ${platform.name}`}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={platform.icon}
+                                  alt={platform.name}
+                                  className="w-7 h-7 rounded-md object-contain opacity-80 hover:opacity-100 transition-opacity"
+                                />
+                              </a>
+                            );
+                          })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               );
             })()}
-          </div>
         </div>
       </div>
 
       <div className="max-w-6xl mx-auto px-6 lg:px-12 pb-20 mt-16 border-t border-white/5 pt-12">
         <div className="flex gap-8 border-b border-white/5 mb-8">
           <button
-            onClick={() => setActiveTab('reviews')}
+            onClick={() => setActiveDetailTab('feed')}
             className={`pb-4 text-lg font-bold border-b-2 transition-all outline-none cursor-pointer ${
-              activeTab === 'reviews'
-                ? 'border-[#E8FF00] text-[#E8FF00]'
-                : 'border-transparent text-white/40 hover:text-white'
-            }`}
-          >
-            Reviews ({reviews.length})
-          </button>
-          <button
-            onClick={() => setActiveTab('sutra')}
-            className={`pb-4 text-lg font-bold border-b-2 transition-all outline-none cursor-pointer ${
-              activeTab === 'sutra'
+              activeDetailTab === 'feed'
                 ? 'border-[#E8FF00] text-[#E8FF00]'
                 : 'border-transparent text-white/40 hover:text-white'
             }`}
           >
             Feed
           </button>
+          <button
+            onClick={() => setActiveDetailTab('soundtrack')}
+            className={`pb-4 text-lg font-bold border-b-2 transition-all outline-none cursor-pointer ${
+              activeDetailTab === 'soundtrack'
+                ? 'border-[#E8FF00] text-[#E8FF00]'
+                : 'border-transparent text-white/40 hover:text-white'
+            }`}
+          >
+            Soundtrack
+          </button>
         </div>
 
-        {activeTab === 'reviews' ? (
-          <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 animate-fadeIn">
-            <div className="lg:col-span-1 bg-transparent p-0 border-0 shadow-none flex flex-col gap-6">
-              <h3 className="text-lg font-semibold text-white/90">Add Your Review</h3>
-              {currentUser ? (
-                <form onSubmit={handleReviewSubmit} className="flex flex-col gap-4">
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs text-white/60 uppercase tracking-wider">Rating</span>
-                    <div className="flex gap-4">
-                      {([
-                        { rating: 3, activeColor: 'scale-115 opacity-100', color: 'opacity-40 hover:opacity-100 hover:scale-110', icon: <Thunder3D active={userRating === 3} /> },
-                        { rating: 4, activeColor: 'scale-115 opacity-100', color: 'opacity-40 hover:opacity-100 hover:scale-110', icon: <ThunderMax3D active={userRating === 4} /> },
-                        { rating: 5, activeColor: 'scale-115 opacity-100', color: 'opacity-40 hover:opacity-100 hover:scale-110', icon: <Thunderstrike3D active={userRating === 5} /> }
-                      ]).map((tag) => (
-                        <button
-                          key={tag.rating}
-                          type="button"
-                          onClick={() => setUserRating(tag.rating)}
-                          className={`w-12 h-12 flex items-center justify-center transition-all duration-300 active:translate-y-0.5 cursor-pointer bg-transparent border-0 outline-none ${
-                            userRating === tag.rating ? tag.activeColor : tag.color
-                          }`}
-                        >
-                          {tag.icon}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-3 bg-black/20 p-3 border border-white/5 rounded">
-                    <div className="w-8 h-8 rounded-full bg-[#E8FF00] flex items-center justify-center text-black font-bold text-sm">
-                      {currentUser.avatar}
-                    </div>
-                    <div>
-                      <span className="text-[10px] text-white/40 block uppercase font-bold tracking-wider">Reviewing as</span>
-                      <span className="text-xs font-bold text-[#E8FF00] block">{currentUser.username}</span>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <span className="text-xs text-white/60 uppercase tracking-wider">Review</span>
-                    <textarea
-                      rows={4}
-                      placeholder="Share your thoughts about this movie (optional)..."
-                      value={reviewContent}
-                      onChange={(e) => setReviewContent(e.target.value)}
-                      className="bg-black/40 border border-white/10 focus:border-[#E8FF00] px-4 py-2.5 text-sm text-white placeholder-white/20 outline-none transition-colors resize-none"
-                    />
-                  </div>
-
-                  {/* GIF Trigger & Selected Preview */}
-                  <div className="flex flex-col gap-2">
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs text-white/60 uppercase tracking-wider">Reaction GIF</span>
-                      <button
-                        type="button"
-                        onClick={() => setShowGifPicker(!showGifPicker)}
-                        className="text-[10px] uppercase font-black tracking-widest text-[#E8FF00] hover:underline cursor-pointer"
-                      >
-                        {showGifPicker ? 'Close Picker' : '+ Add GIF/Sticker'}
-                      </button>
-                    </div>
-
-                    {selectedGif && (
-                      <div className="relative w-36 aspect-video border border-white/10 rounded overflow-hidden bg-black/40">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={selectedGif} alt="Selected GIF" className="w-full h-full object-cover" />
-                        <button
-                          type="button"
-                          onClick={() => setSelectedGif('')}
-                          className="absolute top-1 right-1 w-5 h-5 bg-black/85 text-white text-[10px] rounded-full flex items-center justify-center font-bold hover:bg-red-500 cursor-pointer"
-                        >
-                          ✕
-                        </button>
-                      </div>
-                    )}
-
-                    {showGifPicker && (
-                      <div className="space-y-3 p-3 bg-black/45 border border-white/5 rounded">
-                        <div className="flex gap-2">
-                          <input
-                            type="text"
-                            placeholder="Search GIPHY (e.g. Cinema)..."
-                            value={gifQuery}
-                            onChange={(e) => setGifQuery(e.target.value)}
-                            className="flex-grow bg-black/40 border border-white/10 focus:border-[#E8FF00] px-3 py-1.5 text-xs text-white outline-none"
-                            onKeyDown={(e) => {
-                              if (e.key === 'Enter') {
-                                e.preventDefault();
-                                handleGifSearch(e);
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => handleGifSearch()}
-                            className="px-3 bg-white/10 text-white text-xs font-bold uppercase rounded hover:bg-white/20 cursor-pointer"
-                          >
-                            Find
-                          </button>
-                        </div>
-                        {searchingGifs && <div className="text-[10px] text-white/40 italic">Searching GIPHY...</div>}
-                        {gifResults.length > 0 && (
-                          <div className="grid grid-cols-3 gap-1.5 max-h-32 overflow-y-auto pr-1">
-                            {gifResults.map((url, idx) => (
-                              <button
-                                key={idx}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedGif(url);
-                                  setShowGifPicker(false);
-                                }}
-                                className="relative aspect-video border border-white/5 rounded overflow-hidden hover:border-[#E8FF00] focus:border-[#E8FF00] transition-colors cursor-pointer"
-                              >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={url} alt="gif preview" className="w-full h-full object-cover" />
-                              </button>
-                            ))}
-                          </div>
-                        )}
-                        <div className="text-[9px] text-white/30 text-right uppercase tracking-wider font-bold">
-                          ⚡ Powered by GIPHY
-                        </div>
-                      </div>
-                    )}
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submittingReview}
-                    className="w-full py-3 bg-[#E8FF00] text-[#111111] font-bold text-sm uppercase tracking-wider hover:bg-[#E8FF00]/90 transition-colors disabled:opacity-50 mt-2"
-                  >
-                    {submittingReview ? 'Submitting...' : 'Submit Review'}
-                  </button>
-                </form>
-              ) : (
-                <div className="text-center py-10 bg-black/20 border border-white/5 rounded flex flex-col items-center justify-center gap-4">
-                  <p className="text-xs text-white/40">You must be logged in to review movies.</p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.dispatchEvent(new CustomEvent('open-login-modal'));
-                    }}
-                    className="px-5 py-2.5 bg-[#E8FF00] text-black font-bold text-xs uppercase tracking-wider hover:bg-[#E8FF00]/80 transition-colors"
-                  >
-                    Log In / Sign Up
-                  </button>
-                </div>
-              )}
-            </div>
-
-            <div className="lg:col-span-2 flex flex-col gap-6">
-              <h3 className="text-lg font-semibold text-white/90">Community Reviews</h3>
-              
-              {reviews.length > 0 ? (
-                <div className="flex flex-col gap-5 max-h-[600px] overflow-y-auto pr-2">
-                  {reviews.map((rev) => {
-                    const initials = rev.author ? rev.author[0].toUpperCase() : '?';
-                    const ratingTag = (rev.rating === 1 || rev.rating === 3) 
-                      ? { label: 'THUNDER', color: 'text-[#E8FF00] border-white/10 bg-amber-500/10', icon: <TinyThunder /> }
-                      : rev.rating === 4 
-                        ? { label: 'THUNDER MAX', color: 'text-[#3B82F6] border-white/10 bg-cyan-500/10', icon: <TinyThunderMax /> }
-                        : { label: 'THUNDERSTRIKE', color: 'text-[#A855F7] border-white/10 bg-purple-500/10', icon: <TinyThunderstrike /> };
-                    return (
-                      <div key={rev._id} className="flex gap-3 border-b border-white/5 pb-5">
-                        {/* Avatar chip */}
-                        <div className="w-8 h-8 rounded-full bg-white/10 flex-shrink-0 flex items-center justify-center text-xs font-black text-white/70 border border-white/10 mt-0.5">
-                          {initials}
-                        </div>
-                        <div className="flex-grow min-w-0">
-                          <div className="flex justify-between items-center mb-1.5 gap-2">
-                            <div>
-                              <span className="font-bold text-white/90 text-sm">{rev.author}</span>
-                              <span className="text-[10px] text-white/25 ml-2">{new Date(rev.createdAt).toLocaleDateString()}</span>
-                            </div>
-                            <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-1 border rounded-full flex-shrink-0 flex items-center gap-1 ${ratingTag.color}`}>
-                              {ratingTag.icon}
-                              <span>{ratingTag.label}</span>
-                            </span>
-                          </div>
-                          <p className="text-white/65 text-sm leading-relaxed whitespace-pre-wrap">{rev.content}</p>
-                          {rev.gifUrl && (
-                            <div className="mt-3 max-w-[240px] rounded border border-white/10 overflow-hidden bg-black/40">
-                              {/* eslint-disable-next-line @next/next/no-img-element */}
-                              <img src={rev.gifUrl} alt="Reaction GIF" className="w-full h-auto object-cover" />
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="text-center py-12 bg-white/5 border border-white/10 flex flex-col justify-center items-center">
-                  <span className="text-white/20 text-4xl mb-2">✍</span>
-                  <p className="text-white/30 text-sm">No reviews yet. Be the first to share your thoughts!</p>
-                </div>
-              )}
-            </div>
-          </div>
-        ) : (
+        {activeDetailTab === 'feed' ? (
           <SutraFeed movie={movie} />
+        ) : (
+          <MovieSoundtrack 
+            movieTitle={movie.title} 
+            composer={soundtrackArtist}
+            genres={movie.genres}
+            releaseDate={movie.release_date}
+          />
         )}
       </div>
 
@@ -1360,7 +1277,7 @@ export function MovieDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               onClick={() => setShowTrailerModal(false)}
               className="absolute top-3 right-3 z-10 px-3 py-1.5 bg-black/60 hover:bg-black border border-white/10 text-white text-xs uppercase tracking-wider rounded cursor-pointer transition-colors"
             >
-              Close ✕
+              Close âœ•
             </button>
             <iframe
               src={`https://www.youtube.com/embed/${trailerId}?autoplay=1`}

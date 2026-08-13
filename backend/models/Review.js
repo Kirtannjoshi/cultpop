@@ -28,6 +28,11 @@ const ReviewSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  parentId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'Review',
+    default: null
+  },
   createdAt: {
     type: Date,
     default: Date.now

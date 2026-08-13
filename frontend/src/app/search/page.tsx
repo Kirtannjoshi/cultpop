@@ -1,9 +1,11 @@
 'use client';
 
 import { useState, useEffect, useCallback, Suspense } from 'react';
+import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { MovieCard } from '@/components/MovieCard';
+import { MediaCard } from '@/components/MediaCard';
 import { API_URL } from '../../lib/config';
+import { BookOpen, Clapperboard, Disc3 } from 'lucide-react';
 
 interface Media {
   id: number;
@@ -15,7 +17,28 @@ interface Media {
   media_type?: string;
 }
 
-// Genre map for movies
+interface MusicResult {
+  id: number | string;
+  title: string;
+  artistName: string;
+  artworkUrl?: string | null;
+  releaseDate?: string;
+  primaryGenreName?: string;
+  kind?: 'album' | 'artist';
+  artistId?: string;
+}
+
+interface BookResult {
+  id: number | string;
+  title: string;
+  author: string;
+  coverUrl?: string | null;
+  firstPublishYear?: string;
+  subjects?: string[];
+}
+
+type SearchCategory = 'all' | 'movies' | 'music' | 'books';
+
 const MOVIE_GENRES: Record<string, string> = {
   '28': 'Action', '12': 'Adventure', '16': 'Animation', '35': 'Comedy',
   '80': 'Crime', '99': 'Documentary', '18': 'Drama', '10751': 'Family',
@@ -24,7 +47,6 @@ const MOVIE_GENRES: Record<string, string> = {
   '53': 'Thriller', '10752': 'War', '37': 'Western',
 };
 
-// TV genre ids
 const TV_GENRES: Record<string, string> = {
   '10759': 'Action & Adventure', '16': 'Animation', '35': 'Comedy',
   '80': 'Crime', '99': 'Documentary', '18': 'Drama', '10751': 'Family',
@@ -38,16 +60,18 @@ function SearchContent() {
   const genreParam = searchParams.get('genre');
 
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Media[]>([]);
+  const [moviesResults, setMoviesResults] = useState<Media[]>([]);
+  const [musicResults, setMusicResults] = useState<MusicResult[]>([]);
+  const [musicArtists, setMusicArtists] = useState<MusicResult[]>([]);
+  const [bookResults, setBookResults] = useState<BookResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [searched, setSearched] = useState(false);
   const [genreLabel, setGenreLabel] = useState('');
-  const [mediaFilter, setMediaFilter] = useState<'all' | 'movie' | 'tv'>('all');
+  const [activeCategory, setActiveCategory] = useState<SearchCategory>('all');
   const [trendingTv, setTrendingTv] = useState<Media[]>([]);
   const [trendingMovies, setTrendingMovies] = useState<Media[]>([]);
   const [loadingTrending, setLoadingTrending] = useState(true);
 
-  // Fetch trending on mount
   useEffect(() => {
     async function fetchTrending() {
       setLoadingTrending(true);
@@ -72,13 +96,20 @@ function SearchContent() {
   const fetchGenreMovies = useCallback(async (genreId: string) => {
     setLoading(true);
     setSearched(true);
+    setActiveCategory('movies');
     setGenreLabel(MOVIE_GENRES[genreId] || TV_GENRES[genreId] || 'Genre');
     try {
       const res = await fetch(`${API_URL}/api/discover?genre=${genreId}`);
       const data = await res.json();
-      setResults(data.results || []);
+      setMoviesResults(data.results || []);
+      setMusicResults([]);
+      setMusicArtists([]);
+      setBookResults([]);
     } catch {
-      setResults([]);
+      setMoviesResults([]);
+      setMusicResults([]);
+      setMusicArtists([]);
+      setBookResults([]);
     } finally {
       setLoading(false);
     }
@@ -86,19 +117,46 @@ function SearchContent() {
 
   const search = useCallback(async (q: string) => {
     if (!q.trim()) {
-      setResults([]);
+      setMoviesResults([]);
+      setMusicResults([]);
+      setMusicArtists([]);
+      setBookResults([]);
       setSearched(false);
+      setActiveCategory('all');
       return;
     }
+
     setLoading(true);
     setSearched(true);
     setGenreLabel('');
+    setActiveCategory('all');
+
     try {
-      const res = await fetch(`${API_URL}/api/search?q=${encodeURIComponent(q)}`);
-      const data = await res.json();
-      setResults(data.results || []);
+      const [movieResponse, musicResponse, booksResponse] = await Promise.allSettled([
+        fetch(`/api/search/movies?q=${encodeURIComponent(q)}`),
+        fetch(`/api/music/search?q=${encodeURIComponent(q)}`),
+        fetch(`/api/books/search?q=${encodeURIComponent(q)}`),
+      ]);
+
+      const moviesData = movieResponse.status === 'fulfilled' && movieResponse.value.ok
+        ? await movieResponse.value.json()
+        : { results: [] };
+      const musicData = musicResponse.status === 'fulfilled' && musicResponse.value.ok
+        ? await musicResponse.value.json()
+        : { results: [] };
+      const booksData = booksResponse.status === 'fulfilled' && booksResponse.value.ok
+        ? await booksResponse.value.json()
+        : { results: [] };
+
+      setMoviesResults((moviesData.results || []).slice(0, 12));
+      setMusicResults((musicData.albums || musicData.results || []).slice(0, 12));
+      setMusicArtists((musicData.artists || []).slice(0, 12));
+      setBookResults((booksData.results || []).slice(0, 12));
     } catch {
-      setResults([]);
+      setMoviesResults([]);
+      setMusicResults([]);
+      setMusicArtists([]);
+      setBookResults([]);
     } finally {
       setLoading(false);
     }
@@ -120,19 +178,16 @@ function SearchContent() {
     return () => clearTimeout(timer);
   }, [query, search, router, searchParams]);
 
-  // Filtered results by media type
-  const filteredResults = results.filter(r => {
-    if (mediaFilter === 'all') return true;
-    if (mediaFilter === 'tv') return r.isTv === true;
-    return !r.isTv;
-  });
-
-  const tvCount = results.filter(r => r.isTv).length;
-  const movieCount = results.filter(r => !r.isTv).length;
+  const hasAnyResults = moviesResults.length > 0 || musicResults.length > 0 || musicArtists.length > 0 || bookResults.length > 0;
+  const categoryTabs: { key: SearchCategory; label: string }[] = [
+    { key: 'all', label: 'All' },
+    { key: 'movies', label: 'Movies & TV' },
+    { key: 'music', label: 'Music & Artists' },
+    { key: 'books', label: 'Books' },
+  ];
 
   return (
     <div className="min-h-screen bg-[#111111]">
-      {/* Search Header */}
       <div className="w-full border-b border-white/5 px-6 lg:px-12 py-10">
         <h1 className="text-3xl font-bold text-white mb-6">Search</h1>
         <div className="relative max-w-2xl">
@@ -144,7 +199,7 @@ function SearchContent() {
           <input
             id="search-input"
             type="text"
-            placeholder="Search movies, TV series, anime..."
+            placeholder="Search movies, artists, albums or books"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             className="w-full bg-white/5 border border-white/10 focus:border-[#E8FF00] text-white placeholder-white/30 pl-12 pr-4 py-4 text-lg outline-none transition-colors duration-200 rounded-lg"
@@ -161,9 +216,11 @@ function SearchContent() {
               onClick={() => {
                 setQuery('');
                 router.replace('/search');
-                setResults([]);
+                setMoviesResults([]);
+                setMusicResults([]);
+                setBookResults([]);
                 setSearched(false);
-                setMediaFilter('all');
+                setActiveCategory('all');
               }}
               className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors cursor-pointer"
             >
@@ -172,75 +229,166 @@ function SearchContent() {
           )}
         </div>
 
-        {/* Media type filter (only shown when there are results with mixed types) */}
-        {searched && results.length > 0 && (tvCount > 0 || movieCount > 0) && (
-          <div className="flex gap-2 mt-4">
-            {[
-              { key: 'all', label: `All (${results.length})` },
-              { key: 'movie', label: `Movies (${movieCount})` },
-              { key: 'tv', label: `Series (${tvCount})` },
-            ].map(tab => (
-              <button
-                key={tab.key}
-                onClick={() => setMediaFilter(tab.key as typeof mediaFilter)}
-                className={`px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider border transition-all cursor-pointer ${
-                  mediaFilter === tab.key
-                    ? 'bg-[#E8FF00] border-[#E8FF00] text-black'
-                    : 'bg-transparent border-white/10 text-white/50 hover:border-white/30 hover:text-white'
-                }`}
-              >
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        )}
+        <div className="mt-4 flex flex-wrap gap-2">
+          {categoryTabs.map((tab) => (
+            <button
+              key={tab.key}
+              onClick={() => setActiveCategory(tab.key)}
+              className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-[0.22em] transition-all cursor-pointer ${
+                activeCategory === tab.key
+                  ? 'bg-zinc-800/80 text-white shadow-sm'
+                  : 'bg-transparent text-zinc-500 hover:text-white'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
       </div>
 
-      {/* Results */}
       <div>
-        {!loading && searched && filteredResults.length === 0 && (
+        {!loading && searched && !hasAnyResults && (
           <div className="px-6 lg:px-12 pt-16 text-center">
-            <p className="text-white/30 text-xl">No {mediaFilter !== 'all' ? mediaFilter : ''} results found</p>
+            <p className="text-white/30 text-xl">No results found</p>
           </div>
         )}
 
-        {!loading && filteredResults.length > 0 && (
-          <div className="w-full max-w-[2000px] mx-auto px-4 sm:px-6 lg:px-12 py-8">
-            <h2 className="text-xl font-bold mb-6 text-white/90 border-l-4 border-[#E8FF00] pl-3">
-              {genreLabel
-                ? `${genreLabel} — ${filteredResults.length} titles`
-                : `"${query}" — ${filteredResults.length} found`}
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-6">
-              {filteredResults.map((item) => (
-                <MovieCard key={`${item.isTv ? 'tv' : 'mv'}-${item.id}`} movie={item} />
-              ))}
-            </div>
+        {!loading && searched && hasAnyResults && (
+          <div className="w-full max-w-[2000px] mx-auto px-4 sm:px-6 lg:px-12 py-8 space-y-10">
+            {(activeCategory === 'all' || activeCategory === 'movies') && moviesResults.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Clapperboard size={16} className="text-[#E8FF00]" />
+                    <h2 className="text-sm font-semibold uppercase tracking-[0.24em] text-white/60">Movies & TV</h2>
+                  </div>
+                  <span className="text-xs text-zinc-500">{moviesResults.length} results</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-8 gap-3 sm:gap-4 lg:gap-6">
+                  {moviesResults.map((item) => (
+                    <MediaCard key={`movie-${item.id}`} movie={item} />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {(activeCategory === 'all' || activeCategory === 'music') && musicArtists.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Disc3 size={16} className="text-[#E8FF00]" />
+                    <h2 className="text-sm font-semibold uppercase tracking-[0.24em] text-white/60">Artists</h2>
+                  </div>
+                  <span className="text-xs text-zinc-500">{musicArtists.length} results</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                  {musicArtists.map((item) => (
+                    <Link
+                      key={`artist-${item.id}`}
+                      href={`/music/artist/${item.artistId || item.id}`}
+                      className="rounded-xl border border-white/5 bg-zinc-900/40 p-3 transition-colors hover:border-white/10"
+                    >
+                      <div className="aspect-square overflow-hidden rounded-full bg-zinc-950 ring-1 ring-zinc-800/70">
+                        {item.artworkUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img src={item.artworkUrl} alt={item.title} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-zinc-700">
+                            <Disc3 size={28} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="mt-3 text-center">
+                        <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+                        <p className="text-xs text-zinc-400">{item.artistName}</p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {(activeCategory === 'all' || activeCategory === 'music') && musicResults.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <Disc3 size={16} className="text-[#E8FF00]" />
+                    <h2 className="text-sm font-semibold uppercase tracking-[0.24em] text-white/60">Albums</h2>
+                  </div>
+                  <span className="text-xs text-zinc-500">{musicResults.length} results</span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                  {musicResults.map((item) => (
+                    <Link key={`music-${item.id}`} href={`/music/album/${item.id}`} className="rounded-xl border border-white/5 bg-zinc-900/40 p-3 transition-colors hover:border-white/10">
+                      <div className="aspect-square overflow-hidden rounded-lg bg-zinc-950">
+                        {item.artworkUrl ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img src={item.artworkUrl} alt={item.title} className="h-full w-full object-cover" />
+                        ) : (
+                          <div className="flex h-full w-full items-center justify-center text-zinc-700">
+                            <Disc3 size={28} />
+                          </div>
+                        )}
+                      </div>
+                      <div className="mt-3">
+                        <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+                        <p className="text-xs text-zinc-400">{item.artistName}</p>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {(activeCategory === 'all' || activeCategory === 'books') && bookResults.length > 0 && (
+              <section>
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-2">
+                    <BookOpen size={16} className="text-[#E8FF00]" />
+                    <h2 className="text-sm font-semibold uppercase tracking-[0.24em] text-white/60">Books</h2>
+                  </div>
+                  <span className="text-xs text-zinc-500">{bookResults.length} results</span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {bookResults.map((item) => (
+                    <div key={`book-${item.id}`} className="rounded-xl border border-white/5 bg-zinc-900/40 p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-zinc-800/80 text-zinc-300">
+                          <BookOpen size={18} />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-semibold text-white">{item.title}</h3>
+                          <p className="text-xs text-zinc-400">{item.author}</p>
+                          {item.firstPublishYear && <p className="mt-2 text-[11px] text-zinc-500">First published {item.firstPublishYear}</p>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
 
-        {/* Idle State — show trending */}
         {!searched && (
           <div className="px-6 lg:px-12 py-10 space-y-12">
-            {/* Trending Movies */}
             {!loadingTrending && trendingMovies.length > 0 && (
               <div>
                 <h2 className="text-sm font-bold text-white/40 uppercase tracking-widest mb-4 border-l-2 border-[#E8FF00] pl-3">Trending Movies</h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-                  {trendingMovies.map(m => (
-                    <MovieCard key={`trending-mv-${m.id}`} movie={m} />
+                  {trendingMovies.map((m) => (
+                    <MediaCard key={`trending-mv-${m.id}`} movie={m} />
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Trending TV */}
             {!loadingTrending && trendingTv.length > 0 && (
               <div>
                 <h2 className="text-sm font-bold text-white/40 uppercase tracking-widest mb-4 border-l-2 border-blue-500 pl-3">Trending Series</h2>
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-                  {trendingTv.map(m => (
-                    <MovieCard key={`trending-tv-${m.id}`} movie={m} />
+                  {trendingTv.map((m) => (
+                    <MediaCard key={`trending-tv-${m.id}`} movie={m} />
                   ))}
                 </div>
               </div>

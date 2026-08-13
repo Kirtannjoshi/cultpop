@@ -4,36 +4,41 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { signIn, useSession } from 'next-auth/react';
 import { API_URL } from '@/lib/config';
 
-// Guaranteed active TMDB poster URLs verified for resolution
+// Guaranteed active cover URLs representing Movies, Music, Books, and Video Games
 const POSTERS_COL1 = [
-  'https://image.tmdb.org/t/p/w342/edv5CZv2jV97SVmGty7Wfbxa4WM.jpg', // Inception
-  'https://image.tmdb.org/t/p/w342/rAiHiCKfP9uV5NHj0vFc7r1HGg0.jpg', // Interstellar
-  'https://image.tmdb.org/t/p/w342/qJ2tW6WMUDux911r6m7haRef0WH.jpg', // The Dark Knight
-  'https://image.tmdb.org/t/p/w342/czemb521wE19Cc7PjGsW73X5nCl.jpg', // Dune Part Two
-  'https://image.tmdb.org/t/p/w342/gajva2L0rIGDWE4SyB6RoIGK7Ed.jpg'  // Blade Runner 2049
+  'https://image.tmdb.org/t/p/w342/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', // Oppenheimer (Movie)
+  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a4/96/97/a49697a6-aa4b-6d42-ef49-34ef84a1e94b/886444026365.jpg/400x400bb.jpg', // Daft Punk - Random Access Memories (Music)
+  'https://image.tmdb.org/t/p/w342/gEU2QvHOm56rjOTaN6zCDm2fh5D.jpg', // Interstellar (Movie)
+  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/library_600x900.jpg', // Cyberpunk 2077 (Game)
+  'https://covers.openlibrary.org/b/id/12648792-L.jpg' // 1984 - George Orwell (Book)
 ];
 
 const POSTERS_COL2 = [
-  'https://image.tmdb.org/t/p/w342/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', // Oppenheimer
-  'https://image.tmdb.org/t/p/w342/pB8PE7gGCmQQmhp6wTGBHZX1Jsl.jpg', // Fight Club
-  'https://image.tmdb.org/t/p/w342/pl9QHdG6zP30Hn7joO863RzTCqp.jpg', // Pulp Fiction
-  'https://image.tmdb.org/t/p/w342/ii8Q1mN5J27r655o96J4X66TTfw.jpg', // Spider-Man: Into the Spider-Verse
-  'https://image.tmdb.org/t/p/w342/7IiTTwg5SMaClW7panHGvNn9w9b.jpg'  // Parasite
+  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg', // Elden Ring (Game)
+  'https://image.tmdb.org/t/p/w342/czemb521wE19Cc7PjGsW73X5nCl.jpg', // Dune Part Two (Movie)
+  'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/bb/e9/68/bbe968aa-71db-8ecf-66b2-60293026850a/886447842603.jpg/400x400bb.jpg', // Pink Floyd - Dark Side of the Moon (Music)
+  'https://covers.openlibrary.org/b/id/10134704-L.jpg', // Dune - Frank Herbert (Book)
+  'https://image.tmdb.org/t/p/w342/ii8Q1mN5J27r655o96J4X66TTfw.jpg' // Spider-Man: Into the Spider-Verse (Movie)
 ];
 
 const POSTERS_COL3 = [
-  'https://image.tmdb.org/t/p/w342/39q7xIBnUiKuMKJbURFc7a27IE4.jpg', // Spirited Away
-  'https://image.tmdb.org/t/p/w342/7oVMNfbXI7eeVn51w28965R6Jum.jpg', // Whiplash
-  'https://image.tmdb.org/t/p/w342/3bhkrj68VMMlBz3yDVcbMM9gH2C.jpg', // The Godfather
-  'https://image.tmdb.org/t/p/w342/74xTEgt7R361j2KiRLrgv0iBOOW.jpg', // The Batman
-  'https://image.tmdb.org/t/p/w342/ty87ilp2jFFQzgh7g51V76z60k7.jpg'  // Gladiator
+  'https://covers.openlibrary.org/b/id/8439490-L.jpg', // The Great Gatsby - F. Scott Fitzgerald (Book)
+  'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/1f/28/df/1f28df13-b541-1f9e-ccb0-37fc6b66fcb7/20UMGIM05567.rgb.jpg/400x400bb.jpg', // The Weeknd - After Hours (Music)
+  'https://image.tmdb.org/t/p/w342/o0IWdhOXilq1w3muewHQU6tU8nK.jpg', // Inception (Movie)
+  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1174180/library_600x900.jpg', // Red Dead Redemption 2 (Game)
+  'https://image.tmdb.org/t/p/w342/7oVMNfbXI7eeVn51w28965R6Jum.jpg' // Whiplash (Movie)
 ];
 
 export function SocialOAuthLinks() {
   const handleLinkOAuth = (provider: string) => {
-    alert(`Connecting OAuth session with ${provider}... (Backend redirects will trigger on production deploy)`);
+    if (provider === 'Google') {
+      signIn('google', { callbackUrl: '/auth' });
+    } else {
+      alert(`Connecting OAuth session with ${provider}... (Backend redirects will trigger on production deploy)`);
+    }
   };
 
   return (
@@ -68,6 +73,7 @@ export default function AuthPage() {
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const { data: session, status } = useSession();
 
   useEffect(() => {
     const savedUser = localStorage.getItem('cultpop_user');
@@ -75,6 +81,41 @@ export default function AuthPage() {
       router.push('/library');
     }
   }, [router]);
+
+  useEffect(() => {
+    const syncGoogleAuth = async () => {
+      if (session?.user && !localStorage.getItem('cultpop_token')) {
+        setLoading(true);
+        try {
+          const res = await fetch(`${API_URL}/api/auth/google`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              email: session.user.email,
+              name: session.user.name 
+            })
+          });
+          const data = await res.json();
+          if (res.ok) {
+            localStorage.setItem('cultpop_token', data.token);
+            localStorage.setItem('cultpop_user', JSON.stringify(data.user));
+            window.dispatchEvent(new Event('storage'));
+            router.push('/library');
+          } else {
+            setAuthError(data.error || 'Google Authentication Failed');
+          }
+        } catch (err) {
+          setAuthError('Failed to connect to authentication server');
+        } finally {
+          setLoading(false);
+        }
+      }
+    };
+    
+    if (status === 'authenticated') {
+      syncGoogleAuth();
+    }
+  }, [session, status, router]);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

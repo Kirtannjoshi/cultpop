@@ -1,4 +1,4 @@
-import { MovieDetailView } from '@/components/MovieDetailView';
+import { MediaDetailView } from '@/components/MediaDetailView';
 import { Metadata } from 'next';
 import { API_URL } from '../../../lib/config';
 
@@ -80,5 +80,5 @@ export default async function TvPage({ params }: { params: Promise<{ id: string 
     );
   }
 
-  return <MovieDetailView movie={show} isTv={true} />;
+  return <MediaDetailView movie={show} isTv={true} />;
 }
