@@ -35,6 +35,8 @@ export default function ProfilePage() {
   const [likedAlbums, setLikedAlbums] = useState<MusicAlbum[]>([]);
   const [listenedAlbums, setListenedAlbums] = useState<MusicAlbum[]>([]);
   const [musicTab, setMusicTab] = useState<'liked' | 'listened'>('liked');
+  const [soundtracksCount, setSoundtracksCount] = useState(0);
+  const [readBooksCount, setReadBooksCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
@@ -50,6 +52,7 @@ export default function ProfilePage() {
 
     const likedIds = readIds('liked_albums');
     const listenedIds = readIds('watched_albums');
+    setSoundtracksCount(Array.from(new Set([...likedIds, ...listenedIds])).length);
 
     const lookupAlbums = async (ids: string[]) => {
       if (ids.length === 0) return [] as MusicAlbum[];
@@ -113,6 +116,16 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
+    const loadBooks = () => {
+      try {
+        const savedBooks = JSON.parse(localStorage.getItem('watched_books') || '[]');
+        setReadBooksCount(Array.isArray(savedBooks) ? savedBooks.length : 0);
+      } catch {
+        setReadBooksCount(0);
+      }
+    };
+    loadBooks();
+
     const saved = localStorage.getItem('cultpop_user');
     if (saved) {
       setUser(JSON.parse(saved));
@@ -130,6 +143,7 @@ export default function ProfilePage() {
     }
 
     const handleStorage = () => {
+      loadBooks();
       const saved = localStorage.getItem('cultpop_user');
       if (!saved) {
         router.push('/auth');
@@ -217,13 +231,13 @@ export default function ProfilePage() {
             </span>
           </div>
           <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">0</span>
+            <span className="block text-2xl font-bold text-white">{soundtracksCount}</span>
             <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
               <Music size={12} /> Soundtracks Logged
             </span>
           </div>
           <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">0</span>
+            <span className="block text-2xl font-bold text-white">{readBooksCount}</span>
             <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
               <BookOpen size={12} /> Books Read
             </span>
