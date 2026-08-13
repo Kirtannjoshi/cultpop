@@ -122,7 +122,7 @@ export function Navbar() {
         <div className="flex items-center">
         <Link href="/">
           <Image
-            src="/brand/cultpop-logo-light.svg"
+            src="/brand/cultpop-logo-dark.svg"
             alt="CultPop Logo"
             width={120}
             height={30}

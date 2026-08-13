@@ -238,6 +238,9 @@ const getUnifiedMovieDetails = async (movieId, topGenreId = null) => {
     }),
     axios.get(`${TMDB_BASE_URL}/movie/${movieId}/watch/providers`, {
       headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' }
+    }).catch(err => {
+      console.warn(`Watch providers failed to fetch for movie ${movieId}: ${err.message}`);
+      return { data: { results: {} } };
     })
   ]);
 

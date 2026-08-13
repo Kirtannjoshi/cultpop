@@ -1,5 +1,5 @@
 <svg viewBox="0 0 480 120" width="480" height="120" xmlns="http://www.w3.org/2000/svg">
-  <rect width="480" height="120" fill="#111111" rx="0"/>
+  <rect width="480" height="120" fill="none" rx="0"/>
   <!-- Icon -->
   <circle cx="60" cy="60" r="52" fill="none" stroke="#E8FF00" stroke-width="4"/>
   <!-- Film notches top -->

@@ -43,8 +43,9 @@ For Next.js, **Vercel** is the official and most optimized hosting platform:
 2. Click **Add New** > **Project** and select your GitHub repository.
 3. In the project settings, set the **Root Directory** to `frontend`.
 4. Leave the **Build and Output Settings** as default (Vercel detects Next.js automatically).
-5. In **Environment Variables**, if you have any client-side endpoints, modify your API host:
-   - Since we hardcoded `http://localhost:5000` in the frontend API calls, you should define a global config or replace it with your newly deployed Render Backend URL (e.g. `https://cultpop-backend.onrender.com`).
+5. In **Environment Variables**, configure your backend endpoints:
+     - Set `BACKEND_URL` to your production backend URL (e.g. `https://cultpop-backend.onrender.com`). This absolute path is required for Next.js Serverless Functions (SSR) to communicate with your backend database.
+     - Set `NEXT_PUBLIC_API_URL` to `/backend`. This matches Vercel's rewrite proxy for client-side API requests.
 6. Deploy! Vercel will build your static files and serverless routes, providing a live URL.
 
 ---

@@ -3,6 +3,8 @@ import { scraperService } from '@/lib/services/scraper';
 import { SutraPost, SutraSource, SutraPostType } from '@/types/sutra';
 import { sutraService } from '@/lib/services/sutra';
 
+import { API_URL } from '@/lib/config';
+
 function getRandomElements<T>(arr: T[], num: number): T[] {
   const shuffled = [...arr].sort(() => 0.5 - Math.random());
   return shuffled.slice(0, num);
@@ -20,8 +22,7 @@ export async function GET(req: NextRequest) {
     if (authHeader) {
       try {
         // We'll mock the extraction here for speed, or we can use the backend `/api/auth/me`
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
-        const meRes = await fetch(`${apiUrl}/api/auth/me`, {
+        const meRes = await fetch(`${API_URL}/api/auth/me`, {
           headers: { 'Authorization': authHeader }
         });
         
