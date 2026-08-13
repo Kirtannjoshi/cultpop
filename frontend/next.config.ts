@@ -13,7 +13,9 @@ const nextConfig: NextConfig = {
   // Allow cross-origin dev resources for localhost / 127.0.0.1
   allowedDevOrigins: ['localhost', '127.0.0.1'],
   async rewrites() {
-    const backendUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+    const rawUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+    const isAbsolute = rawUrl.startsWith('http://') || rawUrl.startsWith('https://');
+    const backendUrl = isAbsolute ? rawUrl : 'http://localhost:5000';
     const sanitizedUrl = backendUrl.replace(/\/$/, '');
     return [
       {

@@ -76,3 +76,4 @@ Start development client:
 npm run dev
 ```
 🎉 Open `http://localhost:3000` to run CultPop locally!
+
