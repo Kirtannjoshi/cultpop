@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { API_URL } from '../../../lib/config';
+import toast from 'react-hot-toast';
 
 // --- Inline SVG Social Icons (no external image deps) ---
 
@@ -51,12 +52,25 @@ export default function PersonPage() {
   const router = useRouter();
   const [actorDetails, setActorDetails] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [followedActors, setFollowedActors] = useState<any[]>([]);
+  const [starredArtists, setStarredArtists] = useState<string[]>([]);
+  const [starredArtistCards, setStarredArtistCards] = useState<Array<{ id: string; name: string; avatar?: string; type?: string }>>([]);
 
   useEffect(() => {
-    const saved = localStorage.getItem('cultpop_followed_actors');
+    const saved = localStorage.getItem('followed_creators');
     if (saved) {
-      setFollowedActors(JSON.parse(saved));
+      try {
+        setStarredArtists(JSON.parse(saved));
+      } catch {
+        setStarredArtists([]);
+      }
+    }
+    const savedCards = localStorage.getItem('followed_creators_data');
+    if (savedCards) {
+      try {
+        setStarredArtistCards(JSON.parse(savedCards));
+      } catch {
+        setStarredArtistCards([]);
+      }
     }
   }, []);
 
@@ -81,22 +95,31 @@ export default function PersonPage() {
 
   const handleFollowActor = () => {
     if (!actorDetails) return;
-    let updated;
-    const isAlreadyFollowing = followedActors.some((a: any) => a.id === actorDetails.id);
-    if (isAlreadyFollowing) {
-      updated = followedActors.filter((a: any) => a.id !== actorDetails.id);
+    const actorIdStr = String(actorDetails.id);
+    let updated: string[];
+    let updatedCards: Array<{ id: string; name: string; avatar?: string; type?: string }>;
+    
+    if (starredArtists.includes(actorIdStr)) {
+      updated = starredArtists.filter(item => item !== actorIdStr);
+      updatedCards = starredArtistCards.filter(item => item.id !== actorIdStr);
+      toast.success(`Removed ${actorDetails.name} from starred artists`, { style: { background: '#18181b', color: '#fff' } });
     } else {
-      updated = [
-        ...followedActors,
-        {
-          id: actorDetails.id,
-          name: actorDetails.name,
-          profile_path: actorDetails.profile_path
+      updated = [...starredArtists, actorIdStr];
+      updatedCards = [
+        ...starredArtistCards.filter(item => item.id !== actorIdStr),
+        { 
+          id: actorIdStr, 
+          name: actorDetails.name, 
+          avatar: actorDetails.profile_path ? `https://image.tmdb.org/t/p/w185${actorDetails.profile_path}` : undefined,
+          type: 'person'
         }
       ];
+      toast.success(`Starred ${actorDetails.name}`, { style: { background: '#18181b', color: '#fff' } });
     }
-    setFollowedActors(updated);
-    localStorage.setItem('cultpop_followed_actors', JSON.stringify(updated));
+    setStarredArtists(updated);
+    setStarredArtistCards(updatedCards);
+    localStorage.setItem('followed_creators', JSON.stringify(updated));
+    localStorage.setItem('followed_creators_data', JSON.stringify(updatedCards));
     window.dispatchEvent(new Event('storage'));
   };
 
@@ -130,13 +153,13 @@ export default function PersonPage() {
   if (!actorDetails) {
     return (
       <div className="min-h-screen bg-[#111111] flex flex-col items-center justify-center text-center space-y-4">
-        <p className="text-gray-400">Failed to load creator/actor information.</p>
+        <p className="text-gray-400">Failed to load artist information.</p>
         <Link href="/" className="text-sm text-[#E8FF00] hover:underline">Go Home</Link>
       </div>
     );
   }
 
-  const isFollowing = followedActors.some((a: any) => a.id === actorDetails.id);
+  const isFollowing = starredArtists.includes(String(actorDetails.id));
   const ext = actorDetails.external_ids || {};
 
   return (
@@ -181,7 +204,7 @@ export default function PersonPage() {
               {/* Star follow button */}
               <button
                 onClick={handleFollowActor}
-                title={isFollowing ? 'Unstar Creator' : 'Star Creator'}
+                title={isFollowing ? 'Unstar Artist' : 'Star Artist'}
                 className={`group flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wider transition-all cursor-pointer border ${
                   isFollowing
                     ? 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400'
@@ -191,7 +214,7 @@ export default function PersonPage() {
                 <span className="text-lg leading-none">
                   {isFollowing ? '★' : '☆'}
                 </span>
-                <span>{isFollowing ? 'Starred' : 'Star Creator'}</span>
+                <span>{isFollowing ? 'Starred' : 'Star Artist'}</span>
               </button>
             </div>
 
@@ -214,7 +237,7 @@ export default function PersonPage() {
               {actorDetails.biography ? (
                 <p className="text-sm text-gray-300 leading-relaxed">{actorDetails.biography}</p>
               ) : (
-                <p className="text-xs text-gray-500 italic">No biography available for this creator.</p>
+                <p className="text-xs text-gray-500 italic">No biography available for this artist.</p>
               )}
             </div>
 

@@ -6,6 +6,7 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { MediaCard } from '@/components/MediaCard';
 import { API_URL } from '../../lib/config';
 import { BookOpen, Clapperboard, Disc3 } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 interface Media {
   id: number;
@@ -37,7 +38,7 @@ interface BookResult {
   subjects?: string[];
 }
 
-type SearchCategory = 'all' | 'movies' | 'music' | 'books';
+type SearchCategory = 'all' | 'movies' | 'music' | 'artists' | 'books';
 
 const MOVIE_GENRES: Record<string, string> = {
   '28': 'Action', '12': 'Adventure', '16': 'Animation', '35': 'Comedy',
@@ -132,10 +133,36 @@ function SearchContent() {
     setActiveCategory('all');
 
     try {
+      const apiKey = process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
+      const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=12${apiKey ? `&key=${apiKey}` : ''}`;
+      const booksPromise = fetch(url)
+        .then(res => {
+          if (res.status === 429) {
+            toast.error("Google Books API notice.", { id: 'search-books-quota', duration: 4000 });
+          }
+          return res.ok ? res.json() : { items: [] };
+        })
+        .then(data => {
+          const results = (data.items || []).map((item: any) => {
+            const info = item.volumeInfo || {};
+            const coverUrl = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
+            return {
+              id: item.id,
+              title: info.title || 'Untitled Book',
+              author: info.authors ? info.authors[0] : 'Unknown Author',
+              coverUrl: coverUrl ? coverUrl.replace('http:', 'https:') : null,
+              firstPublishYear: info.publishedDate ? info.publishedDate.split('-')[0] : '',
+              subjects: info.categories ? info.categories.slice(0, 3) : []
+            };
+          });
+          return { ok: true, json: async () => ({ results }) } as any;
+        })
+        .catch(() => ({ ok: false, json: async () => ({ results: [] }) }) as any);
+
       const [movieResponse, musicResponse, booksResponse] = await Promise.allSettled([
         fetch(`/api/search/movies?q=${encodeURIComponent(q)}`),
         fetch(`/api/music/search?q=${encodeURIComponent(q)}`),
-        fetch(`/api/books/search?q=${encodeURIComponent(q)}`),
+        booksPromise,
       ]);
 
       const moviesData = movieResponse.status === 'fulfilled' && movieResponse.value.ok
@@ -174,75 +201,84 @@ function SearchContent() {
     const timer = setTimeout(() => {
       if (searchParams.get('genre')) router.replace('/search');
       search(query);
-    }, 350);
+    }, 300);
     return () => clearTimeout(timer);
   }, [query, search, router, searchParams]);
 
   const hasAnyResults = moviesResults.length > 0 || musicResults.length > 0 || musicArtists.length > 0 || bookResults.length > 0;
   const categoryTabs: { key: SearchCategory; label: string }[] = [
-    { key: 'all', label: 'All' },
+    { key: 'all', label: 'All Results' },
     { key: 'movies', label: 'Movies & TV' },
-    { key: 'music', label: 'Music & Artists' },
-    { key: 'books', label: 'Books' },
+    { key: 'music', label: 'Albums & OSTs' },
+    { key: 'artists', label: 'Artists & Singers' },
+    { key: 'books', label: 'Books & Scripts' },
   ];
 
   return (
-    <div className="min-h-screen bg-[#111111]">
-      <div className="w-full border-b border-white/5 px-6 lg:px-12 py-10">
-        <h1 className="text-3xl font-bold text-white mb-6">Search</h1>
-        <div className="relative max-w-2xl">
-          <svg className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-white/40" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
+    <div className="min-h-screen bg-zinc-950 text-white">
+      <div className="w-full border-b border-white/5 px-4 sm:px-8 lg:px-16 py-8 md:py-12 bg-zinc-950/80 backdrop-blur-xl">
+        <div className="max-w-4xl mx-auto space-y-4">
+          <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-3 py-1 rounded-md border border-[#E8FF00]/20">
+            Unified CultPop Search
+          </span>
+          <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">Search Everything</h1>
+          <p className="text-xs text-zinc-400">Discover movies, TV shows, music albums, artists, screenplays, and books across the global catalog.</p>
 
-          <input
-            id="search-input"
-            type="text"
-            placeholder="Search movies, artists, albums or books"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            className="w-full bg-white/5 border border-white/10 focus:border-[#E8FF00] text-white placeholder-white/30 pl-12 pr-4 py-4 text-lg outline-none transition-colors duration-200 rounded-lg"
-          />
+          <div className="relative pt-2">
+            <svg className="absolute left-4 top-6 w-5 h-5 text-zinc-500 pointer-events-none" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
 
-          {loading && (
-            <div className="absolute right-4 top-1/2 -translate-y-1/2">
-              <div className="w-5 h-5 border-2 border-[#E8FF00]/30 border-t-[#E8FF00] rounded-full animate-spin" />
-            </div>
-          )}
+            <input
+              id="search-input"
+              type="text"
+              placeholder="Type movie, actor, singer, album, screenplay, or book title..."
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="w-full bg-zinc-900 border border-white/10 focus:border-[#E8FF00] text-white placeholder-zinc-500 pl-12 pr-12 py-4 text-sm md:text-base outline-none transition-all rounded-2xl shadow-xl"
+            />
 
-          {(query || genreParam) && !loading && (
-            <button
-              onClick={() => {
-                setQuery('');
-                router.replace('/search');
-                setMoviesResults([]);
-                setMusicResults([]);
-                setBookResults([]);
-                setSearched(false);
-                setActiveCategory('all');
-              }}
-              className="absolute right-4 top-1/2 -translate-y-1/2 text-white/40 hover:text-white transition-colors cursor-pointer"
-            >
-              ✕
-            </button>
-          )}
-        </div>
+            {loading && (
+              <div className="absolute right-4 top-6">
+                <div className="w-5 h-5 border-2 border-[#E8FF00]/30 border-t-[#E8FF00] rounded-full animate-spin" />
+              </div>
+            )}
 
-        <div className="mt-4 flex flex-wrap gap-2">
-          {categoryTabs.map((tab) => (
-            <button
-              key={tab.key}
-              onClick={() => setActiveCategory(tab.key)}
-              className={`px-4 py-1.5 rounded-full text-xs font-semibold uppercase tracking-[0.22em] transition-all cursor-pointer ${
-                activeCategory === tab.key
-                  ? 'bg-zinc-800/80 text-white shadow-sm'
-                  : 'bg-transparent text-zinc-500 hover:text-white'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+            {(query || genreParam) && !loading && (
+              <button
+                onClick={() => {
+                  setQuery('');
+                  router.replace('/search');
+                  setMoviesResults([]);
+                  setMusicResults([]);
+                  setMusicArtists([]);
+                  setBookResults([]);
+                  setSearched(false);
+                  setActiveCategory('all');
+                }}
+                className="absolute right-4 top-6 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          <div className="pt-2 flex items-center gap-2 overflow-x-auto scrollbar-hide">
+            {categoryTabs.map((tab) => (
+              <button
+                key={tab.key}
+                onClick={() => setActiveCategory(tab.key)}
+                className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap border ${
+                  activeCategory === tab.key
+                    ? 'bg-[#E8FF00] text-zinc-950 border-[#E8FF00] font-black shadow-md'
+                    : 'bg-zinc-900/60 text-zinc-400 hover:text-white border-white/5'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -351,18 +387,29 @@ function SearchContent() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                   {bookResults.map((item) => (
-                    <div key={`book-${item.id}`} className="rounded-xl border border-white/5 bg-zinc-900/40 p-4">
-                      <div className="flex items-start gap-3">
-                        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-zinc-800/80 text-zinc-300">
-                          <BookOpen size={18} />
+                    <Link
+                      key={`book-${item.id}`}
+                      href={`/book/${item.id}`}
+                      className="group block rounded-xl border border-white/5 bg-zinc-900/40 p-4 hover:border-white/10 hover:bg-zinc-900/60 transition-colors"
+                    >
+                      <div className="flex items-start gap-4">
+                        <div className="w-12 h-18 bg-zinc-800 rounded-lg overflow-hidden shrink-0 border border-white/5 relative">
+                          {item.coverUrl ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={item.coverUrl} alt={item.title} className="w-full h-full object-cover" />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-zinc-600">
+                              <BookOpen size={18} />
+                            </div>
+                          )}
                         </div>
-                        <div>
-                          <h3 className="text-sm font-semibold text-white">{item.title}</h3>
-                          <p className="text-xs text-zinc-400">{item.author}</p>
-                          {item.firstPublishYear && <p className="mt-2 text-[11px] text-zinc-500">First published {item.firstPublishYear}</p>}
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-sm font-semibold text-white truncate group-hover:text-[#E8FF00] transition-colors">{item.title}</h3>
+                          <p className="text-xs text-zinc-400 mt-0.5 truncate">by {item.author}</p>
+                          {item.firstPublishYear && <p className="mt-2 text-[10px] text-zinc-500 font-bold uppercase tracking-wider">First published {item.firstPublishYear}</p>}
                         </div>
                       </div>
-                    </div>
+                    </Link>
                   ))}
                 </div>
               </section>

@@ -24,12 +24,37 @@ interface Book {
 
 async function getBook(id: string): Promise<Book | null> {
   try {
-    const res = await fetch(`${API_URL}/api/books/${id}`, {
+    const apiKey = process.env.GOOGLE_BOOKS_API_KEY || 
+                   process.env.YOUTUBE_API_KEY || 
+                   process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY || 
+                   process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
+    const url = `https://www.googleapis.com/books/v1/volumes/${id}${apiKey ? `?key=${apiKey}` : ''}`;
+    const res = await fetch(url, {
       cache: 'no-store'
     });
     if (!res.ok) return null;
-    return res.json();
-  } catch {
+    const data = await res.json();
+    const info = data.volumeInfo || {};
+    const coverUrl = info.imageLinks?.large || info.imageLinks?.medium || info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
+    return {
+      id: data.id,
+      title: info.title || 'Unknown Title',
+      authors: info.authors || ['Unknown Author'],
+      publisher: info.publisher || 'Unknown Publisher',
+      publishedDate: info.publishedDate || '',
+      description: info.description || 'No description available for this book.',
+      pageCount: info.pageCount || null,
+      categories: info.categories || [],
+      coverUrl,
+      previewLink: info.previewLink || null,
+      infoLink: info.infoLink || null,
+      buyLink: data.saleInfo?.buyLink || null,
+      language: info.language || 'en',
+      averageRating: info.averageRating || null,
+      ratingsCount: info.ratingsCount || null
+    };
+  } catch (err) {
+    console.error('Failed to fetch book directly from Google Books API:', err);
     return null;
   }
 }

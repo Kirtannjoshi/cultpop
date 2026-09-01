@@ -30,13 +30,12 @@ export default function ProfilePage() {
   const { data: session } = useSession();
   const [user, setUser] = useState<any>(null);
   const [diary, setDiary] = useState<DiaryEntry[]>([]);
-  const [followedActors, setFollowedActors] = useState<any[]>([]);
-  const [starredArtists, setStarredArtists] = useState<Array<{ id: string; name: string; avatar?: string }>>([]);
+  const [starredArtists, setStarredArtists] = useState<Array<{ id: string; name: string; avatar?: string; type?: string }>>([]);
+  const [soundtrackCount, setSoundtrackCount] = useState(0);
+  const [booksCount, setBooksCount] = useState(0);
   const [likedAlbums, setLikedAlbums] = useState<MusicAlbum[]>([]);
   const [listenedAlbums, setListenedAlbums] = useState<MusicAlbum[]>([]);
   const [musicTab, setMusicTab] = useState<'liked' | 'listened'>('liked');
-  const [soundtracksCount, setSoundtracksCount] = useState(0);
-  const [readBooksCount, setReadBooksCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
@@ -52,7 +51,6 @@ export default function ProfilePage() {
 
     const likedIds = readIds('liked_albums');
     const listenedIds = readIds('watched_albums');
-    setSoundtracksCount(Array.from(new Set([...likedIds, ...listenedIds])).length);
 
     const lookupAlbums = async (ids: string[]) => {
       if (ids.length === 0) return [] as MusicAlbum[];
@@ -100,14 +98,6 @@ export default function ProfilePage() {
         setDiary(dyData);
       }
 
-      // 2. Fetch Followed Actors
-      const actRes = await fetch(`${API_URL}/api/actors/followed`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (actRes.ok) {
-        const actData = await actRes.json();
-        setFollowedActors(actData);
-      }
     } catch (e) {
       console.error('Failed to load profile details:', e);
     } finally {
@@ -116,16 +106,6 @@ export default function ProfilePage() {
   };
 
   useEffect(() => {
-    const loadBooks = () => {
-      try {
-        const savedBooks = JSON.parse(localStorage.getItem('watched_books') || '[]');
-        setReadBooksCount(Array.isArray(savedBooks) ? savedBooks.length : 0);
-      } catch {
-        setReadBooksCount(0);
-      }
-    };
-    loadBooks();
-
     const saved = localStorage.getItem('cultpop_user');
     if (saved) {
       setUser(JSON.parse(saved));
@@ -138,12 +118,16 @@ export default function ProfilePage() {
           setStarredArtists([]);
         }
       }
+      
+      const readAlbums = JSON.parse(localStorage.getItem('watched_albums') || '[]');
+      setSoundtrackCount(readAlbums.length);
+      const readBooks = JSON.parse(localStorage.getItem('watched_books') || '[]');
+      setBooksCount(readBooks.length);
     } else {
       router.push('/auth');
     }
 
     const handleStorage = () => {
-      loadBooks();
       const saved = localStorage.getItem('cultpop_user');
       if (!saved) {
         router.push('/auth');
@@ -158,6 +142,11 @@ export default function ProfilePage() {
             setStarredArtists([]);
           }
         }
+
+        const readAlbums = JSON.parse(localStorage.getItem('watched_albums') || '[]');
+        setSoundtrackCount(readAlbums.length);
+        const readBooks = JSON.parse(localStorage.getItem('watched_books') || '[]');
+        setBooksCount(readBooks.length);
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -231,21 +220,21 @@ export default function ProfilePage() {
             </span>
           </div>
           <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">{soundtracksCount}</span>
+            <span className="block text-2xl font-bold text-white">{soundtrackCount}</span>
             <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
               <Music size={12} /> Soundtracks Logged
             </span>
           </div>
           <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">{readBooksCount}</span>
+            <span className="block text-2xl font-bold text-white">{booksCount}</span>
             <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
               <BookOpen size={12} /> Books Read
             </span>
           </div>
           <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">{followedActors.length}</span>
+            <span className="block text-2xl font-bold text-white">{starredArtists.length}</span>
             <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
-              <Users size={12} /> Creators Followed
+              <Users size={12} /> Artists Starred
             </span>
           </div>
         </div>
@@ -312,73 +301,46 @@ export default function ProfilePage() {
         {/* Right Side: Followed Creators */}
         <div className="lg:col-span-1 space-y-6">
           <h2 className="text-xs font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#E8FF00]" /> Creators Followed
-          </h2>
-
-          {followedActors.length > 0 ? (
-            <div className="grid grid-cols-2 gap-4">
-              {followedActors.map((actor) => (
-                <Link
-                  key={actor.actorId}
-                  href={`/person/${actor.actorId}`}
-                  className="flex flex-col items-center justify-center p-4 bg-zinc-900/30 border border-white/5 hover:border-white/10 hover:scale-102 transform duration-300 rounded-xl text-center cursor-pointer"
-                >
-                  {actor.profile_path ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img 
-                      src={`https://image.tmdb.org/t/p/w185${actor.profile_path}`} 
-                      alt={actor.name} 
-                      className="w-16 h-16 rounded-full object-cover border border-white/10 mb-2"
-                    />
-                  ) : (
-                    <div className="w-16 h-16 rounded-full bg-white/5 border border-white/10 flex items-center justify-center text-xs font-bold text-white/40 mb-2">
-                      {actor.name[0]}
-                    </div>
-                  )}
-                  <span className="font-bold text-xs text-white truncate w-full">{actor.name}</span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <div className="text-center py-12 bg-white/5 border border-white/10 rounded-xl">
-              <span className="text-2xl mb-1.5 opacity-35">🎬</span>
-              <p className="text-xs text-zinc-500">No followed creators yet.</p>
-            </div>
-          )}
-
-          <h2 className="text-xs font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2 pt-4">
-            <Music className="w-4 h-4 text-[#E8FF00]" /> Starred Artists
+            <Users className="w-4 h-4 text-[#E8FF00]" /> Starred Artists
           </h2>
 
           {starredArtists.length > 0 ? (
-            <div className="space-y-3">
-              {starredArtists.map((artist) => (
-                <Link
-                  key={artist.id}
-                  href={`/music/artist/${artist.id}`}
-                  className="flex items-center gap-3 p-3 bg-zinc-900/30 border border-white/5 hover:border-white/10 rounded-xl transition-colors"
-                >
-                  <div className="w-12 h-12 rounded-full overflow-hidden bg-zinc-800 shrink-0 border border-zinc-700/70">
-                    {artist.avatar ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img src={artist.avatar} alt={artist.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-white/40 text-sm font-bold">
-                        {artist.name?.[0] || 'A'}
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-white truncate">{artist.name}</p>
-                    <p className="text-[11px] text-zinc-500 uppercase tracking-wider">Open artist page</p>
-                  </div>
-                </Link>
-              ))}
+            <div className="flex flex-wrap gap-2.5 p-4 bg-zinc-900/20 border border-white/5 rounded-xl">
+              {starredArtists.map((artist) => {
+                const targetUrl = artist.type === 'person' ? `/person/${artist.id}` : `/music/artist/${artist.id}`;
+                return (
+                  <Link
+                    key={artist.id}
+                    href={targetUrl}
+                    className="group relative"
+                    title={artist.name}
+                  >
+                    <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white/5 group-hover:border-[#E8FF00] hover:scale-110 transition-all duration-300 relative shadow-lg cursor-pointer bg-zinc-800">
+                      {artist.avatar ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img 
+                          src={artist.avatar} 
+                          alt={artist.name} 
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/40 uppercase">
+                          {artist.name ? artist.name[0] : 'A'}
+                        </div>
+                      )}
+                    </div>
+                    {/* Tooltip on hover */}
+                    <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2.5 py-1 bg-zinc-950 text-[10px] font-bold text-white uppercase rounded-md border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-30 shadow-2xl">
+                      {artist.name}
+                    </span>
+                  </Link>
+                );
+              })}
             </div>
           ) : (
             <div className="text-center py-12 bg-white/5 border border-white/10 rounded-xl">
-              <span className="text-2xl mb-1.5 opacity-35">🎵</span>
-              <p className="text-xs text-zinc-500">Star artists from the music pages to build a showcase here.</p>
+              <span className="text-2xl mb-1.5 opacity-35">☆</span>
+              <p className="text-xs text-zinc-500">No starred artists yet.</p>
             </div>
           )}
 

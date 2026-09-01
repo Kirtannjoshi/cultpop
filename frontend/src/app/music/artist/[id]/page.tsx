@@ -85,34 +85,57 @@ export default function ArtistPage() {
       setLoading(true);
       setError(null);
       try {
-        const res = await fetch(`https://itunes.apple.com/lookup?id=${id}&entity=album&limit=24`);
+        const idStr = String(id);
+        let targetId = idStr;
+
+        // If ID is a string slug (e.g. "taylor-swift"), search iTunes to resolve numeric artistId first
+        if (!/^\d+$/.test(idStr)) {
+          const searchTerm = idStr.replace(/-/g, ' ');
+          const searchRes = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(searchTerm)}&entity=allArtist&limit=1`);
+          if (searchRes.ok) {
+            const searchData = await searchRes.json();
+            const foundArtist = searchData.results?.[0];
+            if (foundArtist?.artistId) {
+              targetId = String(foundArtist.artistId);
+            }
+          }
+        }
+
+        let res = await fetch(`https://itunes.apple.com/lookup?id=${targetId}&entity=album&limit=24`);
+        if (!res.ok || targetId !== idStr && !/^\d+$/.test(targetId)) {
+          // Fallback album search by artist name
+          res = await fetch(`https://itunes.apple.com/search?term=${encodeURIComponent(idStr.replace(/-/g, ' '))}&entity=album&limit=24`);
+        }
+
         if (res.ok) {
           const json = await res.json();
           if (json.results && json.results.length > 0) {
-            const artistInfo = json.results.find((r: any) => r.wrapperType === 'artist');
-            const artistAlbums = json.results.filter((r: any) => r.wrapperType === 'collection');
+            const artistInfo = json.results.find((r: any) => r.wrapperType === 'artist') || {
+              artistId: json.results[0].artistId,
+              artistName: json.results[0].artistName,
+              primaryGenreName: json.results[0].primaryGenreName,
+              artistLinkUrl: json.results[0].artistViewUrl
+            };
+            const artistAlbums = json.results.filter((r: any) => r.wrapperType === 'collection' || r.collectionId);
 
-            if (artistInfo) {
-              setArtist({
-                artistId: artistInfo.artistId,
-                artistName: artistInfo.artistName,
-                primaryGenreName: artistInfo.primaryGenreName,
-                artistLinkUrl: artistInfo.artistLinkUrl
-              });
-              setAlbums(artistAlbums.map((album: any) => ({
-                collectionId: album.collectionId,
-                collectionName: album.collectionName,
-                artworkUrl: album.artworkUrl100
-                  ? album.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg')
-                  : '',
-                releaseDate: album.releaseDate,
-                primaryGenreName: album.primaryGenreName
-              })));
-            } else {
-              setError('Artist info not found.');
-            }
+            setArtist({
+              artistId: artistInfo.artistId || 0,
+              artistName: artistInfo.artistName || idStr.replace(/-/g, ' '),
+              primaryGenreName: artistInfo.primaryGenreName,
+              artistLinkUrl: artistInfo.artistLinkUrl
+            });
+
+            setAlbums(artistAlbums.map((album: any) => ({
+              collectionId: album.collectionId,
+              collectionName: album.collectionName,
+              artworkUrl: album.artworkUrl100
+                ? album.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg')
+                : '',
+              releaseDate: album.releaseDate,
+              primaryGenreName: album.primaryGenreName
+            })));
           } else {
-            setError('Artist not found.');
+            setError('Artist catalog not found.');
           }
         } else {
           setError('Failed to query iTunes catalog.');

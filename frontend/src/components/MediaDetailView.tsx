@@ -158,6 +158,11 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   const [credits, setCredits] = useState<{ cast: any[], crew: any[] }>({ cast: [], crew: [] });
   const [trailerId, setTrailerId] = useState<string | null>(null);
   const [showTrailerModal, setShowTrailerModal] = useState(false);
+  const [showLogModal, setShowLogModal] = useState(false);
+  const [logRating, setLogRating] = useState(0);
+  const [logRatingHover, setLogRatingHover] = useState(0);
+  const [logThoughts, setLogThoughts] = useState('');
+  const [diaryEntry, setDiaryEntry] = useState<any | null>(null);
   const [hasStreaming, setHasStreaming] = useState<boolean | null>(null);
   // Personalised poster: re-fetched on mount with JWT so affinity engine can select artwork
   const [personalizedPosterPath, setPersonalizedPosterPath] = useState<string | null>(null);
@@ -433,6 +438,13 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         if (res.ok) {
           const data = await res.json();
           setIsWatched(data.isWatched);
+          if (data.entry) {
+            setDiaryEntry(data.entry);
+            setLogRating(data.entry.userRating || 0);
+            setLogThoughts(data.entry.reviewContent || '');
+          } else {
+            setDiaryEntry(null);
+          }
         }
       } catch (err) {
         console.error('Failed to check watched status:', err);
@@ -485,47 +497,80 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   // Actor actions migrated to dedicated route /person/[id]};
 
+  const handleSaveLog = async () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) return;
+    setWatchedLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/diary`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          movieId: movie.id,
+          title: movie.title,
+          poster_path: movie.poster_path,
+          vote_average: movie.vote_average,
+          release_date: movie.release_date,
+          genres: movie.genres || [],
+          userRating: logRating > 0 ? logRating : undefined,
+          reviewContent: logThoughts.trim() || undefined
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIsWatched(true);
+        setDiaryEntry(data.item);
+        setShowLogModal(false);
+        toast.success(data.updated ? 'Log entry updated!' : 'Logged to diary!', { style: { background: '#18181b', color: '#fff' } });
+      }
+      window.dispatchEvent(new Event('storage'));
+    } catch (err) {
+      console.error('Failed to save log entry:', err);
+      toast.error('Failed to save log entry');
+    } finally {
+      setWatchedLoading(false);
+    }
+  };
+
+  const handleRemoveLog = async () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) return;
+    if (!confirm('Are you sure you want to remove this log entry?')) return;
+    setWatchedLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/diary/${movie.id}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        setIsWatched(false);
+        setDiaryEntry(null);
+        setLogRating(0);
+        setLogThoughts('');
+        toast.success('Removed log entry', { style: { background: '#18181b', color: '#fff' } });
+      }
+      window.dispatchEvent(new Event('storage'));
+    } catch (err) {
+      console.error('Failed to delete log entry:', err);
+      toast.error('Failed to remove log entry');
+    } finally {
+      setWatchedLoading(false);
+    }
+  };
+
   const handleWatchedToggle = async () => {
     const token = localStorage.getItem('cultpop_token');
     if (!token) {
       window.dispatchEvent(new CustomEvent('open-login-modal'));
       return;
     }
-    setWatchedLoading(true);
-    try {
-      if (isWatched) {
-        const res = await fetch(`${API_URL}/api/diary/${movie.id}`, {
-          method: 'DELETE',
-          headers: { 'Authorization': `Bearer ${token}` }
-        });
-        if (res.ok) {
-          setIsWatched(false);
-        }
-      } else {
-        const res = await fetch(`${API_URL}/api/diary`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${token}`
-          },
-          body: JSON.stringify({
-            movieId: movie.id,
-            title: movie.title,
-            poster_path: movie.poster_path,
-            vote_average: movie.vote_average,
-            release_date: movie.release_date,
-            genres: movie.genres || []
-          })
-        });
-        if (res.ok) {
-          setIsWatched(true);
-        }
-      }
-      window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.error('Failed to toggle watched status:', err);
-    } finally {
-      setWatchedLoading(false);
+    if (isWatched) {
+      handleRemoveLog();
+    } else {
+      setShowLogModal(true);
     }
   };
 
@@ -808,11 +853,6 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 ))}
               </div>
             )}
-          </div>
-        </div>
-
-        {/* Details Block: Rendered below the poster-title block */}
-        <div className="flex flex-col gap-6 mt-6 pl-0 sm:pl-[164px] md:pl-[288px]">
 
 
 
@@ -1095,6 +1135,51 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                     </div>
                   </div>
 
+                  {isWatched && (
+                    <div className="mt-4 p-4 bg-zinc-900/60 border border-zinc-800/60 rounded-xl max-w-2xl animate-fadeIn">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2 py-0.5 rounded">
+                          Your Log & Thoughts
+                        </span>
+                        <div className="flex gap-2">
+                          <button
+                            onClick={() => setShowLogModal(true)}
+                            className="text-[10px] font-bold text-zinc-400 hover:text-white uppercase tracking-wider cursor-pointer"
+                          >
+                            Edit
+                          </button>
+                          <span className="text-zinc-700 text-xs">|</span>
+                          <button
+                            onClick={handleRemoveLog}
+                            className="text-[10px] font-bold text-zinc-500 hover:text-red-400 uppercase tracking-wider cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </div>
+                      <div className="mt-2.5 flex items-center gap-2">
+                        {logRating > 0 ? (
+                          <div className="flex gap-0.5 text-yellow-400 text-sm">
+                            {Array.from({ length: 5 }).map((_, i) => (
+                              <span key={i}>{i < logRating ? '★' : '☆'}</span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-[10px] text-zinc-500 font-bold uppercase">No Rating</span>
+                        )}
+                        <span className="text-zinc-600 text-xs">•</span>
+                        <span className="text-[10px] text-zinc-500 font-medium">
+                          Logged on {diaryEntry?.watchedAt ? new Date(diaryEntry.watchedAt).toLocaleDateString() : new Date().toLocaleDateString()}
+                        </span>
+                      </div>
+                      {logThoughts && (
+                        <p className="text-xs text-zinc-300 italic mt-3 border-l-2 border-zinc-700/60 pl-3 leading-relaxed">
+                          &ldquo;{logThoughts}&rdquo;
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Social & Database Links Row */}
                   <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-white/5">
                     <a
@@ -1220,6 +1305,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 </div>
               );
             })()}
+          </div>
         </div>
       </div>
 
@@ -1250,12 +1336,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         {activeDetailTab === 'feed' ? (
           <SutraFeed movie={movie} />
         ) : (
-          <MovieSoundtrack 
-            movieTitle={movie.title} 
-            composer={soundtrackArtist}
-            genres={movie.genres}
-            releaseDate={movie.release_date}
-          />
+          <MovieSoundtrack movieTitle={movie.title} />
         )}
       </div>
 
@@ -1277,7 +1358,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               onClick={() => setShowTrailerModal(false)}
               className="absolute top-3 right-3 z-10 px-3 py-1.5 bg-black/60 hover:bg-black border border-white/10 text-white text-xs uppercase tracking-wider rounded cursor-pointer transition-colors"
             >
-              Close âœ•
+              Close ✖
             </button>
             <iframe
               src={`https://www.youtube.com/embed/${trailerId}?autoplay=1`}
@@ -1288,6 +1369,75 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             />
           </div>
           {/* Actor Detail Modal removed - now handles via dedicated /person/[id] route */}
+        </div>
+      )}
+
+      {showLogModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-md bg-[#181818] border border-white/10 rounded-xl p-6 shadow-2xl space-y-6">
+            <button
+              onClick={() => setShowLogModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-white text-base cursor-pointer"
+            >
+              ✕
+            </button>
+            <div className="text-center">
+              <h3 className="text-lg font-black text-white">Log & Thoughts</h3>
+              <p className="text-xs text-white/40 mt-1">{movie.title}</p>
+            </div>
+            
+            <div className="space-y-4">
+              {/* Star Rating Select */}
+              <div className="space-y-2 text-center">
+                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Rating</label>
+                <div className="flex justify-center gap-1.5 text-2xl text-zinc-600">
+                  {Array.from({ length: 5 }).map((_, i) => {
+                    const starVal = i + 1;
+                    const active = starVal <= (logRatingHover || logRating);
+                    return (
+                      <button
+                        key={i}
+                        onClick={() => setLogRating(starVal)}
+                        onMouseEnter={() => setLogRatingHover(starVal)}
+                        onMouseLeave={() => setLogRatingHover(0)}
+                        className={`transition-colors cursor-pointer text-3xl ${active ? 'text-yellow-400' : 'text-zinc-700 hover:text-zinc-500'}`}
+                      >
+                        ★
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Thoughts Area */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Thoughts & Caption</label>
+                <textarea
+                  rows={4}
+                  placeholder="Write your private thoughts or notes..."
+                  value={logThoughts}
+                  onChange={(e) => setLogThoughts(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded p-3 text-xs text-white outline-none resize-none leading-relaxed"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => setShowLogModal(false)}
+                  className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveLog}
+                  disabled={watchedLoading}
+                  className="flex-1 py-2.5 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Save Log
+                </button>
+              </div>
+            </div>
+          </div>
         </div>
       )}
     </div>

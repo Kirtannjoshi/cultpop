@@ -1047,7 +1047,7 @@ app.get('/api/diary/check/:movieId', auth, async (req, res) => {
   const { movieId } = req.params;
   try {
     const item = await Diary.findOne({ userId: req.user.id, movieId: parseInt(movieId) });
-    res.json({ isWatched: !!item });
+    res.json({ isWatched: !!item, entry: item });
   } catch (error) {
     res.status(500).json({ error: 'Database check failed' });
   }

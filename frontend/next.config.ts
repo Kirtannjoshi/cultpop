@@ -8,6 +8,16 @@ const nextConfig: NextConfig = {
         hostname: 'image.tmdb.org',
         pathname: '/**',
       },
+      {
+        protocol: 'http',
+        hostname: 'books.google.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'books.google.com',
+        pathname: '/**',
+      },
     ],
   },
   // Allow cross-origin dev resources for localhost / 127.0.0.1

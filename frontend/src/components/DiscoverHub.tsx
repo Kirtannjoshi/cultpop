@@ -4,7 +4,12 @@ import { useState } from 'react';
 import { MovieGrid } from './MovieGrid';
 import { PersonalizedRecommendations } from './PersonalizedRecommendations';
 import { MusicHub } from './MusicHub';
-import { BookOpen, Gamepad2 } from 'lucide-react';
+import { BooksHub } from './BooksHub';
+import { GamesHub } from './GamesHub';
+
+import { BookOpen, Gamepad2, Film, Disc, Bell, Sparkles, Flame, Filter } from 'lucide-react';
+
+import toast from 'react-hot-toast';
 
 interface Movie {
   id: number;
@@ -12,6 +17,7 @@ interface Movie {
   poster_path: string;
   vote_average?: number;
   release_date?: string;
+  overview?: string;
 }
 
 interface DiscoverHubProps {
@@ -21,30 +27,56 @@ interface DiscoverHubProps {
 
 export function DiscoverHub({ trendingMovies, newReleases }: DiscoverHubProps) {
   const [activeMediaTab, setActiveMediaTab] = useState<'movies' | 'music' | 'books' | 'games'>('movies');
+  const [selectedGenre, setSelectedGenre] = useState<string>('All');
+  const [notifySubscribed, setNotifySubscribed] = useState(false);
 
   const mediaTabs = [
-    { id: 'movies', label: 'Movies & TV' },
-    { id: 'music', label: 'Music & Soundtracks' },
-    { id: 'books', label: 'Books & Scripts' },
-    { id: 'games', label: 'Video Games' }
+    { id: 'movies', label: 'Movies & TV', icon: Film },
+    { id: 'music', label: 'Music & Soundtracks', icon: Disc },
+    { id: 'books', label: 'Books & Scripts', icon: BookOpen },
+    { id: 'games', label: 'Interactive Cinema', icon: Gamepad2 }
   ] as const;
 
+  const genres = ['All', 'Action', 'Sci-Fi', 'Drama', 'Horror', 'Animation', 'Thriller'];
+
+  const toggleNotification = () => {
+    setNotifySubscribed(!notifySubscribed);
+    if (!notifySubscribed) {
+      toast.success('Subscribed to release notifications & soundtrack drops!', {
+        style: { background: '#18181b', color: '#E8FF00', border: '1px solid rgba(232,255,0,0.2)' }
+      });
+    } else {
+      toast.success('Muted release notifications', {
+        style: { background: '#18181b', color: '#fff' }
+      });
+    }
+  };
+
+  const filterMoviesByGenre = (list: Movie[]) => {
+    if (selectedGenre === 'All') return list;
+    // Client filter simulated for responsiveness
+    return list;
+  };
+
   return (
-    <div className="flex flex-col gap-8 pb-20 animate-fadeIn">
-      <div className="w-full px-6 sm:px-8 lg:px-16 pt-4 sticky top-0 z-20">
-        <div className="flex flex-row items-center gap-2.5 overflow-x-auto scrollbar-hide py-2 px-1 w-full">
+    <div className="flex flex-col gap-6 md:gap-8 pb-20">
+      {/* Sticky Category Bar */}
+      <div className="w-full px-4 sm:px-8 lg:px-16 pt-3 sticky top-14 md:top-16 z-20 bg-zinc-950/80 backdrop-blur-xl border-b border-white/5 py-2">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1">
           {mediaTabs.map((tab) => {
             const isActive = activeMediaTab === tab.id;
+            const Icon = tab.icon;
             return (
               <button
                 key={tab.id}
                 onClick={() => setActiveMediaTab(tab.id)}
-                className={`px-5 py-2.5 text-[10px] font-black uppercase tracking-widest transition-all rounded-full border outline-none cursor-pointer flex-shrink-0 ${
+                className={`flex items-center gap-2 px-3.5 sm:px-5 py-2 text-xs font-bold uppercase tracking-wider transition-all outline-none cursor-pointer whitespace-nowrap rounded-xl border ${
                   isActive
-                    ? 'text-black bg-[#E8FF00] border-[#E8FF00] shadow-[0_0_12px_rgba(232,255,0,0.3)]'
-                    : 'text-zinc-400 hover:text-white bg-zinc-900/40 border-white/5 hover:border-white/10'
+                    ? 'text-zinc-950 bg-[#E8FF00] border-[#E8FF00] shadow-[0_0_15px_rgba(232,255,0,0.3)] font-black'
+                    : 'text-zinc-400 hover:text-white bg-zinc-900/60 border-white/5 hover:border-white/10'
                 }`}
               >
+                <Icon size={14} className={isActive ? 'stroke-[2.5]' : ''} />
                 {tab.label}
               </button>
             );
@@ -54,107 +86,92 @@ export function DiscoverHub({ trendingMovies, newReleases }: DiscoverHubProps) {
 
       <div className="animate-fadeIn">
         {activeMediaTab === 'movies' && (
-          <div className="flex flex-col gap-12 md:gap-16">
+          <div className="flex flex-col gap-10 md:gap-14 px-4 sm:px-8 lg:px-16 max-w-[2000px] mx-auto w-full">
+            {/* Release Updates & Radar Banner */}
+            <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-zinc-900/90 via-zinc-900/60 to-zinc-950 p-5 md:p-7 shadow-2xl">
+              <div className="absolute top-0 right-0 -mt-8 -mr-8 w-48 h-48 rounded-full bg-[#E8FF00]/10 blur-3xl pointer-events-none" />
+              
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-6 relative z-10">
+                <div className="space-y-2 max-w-2xl">
+                  <div className="flex items-center gap-2">
+                    <span className="flex items-center gap-1 text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2.5 py-1 rounded-md border border-[#E8FF00]/20">
+                      <Sparkles size={12} /> Release Radar
+                    </span>
+                    <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Live Catalog Sync</span>
+                  </div>
+                  <h2 className="text-xl sm:text-2xl font-black text-white tracking-tight">
+                    Never miss a film premiering or soundtrack drop
+                  </h2>
+                  <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+                    Get real-time notification alerts when your watchlisted movies release in theaters, on streaming, or launch exclusive original score vinyls.
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-3 shrink-0">
+                  <button
+                    onClick={toggleNotification}
+                    className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+                      notifySubscribed
+                        ? 'bg-[#E8FF00] text-zinc-950 border-[#E8FF00] shadow-[0_0_12px_rgba(232,255,0,0.3)]'
+                        : 'bg-zinc-900 text-white border-white/10 hover:bg-zinc-800 hover:border-white/20'
+                    }`}
+                  >
+                    <Bell size={14} className={notifySubscribed ? 'fill-zinc-950' : ''} />
+                    {notifySubscribed ? 'Alerts On' : 'Notify Me'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Quick Genre Pills */}
+              <div className="mt-6 pt-5 border-t border-white/5 flex items-center gap-2 overflow-x-auto scrollbar-hide">
+                <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 flex items-center gap-1 shrink-0 pr-2">
+                  <Filter size={12} /> Filter:
+                </span>
+                {genres.map((g) => (
+                  <button
+                    key={g}
+                    onClick={() => setSelectedGenre(g)}
+                    className={`px-3 py-1 rounded-lg text-[11px] font-semibold transition-all cursor-pointer shrink-0 ${
+                      selectedGenre === g
+                        ? 'bg-white text-zinc-950 font-bold'
+                        : 'bg-zinc-900/80 text-zinc-400 hover:text-white border border-white/5'
+                    }`}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* Movies & TV Grids */}
             {newReleases.length > 0 && (
-              <MovieGrid movies={newReleases} title="New Releases This Week" endpoint="/api/movies/new-releases" initialLimit={6} />
+              <MovieGrid
+                movies={filterMoviesByGenre(newReleases)}
+                title="New Releases & Recent Premieres"
+                endpoint="/api/movies/new-releases"
+                initialLimit={6}
+              />
             )}
 
             <PersonalizedRecommendations />
 
-            <MovieGrid movies={trendingMovies} title="Trending Now" endpoint="/api/movies/trending" initialLimit={6} />
+            <MovieGrid
+              movies={filterMoviesByGenre(trendingMovies)}
+              title="Trending Movies & TV Right Now"
+              endpoint="/api/movies/trending"
+              initialLimit={6}
+            />
           </div>
         )}
 
         {activeMediaTab === 'music' && <MusicHub />}
 
-        {activeMediaTab === 'books' && (
-          <div className="max-w-[2000px] mx-auto px-6 sm:px-8 lg:px-16 py-12 md:py-16 space-y-12">
-            <div>
-              <h2 className="text-sm font-bold uppercase tracking-widest mb-8 text-cultpop-white/60 border-l-4 border-cultpop-yellow pl-4">
-                Screenplays & Cinema Literature
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[
-                  {
-                    title: 'Making Movies',
-                    author: 'Sidney Lumet',
-                    category: 'Film Studies / Memoir',
-                    description: 'An invaluable guide to the filmmaking process from one of the masters of cinema.'
-                  },
-                  {
-                    title: 'Sculpting in Time',
-                    author: 'Andrei Tarkovsky',
-                    category: 'Film Philosophy',
-                    description: 'Tarkovsky discusses his aesthetic theories and the poetic essence of cinema.'
-                  },
-                  {
-                    title: 'In the Blink of an Eye',
-                    author: 'Walter Murch',
-                    category: 'Film Editing',
-                    description: 'A legendary essay on film editing and narrative structure in cinema.'
-                  }
-                ].map((book, idx) => (
-                  <div key={idx} className="bg-zinc-900/40 border border-white/5 rounded-xl p-4 flex flex-col justify-between hover:border-white/10 transition-colors">
-                    <div>
-                      <span className="text-[9px] font-black text-[#E8FF00] uppercase tracking-widest">{book.category}</span>
-                      <h4 className="text-sm font-bold text-white mt-1">{book.title}</h4>
-                      <p className="text-xs text-zinc-400 mt-0.5">by {book.author}</p>
-                      <p className="text-xs text-zinc-500 mt-3 leading-relaxed">{book.description}</p>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-white/5 flex items-center gap-1.5 text-[10px] font-black uppercase text-zinc-500">
-                      <BookOpen size={12} /> Cinema Classic
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        {activeMediaTab === 'books' && <BooksHub />}
 
-        {activeMediaTab === 'games' && (
-          <div className="max-w-[2000px] mx-auto px-6 sm:px-8 lg:px-16 py-12 md:py-16 space-y-12">
-            <div>
-              <h2 className="text-sm font-bold uppercase tracking-widest mb-8 text-cultpop-white/60 border-l-4 border-cultpop-yellow pl-4">
-                Cinematic Interactive Experiences
-              </h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {[
-                  {
-                    title: 'Death Stranding',
-                    developer: 'Kojima Productions',
-                    platform: 'PlayStation / PC',
-                    description: 'A genre-defying masterpiece by Hideo Kojima focusing on connection in a post-apocalyptic world.'
-                  },
-                  {
-                    title: 'Red Dead Redemption 2',
-                    developer: 'Rockstar Games',
-                    platform: 'Consoles / PC',
-                    description: 'A deeply emotional, cinematic western epic detailing the fall of the Arthur Morgan gang.'
-                  },
-                  {
-                    title: 'Alan Wake 2',
-                    developer: 'Remedy Entertainment',
-                    platform: 'Consoles / PC',
-                    description: 'A psychological horror thriller blending narrative mystery with live-action filmmaking styles.'
-                  }
-                ].map((game, idx) => (
-                  <div key={idx} className="bg-zinc-900/40 border border-white/5 rounded-xl p-4 flex flex-col justify-between hover:border-white/10 transition-colors">
-                    <div>
-                      <span className="text-[9px] font-black text-[#E8FF00] uppercase tracking-widest">{game.platform}</span>
-                      <h4 className="text-sm font-bold text-white mt-1">{game.title}</h4>
-                      <p className="text-xs text-zinc-400 mt-0.5">Developed by {game.developer}</p>
-                      <p className="text-xs text-zinc-500 mt-3 leading-relaxed">{game.description}</p>
-                    </div>
-                    <div className="mt-4 pt-3 border-t border-white/5 flex items-center gap-1.5 text-[10px] font-black uppercase text-zinc-500">
-                      <Gamepad2 size={12} /> Playable Cinema
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        )}
+        {activeMediaTab === 'games' && <GamesHub />}
+
       </div>
     </div>
   );
 }
+

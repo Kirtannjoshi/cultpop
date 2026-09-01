@@ -15,10 +15,10 @@ export function HomeClientLayout({ discoverContent }: HomeClientLayoutProps) {
     <div className="flex flex-col md:flex-row min-h-screen bg-zinc-950">
       {/* Sidebar Navigation */}
       <aside className="w-full md:w-64 flex-shrink-0 bg-zinc-950 border-b border-white/5 md:border-b-0 md:bg-zinc-900/20">
-        <div className="sticky top-16 md:top-20 p-4 md:p-6">
+        <div className="sticky top-14 md:top-16 p-3 md:p-6 z-30 bg-zinc-950/80 backdrop-blur-md">
           <div className="space-y-2.5">
             <h2 className="hidden md:block text-[10px] font-black text-gray-500 uppercase tracking-widest pl-3">Home</h2>
-            <nav className="flex flex-row md:flex-col gap-2.5 overflow-x-auto md:overflow-visible scrollbar-hide">
+            <nav className="flex flex-row md:flex-col gap-2.5 overflow-x-auto md:overflow-visible scrollbar-hide py-1">
               <button
                 onClick={() => setActiveTab('discover')}
                 className={`flex items-center gap-2 px-4 py-2 rounded-full transition-all font-black text-[10px] uppercase tracking-widest whitespace-nowrap border outline-none cursor-pointer ${

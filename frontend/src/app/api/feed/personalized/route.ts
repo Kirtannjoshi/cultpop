@@ -3,8 +3,6 @@ import { scraperService } from '@/lib/services/scraper';
 import { SutraPost, SutraSource, SutraPostType } from '@/types/sutra';
 import { sutraService } from '@/lib/services/sutra';
 
-import { API_URL } from '@/lib/config';
-
 function getRandomElements<T>(arr: T[], num: number): T[] {
   const shuffled = [...arr].sort(() => 0.5 - Math.random());
   return shuffled.slice(0, num);
@@ -22,7 +20,8 @@ export async function GET(req: NextRequest) {
     if (authHeader) {
       try {
         // We'll mock the extraction here for speed, or we can use the backend `/api/auth/me`
-        const meRes = await fetch(`${API_URL}/api/auth/me`, {
+        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+        const meRes = await fetch(`${apiUrl}/api/auth/me`, {
           headers: { 'Authorization': authHeader }
         });
         
@@ -82,9 +81,7 @@ export async function GET(req: NextRequest) {
             author: 'YouTube',
             content: result.title || 'Video',
             videoId: result.videoId,
-            image: result.image || result.thumbnail || undefined,
-            domain: 'youtube.com',
-            tags: ['#youtube', '#' + tag.replace(/\s+/g, '')]
+            domain: 'youtube.com'
           } satisfies SutraPost;
         }
 
@@ -96,20 +93,8 @@ export async function GET(req: NextRequest) {
             url: result.url || '',
             author: result.author || 'u/unknown',
             content: result.title || 'Discussion',
-            image: result.image || result.thumbnail || undefined,
-            domain: result.subreddit ? `r/${result.subreddit}` : 'reddit.com',
-            tags: [
-              ...(result.subreddit ? [`r/${result.subreddit}`] : []),
-              '#' + tag.replace(/\s+/g, '')
-            ]
+            domain: 'reddit.com'
           } satisfies SutraPost;
-        }
-
-        let domainName = 'web';
-        if (result.url) {
-          try {
-            domainName = new URL(result.url).hostname.replace('www.', '');
-          } catch {}
         }
 
         return {
@@ -119,9 +104,7 @@ export async function GET(req: NextRequest) {
           url: result.url || '',
           author: result.author || 'News',
           content: result.title || 'Content',
-          image: result.image || result.thumbnail || undefined,
-          domain: domainName,
-          tags: ['#news', '#' + tag.replace(/\s+/g, '')]
+          domain: 'web'
         } satisfies SutraPost;
       });
 

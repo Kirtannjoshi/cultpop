@@ -6,7 +6,7 @@ interface VideoPlayerProps {
   src: string;
   title: string;
   onClose: () => void;
-  onChangeSource: () => void;
+  onChangeSource?: () => void;
 }
 
 function detectSourceType(url: string): 'video' | 'iframe' {

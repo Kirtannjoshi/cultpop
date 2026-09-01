@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Play, Pause, Music, ArrowLeft, Heart, Plus, Check, ShoppingBag } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { API_URL } from '../lib/config';
 
 interface Track {
   trackId: number;
@@ -26,7 +27,7 @@ interface AlbumDetail {
   releaseDate: string;
 }
 
-export default function AlbumDetailView({ albumId }: { albumId: string }) {
+export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId: string; isEmbed?: boolean }) {
   const router = useRouter();
   const [album, setAlbum] = useState<AlbumDetail | null>(null);
   const [tracks, setTracks] = useState<Track[]>([]);
@@ -41,7 +42,38 @@ export default function AlbumDetailView({ albumId }: { albumId: string }) {
   const [isInWatchlist, setIsInWatchlist] = useState(false);
   const [isWatched, setIsWatched] = useState(false);
 
+  const [showLogModal, setShowLogModal] = useState(false);
+  const [logRating, setLogRating] = useState(0);
+  const [logRatingHover, setLogRatingHover] = useState(0);
+  const [logThoughts, setLogThoughts] = useState('');
+  const [diaryEntry, setDiaryEntry] = useState<any | null>(null);
+  const [watchedLoading, setWatchedLoading] = useState(false);
+  const [likedTracks, setLikedTracks] = useState<number[]>([]);
+
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const checkWatchedStatus = async () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) return;
+    try {
+      const res = await fetch(`${API_URL}/api/diary/check/${albumId}`, {
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIsWatched(data.isWatched);
+        if (data.entry) {
+          setDiaryEntry(data.entry);
+          setLogRating(data.entry.userRating || 0);
+          setLogThoughts(data.entry.reviewContent || '');
+        } else {
+          setDiaryEntry(null);
+        }
+      }
+    } catch (err) {
+      console.error('Failed to check album watched status:', err);
+    }
+  };
 
   useEffect(() => {
     // Load local actions state
@@ -52,6 +84,11 @@ export default function AlbumDetailView({ albumId }: { albumId: string }) {
     setIsLiked(liked.includes(albumId));
     setIsInWatchlist(watchlist.includes(albumId));
     setIsWatched(watched.includes(albumId));
+
+    const storedLikedTracks = JSON.parse(localStorage.getItem('liked_tracks') || '[]');
+    setLikedTracks(storedLikedTracks);
+
+    checkWatchedStatus();
   }, [albumId]);
 
   useEffect(() => {
@@ -196,19 +233,111 @@ export default function AlbumDetailView({ albumId }: { albumId: string }) {
     setIsInWatchlist(!isInWatchlist);
   };
 
-  const toggleWatched = () => {
-    persistMusicPreference();
-    const list = JSON.parse(localStorage.getItem('watched_albums') || '[]');
-    let updated;
-    if (isWatched) {
-      updated = list.filter((id: string) => id !== albumId);
-      toast.success('Marked album as unlistened');
-    } else {
-      updated = [...list, albumId];
-      toast.success('Marked album as listened');
+  const handleSaveLog = async () => {
+    if (!album) return;
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) {
+      window.dispatchEvent(new CustomEvent('open-login-modal'));
+      return;
     }
-    localStorage.setItem('watched_albums', JSON.stringify(updated));
-    setIsWatched(!isWatched);
+    setWatchedLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/diary`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          movieId: album.collectionId,
+          title: album.collectionName,
+          poster_path: album.artworkUrl,
+          release_date: album.releaseDate,
+          genres: [{ id: 9999, name: album.primaryGenreName }],
+          userRating: logRating > 0 ? logRating : undefined,
+          reviewContent: logThoughts.trim() || undefined
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIsWatched(true);
+        setDiaryEntry(data.item);
+        setShowLogModal(false);
+        
+        persistMusicPreference();
+        const watched = JSON.parse(localStorage.getItem('watched_albums') || '[]');
+        if (!watched.includes(albumId)) {
+          const updated = [...watched, albumId];
+          localStorage.setItem('watched_albums', JSON.stringify(updated));
+        }
+
+        toast.success(data.updated ? 'Album log updated!' : 'Album marked as listened!', { style: { background: '#18181b', color: '#fff' } });
+        window.dispatchEvent(new Event('storage'));
+      }
+    } catch (err) {
+      console.error('Failed to save album log:', err);
+      toast.error('Failed to log album');
+    } finally {
+      setWatchedLoading(false);
+    }
+  };
+
+  const handleRemoveLog = async () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) return;
+    if (!confirm('Are you sure you want to remove this album log entry?')) return;
+    setWatchedLoading(true);
+    try {
+      const res = await fetch(`${API_URL}/api/diary/${albumId}`, {
+        method: 'DELETE',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+      if (res.ok) {
+        setIsWatched(false);
+        setDiaryEntry(null);
+        setLogRating(0);
+        setLogThoughts('');
+
+        const watched = JSON.parse(localStorage.getItem('watched_albums') || '[]');
+        const updated = watched.filter((id: string) => id !== albumId);
+        localStorage.setItem('watched_albums', JSON.stringify(updated));
+
+        toast.success('Removed album log', { style: { background: '#18181b', color: '#fff' } });
+        window.dispatchEvent(new Event('storage'));
+      }
+    } catch (err) {
+      console.error('Failed to delete album log:', err);
+      toast.error('Failed to remove log');
+    } finally {
+      setWatchedLoading(false);
+    }
+  };
+
+  const toggleWatched = () => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) {
+      window.dispatchEvent(new CustomEvent('open-login-modal'));
+      return;
+    }
+    if (isWatched) {
+      handleRemoveLog();
+    } else {
+      setShowLogModal(true);
+    }
+  };
+
+  const handleToggleTrackLike = (trackId: number) => {
+    const stored = JSON.parse(localStorage.getItem('liked_tracks') || '[]');
+    let updated;
+    if (stored.includes(trackId)) {
+      updated = stored.filter((id: number) => id !== trackId);
+      toast.success('Track removed from liked list', { style: { background: '#18181b', color: '#fff' } });
+    } else {
+      updated = [...stored, trackId];
+      toast.success('Track added to liked list', { style: { background: '#18181b', color: '#fff' } });
+    }
+    localStorage.setItem('liked_tracks', JSON.stringify(updated));
+    setLikedTracks(updated);
   };
 
   if (loading) {
@@ -236,25 +365,29 @@ export default function AlbumDetailView({ albumId }: { albumId: string }) {
   const releaseYear = album.releaseDate ? new Date(album.releaseDate).getFullYear() : '';
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-20 relative animate-fadeIn">
+    <div className={`text-white pb-20 relative animate-fadeIn ${isEmbed ? 'bg-transparent min-h-0' : 'bg-zinc-950 min-h-screen'}`}>
       {/* Ambient Blurred Backdrop */}
-      <div className="absolute top-0 left-0 w-full h-[65vh] md:h-[80vh] z-0 overflow-hidden pointer-events-none">
-        <div 
-          className="absolute inset-0 bg-cover bg-center opacity-25 blur-3xl scale-110" 
-          style={{ backgroundImage: `url(${album.artworkUrl})` }} 
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/80 to-transparent" />
-      </div>
+      {!isEmbed && (
+        <div className="absolute top-0 left-0 w-full h-[65vh] md:h-[80vh] z-0 overflow-hidden pointer-events-none">
+          <div 
+            className="absolute inset-0 bg-cover bg-center opacity-25 blur-3xl scale-110" 
+            style={{ backgroundImage: `url(${album.artworkUrl})` }} 
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-zinc-950 via-zinc-950/80 to-transparent" />
+        </div>
+      )}
 
-      <div className="relative z-10 max-w-6xl mx-auto px-6 lg:px-12 pt-8">
+      <div className={`relative z-10 max-w-6xl mx-auto ${isEmbed ? 'px-0 pt-2' : 'px-6 lg:px-12 pt-8'}`}>
         {/* Back Button */}
-        <button
-          onClick={() => router.back()}
-          className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-white mb-8 group transition-colors cursor-pointer outline-none"
-        >
-          <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
-          Back
-        </button>
+        {!isEmbed && (
+          <button
+            onClick={() => router.back()}
+            className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-white mb-8 group transition-colors cursor-pointer outline-none"
+          >
+            <ArrowLeft size={16} className="group-hover:-translate-x-1 transition-transform" />
+            Back
+          </button>
+        )}
 
         {/* Hero Header Section */}
         <div className="flex flex-col md:flex-row items-center md:items-end gap-8 md:gap-12 mt-4">
@@ -328,6 +461,51 @@ export default function AlbumDetailView({ albumId }: { albumId: string }) {
                 {isWatched ? 'Listened' : 'Mark Listened'}
               </button>
             </div>
+
+            {isWatched && (
+              <div className="mt-4 p-4 bg-zinc-900/60 border border-zinc-800/60 rounded-xl max-w-2xl text-left animate-fadeIn">
+                <div className="flex items-center justify-between">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2 py-0.5 rounded">
+                    Your Log & Thoughts
+                  </span>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => setShowLogModal(true)}
+                      className="text-[10px] font-bold text-zinc-400 hover:text-white uppercase tracking-wider cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                    <span className="text-zinc-700 text-xs">|</span>
+                    <button
+                      onClick={handleRemoveLog}
+                      className="text-[10px] font-bold text-zinc-500 hover:text-red-400 uppercase tracking-wider cursor-pointer"
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex items-center gap-2">
+                  {logRating > 0 ? (
+                    <div className="flex gap-0.5 text-yellow-400 text-sm">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <span key={i}>{i < logRating ? '★' : '☆'}</span>
+                      ))}
+                    </div>
+                  ) : (
+                    <span className="text-[10px] text-zinc-500 font-bold uppercase">No Rating</span>
+                  )}
+                  <span className="text-zinc-600 text-xs">•</span>
+                  <span className="text-[10px] text-zinc-500 font-medium">
+                    Logged on {diaryEntry?.watchedAt ? new Date(diaryEntry.watchedAt).toLocaleDateString() : new Date().toLocaleDateString()}
+                  </span>
+                </div>
+                {logThoughts && (
+                  <p className="text-xs text-zinc-300 italic mt-3 border-l-2 border-zinc-700/60 pl-3 leading-relaxed">
+                    &ldquo;{logThoughts}&rdquo;
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Streaming Redirect Bar */}
             <div className="pt-4 flex flex-wrap items-center justify-center md:justify-start gap-3">
@@ -431,6 +609,16 @@ export default function AlbumDetailView({ albumId }: { albumId: string }) {
 
                     <div className="flex items-center gap-3 shrink-0">
                       <span className="text-xs font-medium text-zinc-500">{formatDuration(track.trackTimeMillis)}</span>
+                      <button
+                        onClick={() => handleToggleTrackLike(track.trackId)}
+                        className="p-1.5 hover:bg-white/10 rounded-full text-zinc-500 hover:text-pink-500 transition-colors cursor-pointer"
+                        title={likedTracks.includes(track.trackId) ? 'Unlike Track' : 'Like Track'}
+                      >
+                        <Heart
+                          size={14}
+                          className={likedTracks.includes(track.trackId) ? 'fill-pink-500 text-pink-500' : 'text-zinc-500'}
+                        />
+                      </button>
                     </div>
                   </div>
 
@@ -445,6 +633,74 @@ export default function AlbumDetailView({ albumId }: { albumId: string }) {
             })}
           </div>
         </div>
+      {showLogModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fadeIn">
+          <div className="relative w-full max-w-md bg-[#181818] border border-white/10 rounded-xl p-6 shadow-2xl space-y-6">
+            <button
+              onClick={() => setShowLogModal(false)}
+              className="absolute top-4 right-4 text-gray-400 hover:text-white text-base cursor-pointer"
+            >
+              ✕
+            </button>
+            <div className="text-center">
+              <h3 className="text-lg font-black text-white">Log & Thoughts</h3>
+              <p className="text-xs text-white/40 mt-1">{album.collectionName}</p>
+            </div>
+            
+            <div className="space-y-4">
+              {/* Star Rating Select */}
+              <div className="space-y-2 text-center">
+                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Rating</label>
+                <div className="flex justify-center gap-1.5 text-2xl text-zinc-600">
+                  {Array.from({ length: 5 }).map((_, i) => {
+                    const starVal = i + 1;
+                    const active = starVal <= (logRatingHover || logRating);
+                    return (
+                      <button
+                        key={i}
+                        onClick={() => setLogRating(starVal)}
+                        onMouseEnter={() => setLogRatingHover(starVal)}
+                        onMouseLeave={() => setLogRatingHover(0)}
+                        className={`transition-colors cursor-pointer text-3xl ${active ? 'text-yellow-400' : 'text-zinc-700 hover:text-zinc-500'}`}
+                      >
+                        ★
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Thoughts Area */}
+              <div className="space-y-2">
+                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Thoughts & Caption</label>
+                <textarea
+                  rows={4}
+                  placeholder="Write your private thoughts or notes..."
+                  value={logThoughts}
+                  onChange={(e) => setLogThoughts(e.target.value)}
+                  className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded p-3 text-xs text-white outline-none resize-none leading-relaxed"
+                />
+              </div>
+
+              <div className="flex gap-3 pt-2">
+                <button
+                  onClick={() => setShowLogModal(false)}
+                  className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleSaveLog}
+                  disabled={watchedLoading}
+                  className="flex-1 py-2.5 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  Save Log
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
       </div>
     </div>
   );
