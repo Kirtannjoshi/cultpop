@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { MediaItem } from '@/types/media';
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,20 +10,34 @@ export async function GET(request: NextRequest) {
     }
 
     const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=12`, { cache: 'no-store' });
-    let results = [];
+    let results: MediaItem[] = [];
     if (res.ok) {
       const data = await res.json();
-      results = (data.items || []).map((item: any) => {
+      results = (data.items || []).map((item: any): MediaItem => {
         const info = item.volumeInfo || {};
-        const coverUrl = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
+        let coverUrl = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || undefined;
+        if (coverUrl) {
+          coverUrl = coverUrl.replace(/^http:/, 'https:');
+        }
+        const authors = info.authors || (info.author ? [info.author] : []);
+        const year = info.publishedDate ? info.publishedDate.split('-')[0] : undefined;
+
         return {
-          id: item.id,
+          id: String(item.id),
+          type: 'book',
           title: info.title || 'Unknown Title',
-          author: info.authors ? info.authors[0] : 'Unknown Author',
+          year,
           coverUrl,
-          firstPublishYear: info.publishedDate ? info.publishedDate.split('-')[0] : '',
+          creators: authors,
+          externalIds: { googleBooks: item.id },
+          externalRating: info.averageRating ? { source: 'Google Books', value: info.averageRating } : undefined,
+          overview: info.description,
+          genres: info.categories,
+          // Legacy backward compatibility
+          author: authors[0] || 'Unknown Author',
+          firstPublishYear: year || '',
           subjects: info.categories ? info.categories.slice(0, 3) : []
-        };
+        } as MediaItem;
       });
     }
 

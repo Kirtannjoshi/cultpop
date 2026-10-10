@@ -7,10 +7,12 @@ import { Film, Tv, Gamepad2, BookOpen, Disc3, User, Star, Plus, Check, Eye } fro
 import toast from 'react-hot-toast';
 import { API_URL } from '@/lib/config';
 
+import { MediaItem } from '@/types/media';
+
 export interface UnifiedMediaItem {
   id: string | number;
   title: string;
-  type: 'movie' | 'tv' | 'game' | 'book' | 'album' | 'artist';
+  type: 'movie' | 'tv' | 'game' | 'book' | 'album' | 'artist' | 'music';
   posterUrl?: string | null;
   releaseYear?: string | number | null;
   rating?: number | string | null;
@@ -19,33 +21,47 @@ export interface UnifiedMediaItem {
   isLogged?: boolean;
 }
 
-export function UnifiedMediaCard({ item }: { item: UnifiedMediaItem }) {
-  const [isLoggedState, setIsLoggedState] = useState(!!item.isLogged);
+export function UnifiedMediaCard({ item, size }: { item: MediaItem | UnifiedMediaItem; size?: 'sm' | 'md' | 'lg' }) {
+  // Normalize MediaItem to UnifiedMediaItem properties
+  const normalizedItem: UnifiedMediaItem = 'coverUrl' in item || 'creators' in item
+    ? {
+        id: item.id,
+        title: item.title,
+        type: item.type === 'music' ? 'album' : (item.type as any),
+        posterUrl: item.coverUrl,
+        releaseYear: item.year,
+        subtitle: (item as MediaItem).creators?.[0] || String(item.year || ''),
+        rating: (item as MediaItem).externalRating?.value,
+        isTv: item.type === 'tv',
+      }
+    : (item as UnifiedMediaItem);
+
+  const [isLoggedState, setIsLoggedState] = useState(!!normalizedItem.isLogged);
   const [inWatchlist, setInWatchlist] = useState(false);
 
   // Compute image URL
   let imageUrl: string | null = null;
-  if (item.posterUrl) {
-    if (item.posterUrl.startsWith('/')) {
-      imageUrl = `https://image.tmdb.org/t/p/w500${item.posterUrl}`;
+  if (normalizedItem.posterUrl) {
+    if (normalizedItem.posterUrl.startsWith('/')) {
+      imageUrl = `https://image.tmdb.org/t/p/w500${normalizedItem.posterUrl}`;
     } else {
-      imageUrl = item.posterUrl;
+      imageUrl = normalizedItem.posterUrl;
     }
   }
 
   // Navigation href
-  let href = `/movie/${item.id}`;
-  if (item.type === 'tv' || item.isTv) href = `/tv/${item.id}`;
-  else if (item.type === 'game') href = `/game/${item.id}`;
-  else if (item.type === 'book') href = `/book/${item.id}`;
-  else if (item.type === 'album') href = `/music/album/${item.id}`;
-  else if (item.type === 'artist') href = `/music/artist/${item.id}`;
+  let href = `/movie/${normalizedItem.id}`;
+  if (normalizedItem.type === 'tv' || normalizedItem.isTv) href = `/tv/${normalizedItem.id}`;
+  else if (normalizedItem.type === 'game') href = `/game/${normalizedItem.id}`;
+  else if (normalizedItem.type === 'book') href = `/book/${normalizedItem.id}`;
+  else if (normalizedItem.type === 'album' || normalizedItem.type === 'music') href = `/music/album/${normalizedItem.id}`;
+  else if (normalizedItem.type === 'artist') href = `/music/artist/${normalizedItem.id}`;
 
   // Aspect ratio by media type: 2:3 film/book, 1:1 music, 3:4 games
   let aspectRatioClass = 'aspect-[2/3]';
-  if (item.type === 'album' || item.type === 'artist') {
+  if (normalizedItem.type === 'album' || normalizedItem.type === 'music' || normalizedItem.type === 'artist') {
     aspectRatioClass = 'aspect-square';
-  } else if (item.type === 'game') {
+  } else if (normalizedItem.type === 'game') {
     aspectRatioClass = 'aspect-[3/4]';
   }
 
@@ -56,8 +72,9 @@ export function UnifiedMediaCard({ item }: { item: UnifiedMediaItem }) {
     game: Gamepad2,
     book: BookOpen,
     album: Disc3,
+    music: Disc3,
     artist: User,
-  }[item.type] || Film;
+  }[normalizedItem.type] || Film;
 
   const displayRating = item.rating ? (typeof item.rating === 'number' ? item.rating.toFixed(1) : item.rating) : null;
 

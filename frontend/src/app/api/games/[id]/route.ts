@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { fetchGameDetails } from '@/lib/igdb';
+import { mapGameToMediaItem } from '@/types/media';
 
 export async function GET(
   request: NextRequest,
@@ -38,8 +39,14 @@ export async function GET(
       // ignore
     }
 
+    const mediaItem = mapGameToMediaItem(game);
+
     return NextResponse.json({
-      game,
+      game: {
+        ...mediaItem,
+        ...game,
+      },
+      mediaItem,
       soundtrack,
     });
   } catch (error: any) {

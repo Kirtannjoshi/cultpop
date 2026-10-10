@@ -24,22 +24,36 @@ export async function GET(
           coverUrl = coverUrl.replace(/^http:/, 'https:');
         }
 
-        return NextResponse.json({
-          id: data.id,
+        const bookObj = {
+          id: String(data.id),
+          type: 'book' as const,
           title: info.title || 'Unknown Title',
+          year: info.publishedDate ? info.publishedDate.split('-')[0] : undefined,
+          coverUrl: coverUrl || `https://covers.openlibrary.org/b/id/10134704-L.jpg`,
+          creators: info.authors || ['Unknown Author'],
+          externalIds: { googleBooks: data.id },
+          externalRating: info.averageRating ? { source: 'Google Books', value: info.averageRating } : undefined,
+          overview: info.description || 'No description available for this book.',
+          genres: info.categories || ['Literature'],
+
+          // Backward compatibility fields
           authors: info.authors || ['Unknown Author'],
           publisher: info.publisher || 'Unknown Publisher',
           publishedDate: info.publishedDate || '',
           description: info.description || 'No description available for this book.',
           pageCount: info.pageCount || null,
           categories: info.categories || ['Literature'],
-          coverUrl: coverUrl || `https://covers.openlibrary.org/b/id/10134704-L.jpg`,
           previewLink: info.previewLink ? info.previewLink.replace(/^http:/, 'https:') : null,
           infoLink: info.infoLink ? info.infoLink.replace(/^http:/, 'https:') : null,
           buyLink: data.saleInfo?.buyLink || null,
           language: info.language || 'en',
           averageRating: info.averageRating || null,
           ratingsCount: info.ratingsCount || null
+        };
+
+        return NextResponse.json({
+          ...bookObj,
+          mediaItem: bookObj,
         });
       }
     } catch (e) {

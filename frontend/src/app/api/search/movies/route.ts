@@ -46,15 +46,20 @@ export async function GET(request: NextRequest) {
       const normalized = (tmdbData.results || [])
         .filter((item: any) => item.media_type === 'movie' || item.media_type === 'tv')
         .map((item: any) => ({
-          id: item.id,
+          id: String(item.id),
+          type: item.media_type === 'tv' ? 'tv' : 'movie',
           title: item.title || item.name,
-          poster_path: item.poster_path,
+          year: (item.release_date || item.first_air_date || '').split('-')[0] || undefined,
+          coverUrl: item.poster_path ? `https://image.tmdb.org/t/p/w500${item.poster_path}` : undefined,
+          creators: [],
+          externalIds: { tmdb: item.id },
+          externalRating: item.vote_average ? { source: 'TMDB', value: Math.round(item.vote_average * 10) / 10 } : undefined,
+          overview: item.overview,
           backdrop_path: item.backdrop_path,
           vote_average: item.vote_average,
           release_date: item.release_date || item.first_air_date,
           media_type: item.media_type,
           isTv: item.media_type === 'tv',
-          overview: item.overview
         }));
 
       return NextResponse.json({ results: normalized });
