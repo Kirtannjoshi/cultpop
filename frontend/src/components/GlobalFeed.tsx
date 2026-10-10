@@ -40,15 +40,21 @@ export function GlobalFeed() {
   }, [session?.accessToken]);
 
   return (
-    <div className="max-w-2xl mx-auto py-8">
-      <div className="flex items-center justify-between mb-8">
-        <h2 className="text-xl font-bold text-white flex items-center gap-2">
-          <svg viewBox="0 0 24 24" className="w-6 h-6 fill-current text-[#E8FF00]">
-             <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-1 14.5v-9l6 4.5-6 4.5z"/>
-          </svg>
-          Your Feed
-        </h2>
-        <span className="text-xs text-white/35 uppercase tracking-[0.22em]">Threads, posts, and culture</span>
+    <div className="max-w-2xl mx-auto py-6 sm:py-8 px-2 sm:px-0">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 border-b border-white/10 pb-4">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2.5 py-0.5 rounded border border-[#E8FF00]/20">
+              Twitter/X × Letterboxd Feed
+            </span>
+            <span className="text-[10px] font-black uppercase tracking-widest text-red-400 bg-red-500/10 px-2.5 py-0.5 rounded border border-red-500/20 flex items-center gap-1">
+              💀 DOOM Score Engine
+            </span>
+          </div>
+          <h2 className="text-xl sm:text-2xl font-black text-white flex items-center gap-2 mt-1">
+            Cultural Feed & Doomscroller
+          </h2>
+        </div>
       </div>
 
       {loading ? (

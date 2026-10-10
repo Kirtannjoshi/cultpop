@@ -7,6 +7,7 @@ import { Gamepad2, Check, Heart, Plus, Bookmark, ExternalLink, Play, Disc, Star,
 import toast from 'react-hot-toast';
 import { IGDBGameItem } from '@/lib/igdb';
 import { VideoPlayer } from './VideoPlayer';
+import { FranchiseEcosystem } from './FranchiseEcosystem';
 
 interface Collection {
   _id: string;
@@ -239,64 +240,87 @@ export function GameDetailView({
 
             {game.platforms.length > 0 && (
               <div className="flex flex-wrap gap-2 pt-2 justify-center md:justify-start">
-                {game.platforms.map((plat) => (
-                  <span
-                    key={plat}
-                    className="px-2.5 py-1 bg-zinc-900 border border-white/10 text-[9px] font-bold text-zinc-300 uppercase tracking-wider rounded-lg flex items-center gap-1"
-                  >
-                    <Monitor size={10} className="text-[#E8FF00]" /> {plat}
-                  </span>
-                ))}
+                {game.platforms.map((plat) => {
+                  const pLower = plat.toLowerCase();
+                  let colorClass = 'bg-zinc-900 border-white/10 text-zinc-300';
+                  let icon = <Monitor size={11} className="text-[#E8FF00]" />;
+
+                  if (pLower.includes('playstation') || pLower.includes('ps5') || pLower.includes('ps4')) {
+                    colorClass = 'bg-indigo-950/80 border-indigo-500/30 text-indigo-300';
+                    icon = (
+                      <svg className="w-3 h-3 fill-indigo-400" viewBox="0 0 24 24">
+                        <path d="M23.669 17.29c-.067-.584-.662-1.109-1.636-1.527-1.168-.501-2.736-.838-4.475-.989v-2.18c0-.79-.172-1.428-.517-1.916-.345-.487-.847-.731-1.506-.731-.497 0-.952.148-1.365.444-.413.296-.732.709-.957 1.239v.032l-2.032-1.487c.725-1.242 1.666-2.19 2.823-2.844 1.157-.654 2.451-.981 3.882-.981 1.761 0 3.197.476 4.308 1.428 1.111.952 1.667 2.222 1.667 3.81 0 1.151-.271 2.227-.813 3.228-.542 1.001-1.353 1.825-2.433 2.474zM.331 17.29c.067-.584.662-1.109 1.636-1.527 1.168-.501 2.736-.838 4.475-.989v-2.18c0-.79.172-1.428.517-1.916.345-.487.847-.731 1.506-.731.497 0 .952.148 1.365.444.413.296.732.709.957 1.239v.032l2.032-1.487c-.725-1.242-1.666-2.19-2.823-2.844-1.157-.654-2.451-.981-3.882-.981-1.761 0-3.197.476-4.308 1.428C.612 8.878.056 10.148.056 11.736c0 1.151.271 2.227.813 3.228.542 1.001 1.353 1.825 2.433 2.474z" />
+                      </svg>
+                    );
+                  } else if (pLower.includes('xbox')) {
+                    colorClass = 'bg-emerald-950/80 border-emerald-500/30 text-emerald-300';
+                    icon = (
+                      <svg className="w-3 h-3 fill-emerald-400" viewBox="0 0 24 24">
+                        <path d="M4.646 2.502c2.091-1.378 4.606-2.022 7.354-2.022 2.748 0 5.263.644 7.354 2.022.428.282.809.605 1.144.97-.611.536-1.423 1.189-2.438 1.958-2.614 1.979-5.613 3.593-6.06 3.834-.447-.241-3.446-1.855-6.06-3.834-1.015-.769-1.827-1.422-2.438-1.958.335-.365.716-.688 1.144-.97z" />
+                      </svg>
+                    );
+                  } else if (pLower.includes('nintendo') || pLower.includes('switch')) {
+                    colorClass = 'bg-red-950/80 border-red-500/30 text-red-300';
+                    icon = (
+                      <svg className="w-3 h-3 fill-red-400" viewBox="0 0 24 24">
+                        <path d="M7.4 0H0v24h7.4A4.6 4.6 0 0 0 12 19.4V4.6A4.6 4.6 0 0 0 7.4 0zM16.6 0H24v24h-7.4a4.6 4.6 0 0 1-4.6-4.6V4.6A4.6 4.6 0 0 1 16.6 0z" />
+                      </svg>
+                    );
+                  } else if (pLower.includes('pc') || pLower.includes('steam') || pLower.includes('windows')) {
+                    colorClass = 'bg-blue-950/80 border-blue-500/30 text-blue-300';
+                    icon = (
+                      <svg className="w-3 h-3 fill-blue-400" viewBox="0 0 24 24">
+                        <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.757 1.428-1.252 2.427-1.252.327 0 .638.056.93.153l3.31-4.764v-.069c0-2.477 2.008-4.484 4.484-4.484s4.484 2.008 4.484 4.484-2.008 4.484-4.484 4.484c-.114 0-.224-.01-.336-.017l-4.708 3.367c.038.228.063.46.063.697 0 2.302-1.866 4.168-4.168 4.168-1.921 0-3.535-1.303-4.004-3.076L.085 15.397C1.042 20.354 5.922 24 11.979 24c6.627 0 12-5.373 12-12s-5.373-12-12-12z" />
+                      </svg>
+                    );
+                  }
+
+                  return (
+                    <span
+                      key={plat}
+                      className={`px-3 py-1 border text-[10px] font-black uppercase tracking-wider rounded-xl flex items-center gap-1.5 shadow-md ${colorClass}`}
+                    >
+                      {icon}
+                      <span>{plat}</span>
+                    </span>
+                  );
+                })}
               </div>
             )}
 
-            {/* CultPop Action Bar & Interactive 5-Star Rating System */}
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-4">
+            {/* Persistent Action Bar directly under title */}
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 pt-3">
               <button
                 onClick={handlePlayedToggle}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border ${
-                  isPlayed
-                    ? 'bg-[#E8FF00] text-zinc-950 border-[#E8FF00] shadow-[0_0_12px_rgba(232,255,0,0.3)]'
-                    : 'bg-zinc-900 text-white border-white/10 hover:bg-zinc-800'
+                className={`px-4 py-2 font-semibold text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isPlayed ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
                 }`}
               >
-                <Check size={14} className={isPlayed ? 'stroke-[3]' : ''} />
-                {isPlayed ? 'Played' : 'Mark as Played'}
+                <Check size={14} /> {isPlayed ? 'Played' : 'Log'}
               </button>
 
               <button
-                onClick={handleLikeToggle}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-300 hover:text-white transition-all cursor-pointer"
+                onClick={() => handleRateGame(4.5)}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                <Heart size={14} className={isLiked ? 'fill-pink-500 text-pink-500' : ''} />
-                {isLiked ? 'Liked' : 'Like'}
+                <Star size={14} className="text-[#D4F000]" fill="#D4F000" /> Rate
               </button>
 
               <button
                 onClick={handleWatchlistToggle}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-300 hover:text-white transition-all cursor-pointer"
+                className={`px-4 py-2 font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isWatchlist ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                }`}
               >
-                <Plus size={14} className={isWatchlist ? 'text-emerald-400' : ''} />
-                {isWatchlist ? 'In Backlog' : '+ Backlog'}
+                <Plus size={14} /> {isWatchlist ? 'In Backlog' : 'Watchlist'}
               </button>
 
-              {/* 5-Star Strike Rating Input */}
-              <div className="flex items-center gap-1 px-3 py-1.5 bg-zinc-900 border border-white/10 rounded-xl">
-                <span className="text-[10px] font-black text-zinc-500 uppercase mr-1">Rate:</span>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <button
-                    key={star}
-                    onClick={() => handleRateGame(star)}
-                    className="p-1 hover:scale-125 transition-transform cursor-pointer"
-                    title={`Rate ${star} Stars`}
-                  >
-                    <Star
-                      size={14}
-                      className={userRating && userRating >= star ? 'text-[#E8FF00] fill-[#E8FF00]' : 'text-zinc-600 hover:text-white'}
-                    />
-                  </button>
-                ))}
-              </div>
+              <button
+                onClick={handlePlayedToggle}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                ✎ Review
+              </button>
 
               <div className="relative">
                 <button
@@ -423,6 +447,82 @@ export function GameDetailView({
             </div>
           </div>
         )}
+
+        {/* LIVE STREAMS & CREATOR HUB (Twitch, Kick, YouTube Gaming) */}
+        <div className="bg-zinc-900/40 border border-white/10 rounded-2xl p-6 space-y-4 shadow-xl">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-base">📡</span>
+              <h3 className="text-xs font-black uppercase tracking-widest text-white">Live Streams & Creator Hub</h3>
+            </div>
+            <span className="text-[9px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2.5 py-0.5 rounded border border-[#E8FF00]/20">
+              Live Gaming Feed
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            {/* Twitch */}
+            <a
+              href={`https://www.twitch.tv/directory/category/${encodeURIComponent(game.name.toLowerCase())}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-purple-950/60 hover:bg-purple-900/80 border border-purple-500/30 text-white transition-all cursor-pointer group shadow-lg"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-purple-600 flex items-center justify-center text-white shadow-md">
+                  <svg className="w-4 h-4 fill-white" viewBox="0 0 24 24">
+                    <path d="M11.571 4.714h1.715v5.143H11.57zm4.715 0H18v5.143h-1.714zM6 0L1.714 4.286v15.428h5.143V24l4.286-4.286h3.428L22.286 12V0zm14.571 11.143l-3.428 3.428h-3.429l-3 3v-3H6.857V1.714h13.714z" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-xs text-white group-hover:text-purple-300">Twitch Live</h4>
+                  <span className="text-[9px] text-zinc-400">Watch Streams</span>
+                </div>
+              </div>
+              <ExternalLink size={12} className="text-zinc-400 group-hover:text-white" />
+            </a>
+
+            {/* Kick */}
+            <a
+              href={`https://kick.com/category/${encodeURIComponent(game.name.toLowerCase())}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-emerald-950/60 hover:bg-emerald-900/80 border border-emerald-500/30 text-white transition-all cursor-pointer group shadow-lg"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-[#53FC18] flex items-center justify-center text-black font-black text-sm shadow-md">
+                  K
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-xs text-white group-hover:text-emerald-300">Kick Streamers</h4>
+                  <span className="text-[9px] text-zinc-400">Live Channels</span>
+                </div>
+              </div>
+              <ExternalLink size={12} className="text-zinc-400 group-hover:text-white" />
+            </a>
+
+            {/* YouTube Gaming */}
+            <a
+              href={`https://www.youtube.com/results?search_query=${encodeURIComponent(game.name + ' live stream gameplay')}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-between p-3.5 rounded-xl bg-red-950/60 hover:bg-red-900/80 border border-red-500/30 text-white transition-all cursor-pointer group shadow-lg"
+            >
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-red-600 flex items-center justify-center text-white shadow-md">
+                  <svg className="w-4 h-4 fill-white" viewBox="0 0 24 24">
+                    <path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z" />
+                  </svg>
+                </div>
+                <div>
+                  <h4 className="font-extrabold text-xs text-white group-hover:text-red-300">YouTube Gaming</h4>
+                  <span className="text-[9px] text-zinc-400">Live Broadcasts</span>
+                </div>
+              </div>
+              <ExternalLink size={12} className="text-zinc-400 group-hover:text-white" />
+            </a>
+          </div>
+        </div>
 
         {/* Gameplay Trailers & Videos Section */}
         {game.videos.length > 0 && (
@@ -585,6 +685,9 @@ export function GameDetailView({
             </div>
           </div>
         )}
+
+        {/* Cross-Media Franchise Ecosystem */}
+        <FranchiseEcosystem title={game.name} currentType="game" currentId={game.id} />
       </div>
     </div>
   );

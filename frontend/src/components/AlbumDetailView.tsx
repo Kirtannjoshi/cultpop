@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { Play, Pause, Music, ArrowLeft, Heart, Plus, Check, ShoppingBag } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { API_URL } from '../lib/config';
+import { FranchiseEcosystem } from './FranchiseEcosystem';
 
 interface Track {
   trackId: number;
@@ -180,12 +181,14 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
   };
 
   const formatTime = (time: number) => {
+    if (!time || isNaN(time)) return '0:00';
+    const m = Math.floor(time / 60);
     const s = Math.floor(time % 60);
-    return `0:${s < 10 ? '0' : ''}${s}`;
+    return `${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
   const formatDuration = (millis?: number) => {
-    if (!millis) return '0:00';
+    if (!millis || isNaN(millis)) return '0:00';
     const seconds = Math.floor(millis / 1000);
     const m = Math.floor(seconds / 60);
     const s = seconds % 60;
@@ -428,37 +431,35 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
               <span>{tracks.length} Songs</span>
             </div>
 
-            {/* Compact Ghost Action Row */}
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 mt-4">
-              <button
-                onClick={toggleLike}
-                className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all text-xs cursor-pointer"
-              >
-                <Heart size={16} className={isLiked ? "fill-pink-500 text-pink-500" : ""} />
-                {isLiked ? 'Liked' : 'Like'}
-              </button>
-
-              <button
-                onClick={toggleWatchlist}
-                className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all text-xs cursor-pointer"
-              >
-                {isInWatchlist ? (
-                  <>
-                    <Check size={16} className="text-emerald-400" /> In Watchlist
-                  </>
-                ) : (
-                  <>
-                    <Plus size={16} /> Watchlist
-                  </>
-                )}
-              </button>
-
+            {/* Persistent Action Bar directly under title */}
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2.5 my-3">
               <button
                 onClick={toggleWatched}
-                className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all text-xs cursor-pointer"
+                className={`px-4 py-2 font-semibold text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isWatched ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                }`}
               >
-                <Check size={16} className={isWatched ? "text-emerald-400" : ""} />
-                {isWatched ? 'Listened' : 'Mark Listened'}
+                <Check size={14} /> {isWatched ? 'Listened' : 'Log'}
+              </button>
+              <button
+                onClick={() => setShowLogModal(true)}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                ★ Rate
+              </button>
+              <button
+                onClick={toggleWatchlist}
+                className={`px-4 py-2 font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isInWatchlist ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                }`}
+              >
+                <Plus size={14} /> {isInWatchlist ? 'In Watchlist' : 'Watchlist'}
+              </button>
+              <button
+                onClick={() => setShowLogModal(true)}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                ✎ Review
               </button>
             </div>
 
@@ -633,6 +634,9 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
             })}
           </div>
         </div>
+
+        {/* Cross-Media Franchise Ecosystem */}
+        <FranchiseEcosystem title={album.collectionName} currentType="album" currentId={album.collectionId} />
       {showLogModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fadeIn">
           <div className="relative w-full max-w-md bg-[#181818] border border-white/10 rounded-xl p-6 shadow-2xl space-y-6">

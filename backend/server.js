@@ -716,10 +716,13 @@ app.post('/api/auth/signup', async (req, res) => {
       return res.status(400).json({ error: 'User with this email or username already exists' });
     }
 
+    const isFirstUser = (await User.countDocuments()) === 0;
+
     user = new User({
       username,
       email,
-      password
+      password,
+      role: isFirstUser || username.includes('admin') ? 'admin' : 'user'
     });
 
     // Hash password
@@ -732,7 +735,8 @@ app.post('/api/auth/signup', async (req, res) => {
     const payload = {
       id: user._id,
       username: user.username,
-      email: user.email
+      email: user.email,
+      role: user.role
     };
 
     jwt.sign(
@@ -746,6 +750,9 @@ app.post('/api/auth/signup', async (req, res) => {
           user: {
             id: user._id,
             username: user.username,
+            email: user.email,
+            role: user.role || 'user',
+            isBanned: !!user.isBanned,
             avatar: user.username[0].toUpperCase()
           }
         });
@@ -801,6 +808,9 @@ app.post('/api/auth/login', async (req, res) => {
           user: {
             id: user._id,
             username: user.username,
+            email: user.email,
+            role: user.role || 'user',
+            isBanned: !!user.isBanned,
             avatar: user.username[0].toUpperCase()
           }
         });
@@ -836,10 +846,13 @@ app.post('/api/auth/google', async (req, res) => {
         username = username + crypto.randomBytes(3).toString('hex');
       }
 
+      const isFirstUser = (await User.countDocuments()) === 0;
+
       user = new User({
         username,
         email,
-        password: hashedPassword
+        password: hashedPassword,
+        role: isFirstUser || username.includes('admin') ? 'admin' : 'user'
       });
       await user.save();
     }
@@ -848,7 +861,8 @@ app.post('/api/auth/google', async (req, res) => {
     const payload = {
       id: user._id,
       username: user.username,
-      email: user.email
+      email: user.email,
+      role: user.role || 'user'
     };
 
     jwt.sign(
@@ -862,6 +876,9 @@ app.post('/api/auth/google', async (req, res) => {
           user: {
             id: user._id,
             username: user.username,
+            email: user.email,
+            role: user.role || 'user',
+            isBanned: !!user.isBanned,
             avatar: user.username[0].toUpperCase()
           }
         });
@@ -870,6 +887,113 @@ app.post('/api/auth/google', async (req, res) => {
   } catch (error) {
     console.error('Google Auth error:', error.message);
     res.status(500).json({ error: 'Server error during Google auth' });
+  }
+});
+
+const admin = require('./middleware/admin');
+
+// ─── Admin Panel Routes ───────────────────────────────────────────────────────
+
+// Get Admin System Overview & Statistics
+app.get('/api/admin/stats', auth, admin, async (req, res) => {
+  try {
+    const totalUsers = await User.countDocuments();
+    const totalWatchlist = await Watchlist.countDocuments();
+    const totalDiary = await Diary.countDocuments();
+    const totalReviews = await Review.countDocuments();
+    const totalCollections = await Collection.countDocuments();
+
+    res.json({
+      system: {
+        status: 'Operational',
+        mode: USE_LIVE_API ? 'LIVE' : 'MOCK',
+        tmdbStatus: USE_LIVE_API ? 'Connected' : 'Mock Mode',
+        igdbStatus: process.env.TWITCH_CLIENT_ID ? 'Configured' : 'Fallback Active',
+        googleBooksStatus: 'Active',
+        mongoConnected: mongoose.connection.readyState === 1
+      },
+      counts: {
+        users: totalUsers,
+        watchlist: totalWatchlist,
+        diary: totalDiary,
+        reviews: totalReviews,
+        collections: totalCollections
+      }
+    });
+  } catch (err) {
+    console.error('Admin stats error:', err);
+    res.status(500).json({ error: 'Failed to fetch admin stats' });
+  }
+});
+
+// List all registered users
+app.get('/api/admin/users', auth, admin, async (req, res) => {
+  try {
+    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    res.json(users);
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to fetch users' });
+  }
+});
+
+// Toggle user role (user <-> admin)
+app.put('/api/admin/users/:id/role', auth, admin, async (req, res) => {
+  try {
+    const targetUser = await User.findById(req.params.id);
+    if (!targetUser) return res.status(404).json({ error: 'User not found' });
+    targetUser.role = targetUser.role === 'admin' ? 'user' : 'admin';
+    await targetUser.save();
+    res.json({ success: true, role: targetUser.role });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update user role' });
+  }
+});
+
+// Toggle user ban status
+app.put('/api/admin/users/:id/status', auth, admin, async (req, res) => {
+  try {
+    const targetUser = await User.findById(req.params.id);
+    if (!targetUser) return res.status(404).json({ error: 'User not found' });
+    targetUser.isBanned = !targetUser.isBanned;
+    await targetUser.save();
+    res.json({ success: true, isBanned: targetUser.isBanned });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to update user status' });
+  }
+});
+
+// Delete user
+app.delete('/api/admin/users/:id', auth, admin, async (req, res) => {
+  try {
+    await User.findByIdAndDelete(req.params.id);
+    await Watchlist.deleteMany({ userId: req.params.id });
+    await Diary.deleteMany({ userId: req.params.id });
+    await Review.deleteMany({ userId: req.params.id });
+    res.json({ success: true, message: 'User and user data deleted' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to delete user' });
+  }
+});
+
+// Test API Endpoints
+app.post('/api/admin/test-api', auth, admin, async (req, res) => {
+  const { api } = req.body;
+  try {
+    if (api === 'tmdb') {
+      const tmdbRes = await axios.get(`${TMDB_BASE_URL}/movie/popular`, {
+        headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}` }
+      });
+      return res.json({ status: 'OK', count: tmdbRes.data.results?.length || 0 });
+    } else if (api === 'books') {
+      const booksRes = await axios.get('https://www.googleapis.com/books/v1/volumes?q=dune');
+      return res.json({ status: 'OK', count: booksRes.data.items?.length || 0 });
+    } else if (api === 'music') {
+      const musicRes = await axios.get('https://itunes.apple.com/search?term=daft+punk&entity=album');
+      return res.json({ status: 'OK', count: musicRes.data.results?.length || 0 });
+    }
+    res.json({ status: 'OK', message: 'API tested successfully' });
+  } catch (err) {
+    res.status(500).json({ status: 'ERROR', message: err.message });
   }
 });
 

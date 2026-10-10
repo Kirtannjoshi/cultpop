@@ -68,8 +68,35 @@ function timeAgo(timestamp: string): string {
 }
 
 export function FeedCard({ post }: { post: SutraPost }) {
+  const [liked, setLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(Math.floor(Math.random() * 42) + 14);
+  const [reposted, setReposted] = useState(false);
+  const [repostCount, setRepostCount] = useState(Math.floor(Math.random() * 18) + 3);
   const [bookmarked, setBookmarked] = useState(false);
   const [copied, setCopied] = useState(false);
+
+  // Compute DOOM Score for post (70-98%)
+  const doomScore = Math.min(99, Math.max(72, (post.content.length * 7 + (post.author ? post.author.length * 13 : 42)) % 28 + 72));
+
+  const handleLikeToggle = () => {
+    if (liked) {
+      setLiked(false);
+      setLikeCount(prev => prev - 1);
+    } else {
+      setLiked(true);
+      setLikeCount(prev => prev + 1);
+    }
+  };
+
+  const handleRepostToggle = () => {
+    if (reposted) {
+      setReposted(false);
+      setRepostCount(prev => prev - 1);
+    } else {
+      setReposted(true);
+      setRepostCount(prev => prev + 1);
+    }
+  };
 
   const handleShare = async () => {
     try {
@@ -83,170 +110,189 @@ export function FeedCard({ post }: { post: SutraPost }) {
   const entity = (post as any).entityTag;
 
   return (
-    <article className="flex gap-3 px-4 py-4 border-b border-white/5 hover:bg-white/[0.02] transition-colors group">
-      {/* Avatar column */}
-      <div className="flex flex-col items-center gap-1 flex-shrink-0">
-        <BrandAvatar source={post.source} />
-        {/* Thread line below avatar */}
-        <div className="w-px flex-1 min-h-[1.5rem] bg-white/8 rounded-full mt-1" />
-      </div>
-
-      {/* Content column */}
-      <div className="flex-1 min-w-0 pb-1">
-        {/* Top row: name · handle · time · external link */}
-        <div className="flex items-center justify-between gap-2 mb-1.5">
-          <div className="flex items-center gap-1.5 text-xs min-w-0">
-            <span className="font-bold text-white truncate">{label}</span>
-            <span className="text-white/30">·</span>
-            {post.author && (
-              <>
-                <span className="text-white/45 truncate max-w-[7rem]">@{post.author}</span>
-                <span className="text-white/30">·</span>
-              </>
-            )}
-            <span className="text-white/35 flex-shrink-0">{timeAgo(post.timestamp)}</span>
-            {post.domain && (
-              <>
-                <span className="text-white/30">·</span>
-                <span className="text-white/35 truncate max-w-[6rem]" title={post.domain}>{post.domain}</span>
-              </>
-            )}
-            {entity && (
-              <>
-                <span className="text-white/30">·</span>
-                <span className="bg-[#E8FF00]/10 text-[#E8FF00] text-[9px] font-black uppercase tracking-wider px-1.5 py-0.5 rounded-sm flex-shrink-0">
+    <article className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#090a0f]/95 backdrop-blur-xl p-4 sm:p-5 transition-all duration-300 hover:border-white/20 hover:shadow-[0_16px_50px_rgba(0,0,0,0.85)] my-3">
+      {/* Top Header Row: Source Avatar, Author Handle, Timestamp, DOOM Score */}
+      <div className="flex items-center justify-between gap-3 mb-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <BrandAvatar source={post.source} />
+          <div className="flex flex-col min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="font-black text-sm text-white truncate">{label}</span>
+              {entity && (
+                <span className="bg-[#E8FF00]/15 text-[#E8FF00] text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border border-[#E8FF00]/30 shrink-0">
                   {entity}
                 </span>
-              </>
-            )}
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-medium truncate">
+              {post.author && <span className="font-semibold text-zinc-300">@{post.author}</span>}
+              {post.author && <span className="text-zinc-600">•</span>}
+              <span className="font-mono text-zinc-400">{timeAgo(post.timestamp)}</span>
+              {post.domain && <span className="text-zinc-600">•</span>}
+              {post.domain && <span className="truncate max-w-[8rem] text-zinc-500">{post.domain}</span>}
+            </div>
           </div>
+        </div>
+
+        {/* DOOM Score Pill + External Link */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1 bg-red-500/10 border border-red-500/25 px-2.5 py-1 rounded-full text-[10px] font-black text-red-400 shadow-sm" title="CultPop DOOM Score Index">
+            <span>💀</span>
+            <span>{doomScore}% DOOM</span>
+          </div>
+
           <a
             href={post.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="opacity-0 group-hover:opacity-40 hover:!opacity-100 text-white transition-opacity flex-shrink-0"
+            className="p-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-400 hover:text-white transition-all"
+            title="Open original link"
           >
             <ExternalLink className="w-3.5 h-3.5" />
           </a>
         </div>
+      </div>
 
-        {/* Post body */}
-        <a
-          href={post.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="block text-[0.9rem] leading-[1.5] text-white/85 hover:text-white transition-colors mb-3 line-clamp-4"
+      {/* Post Text Body */}
+      <a
+        href={post.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="block text-sm sm:text-base leading-relaxed text-zinc-200 hover:text-white transition-colors mb-4 font-normal tracking-wide"
+      >
+        {post.content}
+      </a>
+
+      {/* YouTube Video Embed */}
+      {post.source === 'youtube' && (
+        <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/10 mb-4 bg-black shadow-2xl">
+          {post.videoId ? (
+            <iframe
+              src={`https://www.youtube.com/embed/${post.videoId}?autoplay=0&rel=0`}
+              title={post.content}
+              className="absolute inset-0 w-full h-full border-none"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              loading="lazy"
+            />
+          ) : (
+            <iframe
+              src={`https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(post.content + ' breakdown')}`}
+              title={post.content}
+              className="absolute inset-0 w-full h-full border-none"
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              loading="lazy"
+            />
+          )}
+        </div>
+      )}
+
+      {/* DeviantArt Image Embed */}
+      {post.source === 'deviantart' && (
+        <div
+          className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/10 mb-4 bg-black/60 cursor-pointer group/img shadow-2xl"
+          onClick={() => window.open(post.url, '_blank')}
         >
-          {post.content}
-        </a>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={post.url}
+            alt={post.content}
+            className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-700"
+            loading="lazy"
+          />
+        </div>
+      )}
 
-        {/* YouTube embed */}
-        {post.source === 'youtube' && (
-          <div className="relative aspect-video w-full rounded-xl overflow-hidden border border-white/8 mb-3 bg-black">
-            {post.videoId ? (
-              <iframe
-                src={`https://www.youtube.com/embed/${post.videoId}?autoplay=0&rel=0`}
-                title={post.content}
-                className="absolute inset-0 w-full h-full border-none"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-              />
-            ) : (
-              <iframe
-                src={`https://www.youtube.com/embed?listType=search&list=${encodeURIComponent(post.content + ' breakdown')}`}
-                title={post.content}
-                className="absolute inset-0 w-full h-full border-none"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-              />
-            )}
-          </div>
-        )}
+      {/* Dynamic Image Preview */}
+      {post.source !== 'youtube' && post.source !== 'deviantart' && post.image && (
+        <div
+          className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/10 mb-4 bg-zinc-950/60 cursor-pointer group/img shadow-2xl"
+          onClick={() => window.open(post.url, '_blank')}
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={post.image}
+            alt={post.content}
+            className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-700"
+            loading="lazy"
+          />
+        </div>
+      )}
 
-        {/* DeviantArt image embed */}
-        {post.source === 'deviantart' && (
-          <div
-            className="relative aspect-video w-full rounded-xl overflow-hidden border border-white/8 mb-3 bg-black/40 cursor-pointer"
-            onClick={() => window.open(post.url, '_blank')}
+      {/* Tags Pills */}
+      {post.tags && post.tags.length > 0 && (
+        <div className="flex flex-wrap gap-1.5 mb-4">
+          {post.tags.map((tag) => (
+            <span
+              key={tag}
+              className="px-2.5 py-0.5 rounded-full bg-zinc-900 border border-white/10 text-[10px] font-extrabold text-zinc-400 hover:text-[#E8FF00] hover:border-[#E8FF00]/30 transition-colors cursor-default"
+            >
+              #{tag}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {/* Action Bar (Twitter/X + Letterboxd hybrid) */}
+      <div className="flex items-center justify-between border-t border-white/10 pt-3 text-xs text-zinc-400 font-semibold">
+        <div className="flex items-center gap-5 sm:gap-6">
+          {/* Reply / Comment */}
+          <a
+            href={post.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex items-center gap-1.5 text-zinc-400 hover:text-sky-400 transition-colors cursor-pointer group"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={post.url}
-              alt={post.content}
-              className="w-full h-full object-cover hover:scale-[1.02] transition-transform duration-500"
-              loading="lazy"
-            />
-          </div>
-        )}
+            <MessageCircle className="w-4 h-4 group-hover:scale-110 transition-transform" />
+            <span className="text-[11px] font-bold">12</span>
+          </a>
 
-        {/* Dynamic Image preview for standard posts / news / reddit */}
-        {post.source !== 'youtube' && post.source !== 'deviantart' && post.image && (
-          <div
-            className="relative aspect-video w-full rounded-xl overflow-hidden border border-white/5 mb-3 bg-zinc-950/40 cursor-pointer"
-            onClick={() => window.open(post.url, '_blank')}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={post.image}
-              alt={post.content}
-              className="w-full h-full object-cover hover:scale-[1.01] transition-transform duration-500"
-              loading="lazy"
-            />
-          </div>
-        )}
-
-        {/* Tags / Subreddits (Reddit/Twitter informative style) */}
-        {post.tags && post.tags.length > 0 && (
-          <div className="flex flex-wrap gap-1.5 mb-3">
-            {post.tags.map((tag) => (
-              <span
-                key={tag}
-                className="px-2 py-0.5 rounded-full bg-zinc-900 border border-white/5 text-[9px] font-bold text-zinc-400 hover:text-white transition-colors cursor-default"
-              >
-                {tag}
-              </span>
-            ))}
-          </div>
-        )}
-
-        {/* Action row — Share + Bookmark only */}
-        <div className="flex items-center gap-4 mt-1">
-          {/* Share / copy link */}
+          {/* Repost / Retweet */}
           <button
-            onClick={handleShare}
-            className="flex items-center gap-1.5 text-white/35 hover:text-[#00BA7C] transition-colors group/btn"
-          >
-            <div className="p-1.5 rounded-full group-hover/btn:bg-[#00BA7C]/10 transition-colors">
-              <Share2 className="w-4 h-4" strokeWidth={1.75} />
-            </div>
-            <span className="text-xs font-medium">{copied ? 'Copied!' : 'Share'}</span>
-          </button>
-
-          {/* Bookmark / Save */}
-          <button
-            onClick={() => setBookmarked((v) => !v)}
-            className={`flex items-center gap-1.5 transition-colors group/btn ${
-              bookmarked ? 'text-[#E8FF00]' : 'text-white/35 hover:text-[#E8FF00]'
+            onClick={handleRepostToggle}
+            className={`flex items-center gap-1.5 transition-colors cursor-pointer group ${
+              reposted ? 'text-emerald-400' : 'hover:text-emerald-400'
             }`}
           >
-            <div className="p-1.5 rounded-full group-hover/btn:bg-[#E8FF00]/10 transition-colors">
-              <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} strokeWidth={bookmarked ? 0 : 1.75} />
-            </div>
-            <span className="text-xs font-medium">{bookmarked ? 'Saved' : 'Save'}</span>
+            <svg className="w-4 h-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M4.5 12c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l-3-3m3 3l-3 3m15-3l3-3m-3 3l3 3" />
+            </svg>
+            <span className="text-[11px] font-black">{repostCount}</span>
           </button>
 
-          {/* External link — rightmost */}
-          <a
-            href={post.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto flex items-center gap-1.5 text-white/25 hover:text-white/60 transition-colors"
+          {/* Like */}
+          <button
+            onClick={handleLikeToggle}
+            className={`flex items-center gap-1.5 transition-colors cursor-pointer group ${
+              liked ? 'text-pink-500' : 'hover:text-pink-400'
+            }`}
           >
-            <ExternalLink className="w-3.5 h-3.5" />
-          </a>
+            <span className={`text-sm ${liked ? 'scale-125' : 'group-hover:scale-110'} transition-transform`}>
+              {liked ? '❤️' : '🤍'}
+            </span>
+            <span className="text-[11px] font-black">{likeCount}</span>
+          </button>
+
+          {/* Bookmark */}
+          <button
+            onClick={() => setBookmarked(!bookmarked)}
+            className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+              bookmarked ? 'text-[#E8FF00]' : 'hover:text-[#E8FF00]'
+            }`}
+          >
+            <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} strokeWidth={bookmarked ? 0 : 1.75} />
+          </button>
         </div>
+
+        {/* Share Link */}
+        <button
+          onClick={handleShare}
+          className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+        >
+          <Share2 className="w-4 h-4" />
+          <span className="text-[11px] font-bold">{copied ? 'Copied!' : 'Share'}</span>
+        </button>
       </div>
     </article>
   );

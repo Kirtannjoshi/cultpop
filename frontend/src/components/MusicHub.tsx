@@ -6,6 +6,7 @@ import { Disc, TrendingUp, Play, Pause, ExternalLink, Music2, Video, Film, Clock
 import toast from 'react-hot-toast';
 import { CultPopMusicItem, CultPopArtistItem } from '@/lib/services/musicReleaseService';
 import { VideoPlayer } from './VideoPlayer';
+import { UnifiedMediaCard } from './UnifiedMediaCard';
 
 interface YouTubeVideo {
   videoId: string;
@@ -214,85 +215,35 @@ export function MusicHub() {
   };
 
   const renderCardGrid = (items: CultPopMusicItem[]) => (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-3 sm:gap-4">
       {items.map((item) => {
         const isThisPlaying = playingItemId === item.id && isPlaying;
-        const formattedDate = formatDateDisplay(item.releaseDate);
+        const albumId = item.sourceIds.itunes || item.id;
 
         return (
-          <div
-            key={item.id}
-            className="group relative rounded-2xl bg-zinc-900/40 border border-white/5 hover:border-white/20 transition-all p-3 flex flex-col justify-between hover:scale-[1.02] transform duration-300 shadow-xl"
-          >
-            <div>
-              <Link href={item.sourceIds.itunes ? `/music/album/${item.sourceIds.itunes}` : item.externalUrl || '#'} className="block">
-                <div className="w-full aspect-square rounded-xl overflow-hidden bg-zinc-950 relative flex-shrink-0 border border-white/10 shadow-md">
-                  {item.artwork ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={item.artwork}
-                      alt={item.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-zinc-700">
-                      <Disc size={40} />
-                    </div>
-                  )}
-
-                  {/* Source badge */}
-                  <span className={`absolute top-2 left-2 px-2 py-0.5 rounded text-[8px] font-black uppercase tracking-wider ${
-                    item.source === 'spotify' ? 'bg-[#1DB954] text-black' : item.source === 'igdb' ? 'bg-purple-600 text-white' : 'bg-pink-600 text-white'
-                  }`}>
-                    {item.source}
-                  </span>
-
-                  {/* Parent Media Badge if soundtrack */}
-                  {item.parentMedia && (
-                    <span className="absolute bottom-2 left-2 px-2 py-0.5 rounded bg-black/80 backdrop-blur-md border border-white/20 text-[#E8FF00] text-[8px] font-bold truncate max-w-[70%]">
-                      {item.parentMedia.type === 'movie' ? '🎬 Movie' : item.parentMedia.type === 'game' ? '🎮 Game' : '📺 TV'}
-                    </span>
-                  )}
-
-                  {/* 30s Audio Preview Overlay */}
-                  <button
-                    onClick={(e) => handlePlayPreview(item, e)}
-                    className={`absolute bottom-2 right-2 p-2.5 rounded-full border shadow-2xl transition-all cursor-pointer z-10 hover:scale-110 ${
-                      isThisPlaying
-                        ? 'bg-[#E8FF00] text-zinc-950 border-[#E8FF00]'
-                        : 'bg-black/70 backdrop-blur-md text-white border-white/20 hover:bg-black/90 hover:border-[#E8FF00]'
-                    }`}
-                    title={isThisPlaying ? 'Pause Preview' : 'Play 30s Audio Preview'}
-                  >
-                    {isThisPlaying ? <Pause size={13} fill="black" /> : <Play size={13} className="ml-0.5" fill="white" />}
-                  </button>
-                </div>
-
-                <div className="mt-3 min-w-0">
-                  <h4 className="font-bold text-white text-xs line-clamp-1 group-hover:text-[#E8FF00] transition-colors" title={item.title}>
-                    {item.title}
-                  </h4>
-                  <p className="text-[10px] text-zinc-400 mt-0.5 truncate">{item.artist}</p>
-                </div>
-              </Link>
-            </div>
-
-            <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[9px] font-bold text-zinc-500">
-              <span className="flex items-center gap-1 text-zinc-400">
-                <Clock size={10} className="text-[#E8FF00]" /> {formattedDate}
-              </span>
-              {item.externalUrl && (
-                <a
-                  href={item.externalUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-[#E8FF00] transition-colors"
-                  title="Open external link"
-                >
-                  <ExternalLink size={11} />
-                </a>
-              )}
-            </div>
+          <div key={item.id} className="relative group">
+            <UnifiedMediaCard
+              item={{
+                id: albumId,
+                title: item.title,
+                type: 'album',
+                posterUrl: item.artwork,
+                releaseYear: item.releaseDate ? item.releaseDate.split('-')[0] : null,
+                subtitle: item.artist,
+              }}
+            />
+            {/* Play Preview floating action */}
+            <button
+              onClick={(e) => handlePlayPreview(item, e)}
+              className={`absolute top-2.5 left-2.5 p-2 rounded-full border shadow-2xl transition-all cursor-pointer z-20 hover:scale-110 ${
+                isThisPlaying
+                  ? 'bg-[#E8FF00] text-zinc-950 border-[#E8FF00]'
+                  : 'bg-black/75 backdrop-blur-md text-white border-white/20 hover:bg-black/90 hover:border-[#E8FF00]'
+              }`}
+              title={isThisPlaying ? 'Pause Preview' : 'Play 30s Audio Preview'}
+            >
+              {isThisPlaying ? <Pause size={11} fill="black" /> : <Play size={11} className="ml-0.5" fill="white" />}
+            </button>
           </div>
         );
       })}

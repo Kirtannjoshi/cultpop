@@ -3,103 +3,103 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Settings, Eye, Users, Music, BookOpen } from 'lucide-react';
+import { Settings, Film, Music, BookOpen, Gamepad2, Calendar, Star, Eye } from 'lucide-react';
 import { useSession } from 'next-auth/react';
-import { API_URL } from '../../lib/config';
-import { LetterboxdDiary } from '../../components/LetterboxdDiary';
+import { API_URL } from '@/lib/config';
+import { Rating } from '@/components/Rating';
 
-interface DiaryEntry {
-  _id: string;
-  movieId: number;
+interface ActivityItem {
+  id: string;
+  mediaId: string | number;
   title: string;
-  poster_path?: string;
+  posterUrl?: string;
+  type: 'movie' | 'tv' | 'music' | 'book' | 'game';
   userRating?: number;
   reviewContent?: string;
-  watchedAt: string;
-}
-
-interface MusicAlbum {
-  id: number | string;
-  title: string;
-  artistName: string;
-  artworkUrl?: string | null;
-  releaseDate?: string;
+  loggedAt: string;
 }
 
 export default function ProfilePage() {
   const { data: session } = useSession();
   const [user, setUser] = useState<any>(null);
-  const [diary, setDiary] = useState<DiaryEntry[]>([]);
-  const [starredArtists, setStarredArtists] = useState<Array<{ id: string; name: string; avatar?: string; type?: string }>>([]);
-  const [soundtrackCount, setSoundtrackCount] = useState(0);
-  const [booksCount, setBooksCount] = useState(0);
-  const [likedAlbums, setLikedAlbums] = useState<MusicAlbum[]>([]);
-  const [listenedAlbums, setListenedAlbums] = useState<MusicAlbum[]>([]);
-  const [musicTab, setMusicTab] = useState<'liked' | 'listened'>('liked');
+  const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [loading, setLoading] = useState(true);
   const router = useRouter();
 
-  const loadMusicAlbums = async () => {
-    const readIds = (key: string) => {
-      try {
-        const stored = JSON.parse(localStorage.getItem(key) || '[]');
-        return Array.isArray(stored) ? stored.map(String).filter(Boolean) : [];
-      } catch {
-        return [];
-      }
-    };
-
-    const likedIds = readIds('liked_albums');
-    const listenedIds = readIds('watched_albums');
-
-    const lookupAlbums = async (ids: string[]) => {
-      if (ids.length === 0) return [] as MusicAlbum[];
-      const uniqueIds = Array.from(new Set(ids)).slice(0, 20);
-      const res = await fetch(`https://itunes.apple.com/lookup?id=${uniqueIds.join(',')}&entity=song`);
-      if (!res.ok) return [] as MusicAlbum[];
-      const json = await res.json();
-      const albums = (json.results || [])
-        .filter((item: any) => item.wrapperType === 'collection')
-        .map((item: any) => ({
-          id: item.collectionId,
-          title: item.collectionName,
-          artistName: item.artistName,
-          artworkUrl: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg') : null,
-          releaseDate: item.releaseDate,
-        }));
-      return albums as MusicAlbum[];
-    };
-
-    try {
-      const [liked, listened] = await Promise.all([lookupAlbums(likedIds), lookupAlbums(listenedIds)]);
-      setLikedAlbums(liked);
-      setListenedAlbums(listened);
-    } catch (error) {
-      console.warn('Failed to load music albums for profile:', error);
-      setLikedAlbums([]);
-      setListenedAlbums([]);
-    }
-  };
-
-  const loadProfileData = async () => {
+  // Load all user activities derived from one single source query
+  const loadProfileActivities = async () => {
     setLoading(true);
     const token = localStorage.getItem('cultpop_token');
     if (!token) {
       router.push('/auth');
       return;
     }
+
     try {
-      // 1. Fetch Diary Log
+      const items: ActivityItem[] = [];
+
+      // 1. Fetch Diary from Backend (Movies & TV)
       const dyRes = await fetch(`${API_URL}/api/diary`, {
         headers: { 'Authorization': `Bearer ${token}` }
       });
       if (dyRes.ok) {
         const dyData = await dyRes.json();
-        setDiary(dyData);
+        dyData.forEach((entry: any) => {
+          items.push({
+            id: entry._id || `dy-${entry.movieId}`,
+            mediaId: entry.movieId,
+            title: entry.movieTitle || entry.title,
+            posterUrl: entry.moviePoster || entry.poster_path,
+            type: entry.isTv ? 'tv' : 'movie',
+            userRating: entry.userRating,
+            reviewContent: entry.reviewContent,
+            loggedAt: entry.watchedAt || new Date().toISOString()
+          });
+        });
       }
 
+      // 2. Fetch Music (watched_albums from localStorage)
+      const musicIds = JSON.parse(localStorage.getItem('watched_albums') || '[]');
+      musicIds.forEach((id: string, index: number) => {
+        items.push({
+          id: `mus-${id}-${index}`,
+          mediaId: id,
+          title: `Album #${id}`,
+          type: 'music',
+          loggedAt: new Date(Date.now() - (index + 1) * 86400000).toISOString()
+        });
+      });
+
+      // 3. Fetch Books (watched_books from localStorage)
+      const bookIds = JSON.parse(localStorage.getItem('watched_books') || '[]');
+      bookIds.forEach((id: string, index: number) => {
+        items.push({
+          id: `bk-${id}-${index}`,
+          mediaId: id,
+          title: `Book #${id}`,
+          type: 'book',
+          loggedAt: new Date(Date.now() - (index + 2) * 86400000).toISOString()
+        });
+      });
+
+      // 4. Fetch Games (watched_games from localStorage)
+      const gameIds = JSON.parse(localStorage.getItem('watched_games') || '[]');
+      gameIds.forEach((id: string, index: number) => {
+        items.push({
+          id: `gm-${id}-${index}`,
+          mediaId: id,
+          title: `Game #${id}`,
+          type: 'game',
+          loggedAt: new Date(Date.now() - (index + 3) * 86400000).toISOString()
+        });
+      });
+
+      // Sort all activities chronologically descending
+      items.sort((a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime());
+      setActivities(items);
+
     } catch (e) {
-      console.error('Failed to load profile details:', e);
+      console.error('Failed to load profile timeline:', e);
     } finally {
       setLoading(false);
     }
@@ -109,44 +109,16 @@ export default function ProfilePage() {
     const saved = localStorage.getItem('cultpop_user');
     if (saved) {
       setUser(JSON.parse(saved));
-      const savedArtists = localStorage.getItem('followed_creators_data');
-      if (savedArtists) {
-        try {
-          const parsed = JSON.parse(savedArtists);
-          setStarredArtists(Array.isArray(parsed) ? parsed : []);
-        } catch {
-          setStarredArtists([]);
-        }
-      }
-      
-      const readAlbums = JSON.parse(localStorage.getItem('watched_albums') || '[]');
-      setSoundtrackCount(readAlbums.length);
-      const readBooks = JSON.parse(localStorage.getItem('watched_books') || '[]');
-      setBooksCount(readBooks.length);
     } else {
       router.push('/auth');
     }
 
     const handleStorage = () => {
       const saved = localStorage.getItem('cultpop_user');
-      if (!saved) {
-        router.push('/auth');
-      } else {
+      if (!saved) router.push('/auth');
+      else {
         setUser(JSON.parse(saved));
-        const savedArtists = localStorage.getItem('followed_creators_data');
-        if (savedArtists) {
-          try {
-            const parsed = JSON.parse(savedArtists);
-            setStarredArtists(Array.isArray(parsed) ? parsed : []);
-          } catch {
-            setStarredArtists([]);
-          }
-        }
-
-        const readAlbums = JSON.parse(localStorage.getItem('watched_albums') || '[]');
-        setSoundtrackCount(readAlbums.length);
-        const readBooks = JSON.parse(localStorage.getItem('watched_books') || '[]');
-        setBooksCount(readBooks.length);
+        loadProfileActivities();
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -155,249 +127,203 @@ export default function ProfilePage() {
 
   useEffect(() => {
     if (user) {
-      loadProfileData();
-      loadMusicAlbums();
+      loadProfileActivities();
     }
   }, [user]);
 
+  // Derive counts per media type directly from single activities list so counts match timeline!
+  const moviesCount = activities.filter(a => a.type === 'movie' || a.type === 'tv').length;
+  const musicCount = activities.filter(a => a.type === 'music').length;
+  const booksCount = activities.filter(a => a.type === 'book').length;
+  const gamesCount = activities.filter(a => a.type === 'game').length;
+
+  // Generate Activity Heatmap data (weeks of the past 3 months)
+  const heatmapWeeks = Array.from({ length: 16 }).map((_, weekIdx) => {
+    return Array.from({ length: 7 }).map((_, dayIdx) => {
+      const dayOffset = (15 - weekIdx) * 7 + (6 - dayIdx);
+      const targetDate = new Date();
+      targetDate.setDate(targetDate.getDate() - dayOffset);
+      const dateStr = targetDate.toISOString().split('T')[0];
+
+      const count = activities.filter(a => a.loggedAt.startsWith(dateStr)).length;
+      return { dateStr, count };
+    });
+  });
+
   if (loading || !user) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white pb-20">
-        <div className="w-full py-12 px-6 lg:px-12 animate-pulse">
-          <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center gap-6">
-            <div className="w-24 h-24 rounded-full bg-white/5" />
-            <div className="space-y-3 flex-grow">
-              <div className="h-8 w-48 bg-white/5 rounded" />
-              <div className="h-4 w-64 bg-white/5 rounded" />
-            </div>
-          </div>
-        </div>
+      <div className="min-h-screen bg-[#0B0B0C] text-[#F2F2F0] flex items-center justify-center">
+        <div className="text-xs text-[#A1A1A6] font-medium">Loading profile...</div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white pb-20 animate-fadeIn">
-      {/* Top Banner / Avatar Card */}
-      <div className="w-full py-12 px-6 lg:px-12 bg-zinc-900/10">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex flex-col md:flex-row items-center gap-6 text-center md:text-left">
-            <div className="w-24 h-24 rounded-full bg-gradient-to-tr from-[#E8FF00] to-yellow-500 flex items-center justify-center shadow-2xl">
-              <span className="text-4xl font-black text-black">{user.avatar}</span>
+    <div className="min-h-screen bg-[#0B0B0C] text-[#F2F2F0] pb-24">
+      {/* Header Profile Info */}
+      <div className="w-full bg-[#141416] border-b border-[#26262A] py-10 px-4 sm:px-8">
+        <div className="max-w-5xl mx-auto flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            <div className="w-14 h-14 rounded-full bg-[#0B0B0C] border border-[#26262A] flex items-center justify-center text-xl font-extrabold text-[#D4F000]">
+              {user.avatar || user.username[0].toUpperCase()}
             </div>
-            <div className="space-y-1.5">
-              <div className="flex flex-wrap items-center gap-3 justify-center md:justify-start">
-                <h1 className="text-3xl font-black tracking-tight">{user.username}</h1>
-                <Link 
-                  href="/settings" 
-                  className="p-1.5 bg-white/5 hover:bg-white/10 rounded-full border border-white/10 text-gray-400 hover:text-white transition-colors cursor-pointer"
-                  title="Account Settings"
-                >
-                  <Settings className="w-4 h-4" />
-                </Link>
+            <div>
+              <h1 className="font-display text-2xl font-extrabold text-[#F2F2F0]">{user.username}</h1>
+              <p className="text-xs text-[#A1A1A6] mt-0.5">Media Library Custodian</p>
+            </div>
+          </div>
+          <Link
+            href="/settings"
+            className="p-2 rounded-[8px] bg-[#0B0B0C] border border-[#26262A] text-[#A1A1A6] hover:text-[#F2F2F0] transition-colors"
+            title="Settings"
+          >
+            <Settings size={18} />
+          </Link>
+        </div>
+      </div>
+
+      <div className="max-w-5xl mx-auto px-4 sm:px-8 mt-8 space-y-10">
+        
+        {/* Stat Tiles per media type INCLUDING Games */}
+        <div>
+          <span className="section-label block mb-3">Library Stats</span>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+            {/* Movies & TV */}
+            <div className="p-4 bg-[#141416] border border-[#26262A] rounded-[12px] flex items-center gap-3">
+              <div className="p-2.5 rounded-[8px] bg-[#0B0B0C] border border-[#26262A] text-[#D4F000]">
+                <Film size={18} />
               </div>
-              <p className="text-sm text-zinc-400">Curator & Library Custodian</p>
-              
-              {/* Linked Accounts Badges (Shrunk to inline text list) */}
-              <div className="text-[11px] text-zinc-400 flex flex-wrap items-center justify-center md:justify-start gap-3 mt-3">
-                <span>✓ CultPop Active</span>
-                {session?.provider === 'google' && <span>✓ Google Connected</span>}
-                {session?.provider === 'spotify' && <span>✓ Spotify Connected</span>}
-                <span>✓ Letterboxd Linked</span>
+              <div>
+                <span className="font-display text-xl font-extrabold text-[#F2F2F0] block">{moviesCount}</span>
+                <span className="text-xs text-[#A1A1A6]">Movies & TV</span>
+              </div>
+            </div>
+
+            {/* Music */}
+            <div className="p-4 bg-[#141416] border border-[#26262A] rounded-[12px] flex items-center gap-3">
+              <div className="p-2.5 rounded-[8px] bg-[#0B0B0C] border border-[#26262A] text-[#D4F000]">
+                <Music size={18} />
+              </div>
+              <div>
+                <span className="font-display text-xl font-extrabold text-[#F2F2F0] block">{musicCount}</span>
+                <span className="text-xs text-[#A1A1A6]">Music Albums</span>
+              </div>
+            </div>
+
+            {/* Books */}
+            <div className="p-4 bg-[#141416] border border-[#26262A] rounded-[12px] flex items-center gap-3">
+              <div className="p-2.5 rounded-[8px] bg-[#0B0B0C] border border-[#26262A] text-[#D4F000]">
+                <BookOpen size={18} />
+              </div>
+              <div>
+                <span className="font-display text-xl font-extrabold text-[#F2F2F0] block">{booksCount}</span>
+                <span className="text-xs text-[#A1A1A6]">Books Read</span>
+              </div>
+            </div>
+
+            {/* Games */}
+            <div className="p-4 bg-[#141416] border border-[#26262A] rounded-[12px] flex items-center gap-3">
+              <div className="p-2.5 rounded-[8px] bg-[#0B0B0C] border border-[#26262A] text-[#D4F000]">
+                <Gamepad2 size={18} />
+              </div>
+              <div>
+                <span className="font-display text-xl font-extrabold text-[#F2F2F0] block">{gamesCount}</span>
+                <span className="text-xs text-[#A1A1A6]">Games Played</span>
               </div>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* Stat Metrics Row (Scaled Down Cards) */}
-      <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-6">
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">{diary.length}</span>
-            <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
-              <Eye size={12} /> Films Watched
-            </span>
-          </div>
-          <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">{soundtrackCount}</span>
-            <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
-              <Music size={12} /> Soundtracks Logged
-            </span>
-          </div>
-          <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">{booksCount}</span>
-            <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
-              <BookOpen size={12} /> Books Read
-            </span>
-          </div>
-          <div className="p-3 bg-zinc-900/60 border border-zinc-800/60 rounded-xl text-center md:text-left">
-            <span className="block text-2xl font-bold text-white">{starredArtists.length}</span>
-            <span className="text-xs text-zinc-400 font-medium flex items-center justify-center md:justify-start gap-1">
-              <Users size={12} /> Artists Starred
-            </span>
-          </div>
-        </div>
-      </div>
+        {/* Activity Heatmap */}
+        <div className="p-5 bg-[#141416] border border-[#26262A] rounded-[12px] space-y-3">
+          <span className="section-label block">Activity Heatmap</span>
+          <div className="overflow-x-auto scrollbar-hide py-1">
+            <div className="flex gap-1.5 min-w-max">
+              {heatmapWeeks.map((week, wIdx) => (
+                <div key={wIdx} className="flex flex-col gap-1.5">
+                  {week.map((day, dIdx) => {
+                    let bgClass = 'bg-[#0B0B0C] border-[#26262A]';
+                    if (day.count === 1) bgClass = 'bg-[#D4F000]/30 border-[#D4F000]/50';
+                    else if (day.count === 2) bgClass = 'bg-[#D4F000]/70 border-[#D4F000]';
+                    else if (day.count >= 3) bgClass = 'bg-[#D4F000] border-[#D4F000]';
 
-      {/* Curator Log Feed */}
-      <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12 grid grid-cols-1 lg:grid-cols-3 gap-12">
-        {/* Left Side: Curator Log Feed */}
-        <div className="lg:col-span-2 space-y-6">
-          <h2 className="text-xs font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-            <Eye className="w-4 h-4 text-[#E8FF00]" /> Curator Log Timeline
-          </h2>
-
-          {diary.length > 0 ? (
-            <div className="space-y-4">
-              {diary.map((entry) => (
-                <div key={entry._id} className="flex gap-4 p-4 bg-zinc-900/30 border border-white/5 hover:border-white/10 rounded-xl transition-all duration-300">
-                  {entry.poster_path ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img 
-                      src={entry.poster_path.startsWith('http') ? entry.poster_path : `https://image.tmdb.org/t/p/w92${entry.poster_path}`} 
-                      alt={entry.title} 
-                      className="w-12 h-18 object-cover rounded-lg bg-black/30 flex-shrink-0"
-                    />
-                  ) : (
-                    <div className="w-12 h-18 bg-white/5 border border-white/10 flex items-center justify-center text-[9px] uppercase font-bold text-center px-1 flex-shrink-0 rounded-lg">
-                      {entry.title}
-                    </div>
-                  )}
-                  <div className="flex-grow min-w-0">
-                    <div className="flex justify-between items-start gap-4">
-                      <Link href={`/movie/${entry.movieId}`} className="font-bold text-sm text-white hover:text-[#E8FF00] transition-colors truncate">
-                        {entry.title}
-                      </Link>
-                      <span className="text-[10px] text-zinc-500">{new Date(entry.watchedAt).toLocaleDateString()}</span>
-                    </div>
-
-                    {entry.userRating && (
-                      <span className="inline-block text-[9px] font-black uppercase tracking-wider bg-[#E8FF00]/10 text-[#E8FF00] px-2 py-0.5 rounded mt-1.5">
-                        ⚡ Rating {entry.userRating}
-                      </span>
-                    )}
-
-                    {entry.reviewContent && (
-                      <p className="text-xs text-zinc-400 mt-2 line-clamp-2 italic leading-relaxed">&ldquo;{entry.reviewContent}&rdquo;</p>
-                    )}
-                  </div>
+                    return (
+                      <div
+                        key={dIdx}
+                        className={`w-3.5 h-3.5 rounded-[3px] border ${bgClass} transition-colors`}
+                        title={`${day.dateStr}: ${day.count} entries`}
+                      />
+                    );
+                  })}
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl">
-              <span className="text-3xl mb-2 opacity-35">👁</span>
-              <p className="text-xs text-zinc-500">Your diary is empty. Mark movies as Watched to build your history.</p>
-            </div>
-          )}
-
-          {/* Letterboxd Diary Integration */}
-          <div className="mt-8">
-            <LetterboxdDiary />
           </div>
         </div>
 
-        {/* Right Side: Followed Creators */}
-        <div className="lg:col-span-1 space-y-6">
-          <h2 className="text-xs font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-            <Users className="w-4 h-4 text-[#E8FF00]" /> Starred Artists
-          </h2>
+        {/* Activity Timeline */}
+        <div className="space-y-4">
+          <span className="section-label block">Activity Timeline</span>
 
-          {starredArtists.length > 0 ? (
-            <div className="flex flex-wrap gap-2.5 p-4 bg-zinc-900/20 border border-white/5 rounded-xl">
-              {starredArtists.map((artist) => {
-                const targetUrl = artist.type === 'person' ? `/person/${artist.id}` : `/music/artist/${artist.id}`;
+          {activities.length > 0 ? (
+            <div className="space-y-3">
+              {activities.map((item) => {
+                const CategoryIcon = {
+                  movie: Film,
+                  tv: Film,
+                  music: Music,
+                  book: BookOpen,
+                  game: Gamepad2,
+                }[item.type] || Film;
+
+                let mediaHref = `/movie/${item.mediaId}`;
+                if (item.type === 'tv') mediaHref = `/tv/${item.mediaId}`;
+                else if (item.type === 'game') mediaHref = `/game/${item.mediaId}`;
+                else if (item.type === 'book') mediaHref = `/book/${item.mediaId}`;
+                else if (item.type === 'music') mediaHref = `/music/album/${item.mediaId}`;
+
                 return (
-                  <Link
-                    key={artist.id}
-                    href={targetUrl}
-                    className="group relative"
-                    title={artist.name}
+                  <div
+                    key={item.id}
+                    className="p-4 bg-[#141416] border border-[#26262A] rounded-[12px] flex items-start gap-4 hover:border-[#26262A] transition-colors"
                   >
-                    <div className="w-12 h-12 rounded-full overflow-hidden border-2 border-white/5 group-hover:border-[#E8FF00] hover:scale-110 transition-all duration-300 relative shadow-lg cursor-pointer bg-zinc-800">
-                      {artist.avatar ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img 
-                          src={artist.avatar} 
-                          alt={artist.name} 
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/40 uppercase">
-                          {artist.name ? artist.name[0] : 'A'}
+                    <div className="w-10 h-10 rounded-[8px] bg-[#0B0B0C] border border-[#26262A] flex items-center justify-center text-[#D4F000] shrink-0">
+                      <CategoryIcon size={18} />
+                    </div>
+
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link href={mediaHref} className="text-sm font-semibold text-[#F2F2F0] hover:text-[#D4F000] transition-colors truncate">
+                          {item.title}
+                        </Link>
+                        <span className="text-xs text-[#A1A1A6] whitespace-nowrap">
+                          {new Date(item.loggedAt).toLocaleDateString()}
+                        </span>
+                      </div>
+
+                      {item.userRating && (
+                        <div className="mt-1">
+                          <Rating rating={item.userRating} size="sm" />
                         </div>
                       )}
+
+                      {item.reviewContent && (
+                        <p className="text-xs text-[#A1A1A6] mt-2 italic line-clamp-2">
+                          &ldquo;{item.reviewContent}&rdquo;
+                        </p>
+                      )}
                     </div>
-                    {/* Tooltip on hover */}
-                    <span className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2.5 py-1 bg-zinc-950 text-[10px] font-bold text-white uppercase rounded-md border border-white/10 opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-30 shadow-2xl">
-                      {artist.name}
-                    </span>
-                  </Link>
+                  </div>
                 );
               })}
             </div>
           ) : (
-            <div className="text-center py-12 bg-white/5 border border-white/10 rounded-xl">
-              <span className="text-2xl mb-1.5 opacity-35">☆</span>
-              <p className="text-xs text-zinc-500">No starred artists yet.</p>
+            <div className="p-8 text-center bg-[#141416] border border-[#26262A] rounded-[12px]">
+              <p className="text-xs text-[#A1A1A6]">No activity recorded yet. Start logging movies, games, music, or books.</p>
             </div>
           )}
-
-          <div className="pt-4">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <h2 className="text-xs font-black uppercase tracking-widest text-zinc-500 flex items-center gap-2">
-                <Music className="w-4 h-4 text-[#E8FF00]" /> Music Library
-              </h2>
-              <div className="inline-flex rounded-full border border-white/5 bg-zinc-900/70 p-1 text-[10px] font-bold uppercase tracking-wider">
-                <button
-                  onClick={() => setMusicTab('liked')}
-                  className={`rounded-full px-3 py-1 transition-colors ${musicTab === 'liked' ? 'bg-zinc-800/80 text-white' : 'text-white/45'}`}
-                >
-                  Likes
-                </button>
-                <button
-                  onClick={() => setMusicTab('listened')}
-                  className={`rounded-full px-3 py-1 transition-colors ${musicTab === 'listened' ? 'bg-zinc-800/80 text-white' : 'text-white/45'}`}
-                >
-                  Listened
-                </button>
-              </div>
-            </div>
-
-            {(musicTab === 'liked' ? likedAlbums : listenedAlbums).length > 0 ? (
-              <div className="grid grid-cols-2 gap-3">
-                {(musicTab === 'liked' ? likedAlbums : listenedAlbums).map((album) => (
-                  <Link
-                    key={`${musicTab}-${album.id}`}
-                    href={`/music/album/${album.id}`}
-                    className="group rounded-xl border border-white/5 bg-zinc-900/30 p-2 transition-colors hover:border-white/10"
-                  >
-                    <div className="aspect-square overflow-hidden rounded-lg bg-zinc-950">
-                      {album.artworkUrl ? (
-                        /* eslint-disable-next-line @next/next/no-img-element */
-                        <img src={album.artworkUrl} alt={album.title} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                      ) : (
-                        <div className="flex h-full w-full items-center justify-center text-zinc-700 text-xs uppercase text-center px-2">
-                          {album.title}
-                        </div>
-                      )}
-                    </div>
-                    <div className="mt-2 min-w-0">
-                      <h3 className="truncate text-xs font-semibold text-white group-hover:text-[#E8FF00] transition-colors">{album.title}</h3>
-                      <p className="truncate text-[11px] text-zinc-500">{album.artistName}</p>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            ) : (
-              <div className="text-center py-10 bg-white/5 border border-white/10 rounded-xl">
-                <span className="text-2xl mb-1.5 opacity-35">🎶</span>
-                <p className="text-xs text-zinc-500">Your {musicTab === 'liked' ? 'liked' : 'listened'} albums will appear here.</p>
-              </div>
-            )}
-          </div>
         </div>
+
       </div>
     </div>
   );

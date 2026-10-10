@@ -5,65 +5,27 @@ import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { signIn, useSession } from 'next-auth/react';
+import toast from 'react-hot-toast';
 import { API_URL } from '@/lib/config';
 
-// Guaranteed active cover URLs representing Movies, Music, Books, and Video Games
-const POSTERS_COL1 = [
-  'https://image.tmdb.org/t/p/w342/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', // Oppenheimer (Movie)
-  'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a4/96/97/a49697a6-aa4b-6d42-ef49-34ef84a1e94b/886444026365.jpg/400x400bb.jpg', // Daft Punk - Random Access Memories (Music)
-  'https://image.tmdb.org/t/p/w342/gEU2QvHOm56rjOTaN6zCDm2fh5D.jpg', // Interstellar (Movie)
-  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/library_600x900.jpg', // Cyberpunk 2077 (Game)
-  'https://covers.openlibrary.org/b/id/12648792-L.jpg' // 1984 - George Orwell (Book)
-];
-
-const POSTERS_COL2 = [
-  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg', // Elden Ring (Game)
-  'https://image.tmdb.org/t/p/w342/czemb521wE19Cc7PjGsW73X5nCl.jpg', // Dune Part Two (Movie)
-  'https://is1-ssl.mzstatic.com/image/thumb/Music112/v4/bb/e9/68/bbe968aa-71db-8ecf-66b2-60293026850a/886447842603.jpg/400x400bb.jpg', // Pink Floyd - Dark Side of the Moon (Music)
-  'https://covers.openlibrary.org/b/id/10134704-L.jpg', // Dune - Frank Herbert (Book)
-  'https://image.tmdb.org/t/p/w342/ii8Q1mN5J27r655o96J4X66TTfw.jpg' // Spider-Man: Into the Spider-Verse (Movie)
-];
-
-const POSTERS_COL3 = [
-  'https://covers.openlibrary.org/b/id/8439490-L.jpg', // The Great Gatsby - F. Scott Fitzgerald (Book)
-  'https://is1-ssl.mzstatic.com/image/thumb/Music124/v4/1f/28/df/1f28df13-b541-1f9e-ccb0-37fc6b66fcb7/20UMGIM05567.rgb.jpg/400x400bb.jpg', // The Weeknd - After Hours (Music)
-  'https://image.tmdb.org/t/p/w342/o0IWdhOXilq1w3muewHQU6tU8nK.jpg', // Inception (Movie)
-  'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1174180/library_600x900.jpg', // Red Dead Redemption 2 (Game)
-  'https://image.tmdb.org/t/p/w342/7oVMNfbXI7eeVn51w28965R6Jum.jpg' // Whiplash (Movie)
-];
-
-export function SocialOAuthLinks() {
-  const handleLinkOAuth = (provider: string) => {
-    if (provider === 'Google') {
-      signIn('google', { callbackUrl: '/auth' });
-    } else {
-      alert(`Connecting OAuth session with ${provider}... (Backend redirects will trigger on production deploy)`);
-    }
-  };
-
-  return (
-    <div className="space-y-2.5 w-full">
-      <button
-        onClick={() => handleLinkOAuth('Google')}
-        className="w-full py-2.5 bg-transparent hover:bg-white/5 border border-white/20 text-white font-bold text-[11px] uppercase tracking-widest rounded-lg transition-all cursor-pointer flex items-center justify-center gap-2"
-      >
-        <span className="text-xs font-black">G</span> Continue with Google
-      </button>
-      <button
-        onClick={() => handleLinkOAuth('Reddit')}
-        className="w-full py-2.5 bg-transparent hover:bg-white/5 border border-white/20 text-white font-bold text-[11px] uppercase tracking-widest rounded-lg transition-all cursor-pointer flex items-center justify-center gap-2"
-      >
-        <span className="text-xs font-black">R</span> Continue with Reddit
-      </button>
-      <button
-        onClick={() => handleLinkOAuth('X')}
-        className="w-full py-2.5 bg-transparent hover:bg-white/5 border border-white/20 text-white font-bold text-[11px] uppercase tracking-widest rounded-lg transition-all cursor-pointer flex items-center justify-center gap-2"
-      >
-        <span className="text-xs font-black">𝕏</span> Continue with X
-      </button>
-    </div>
-  );
+interface MediaItem {
+  id: string | number;
+  title: string;
+  coverUrl: string;
+  type: 'movie' | 'game' | 'music' | 'book';
 }
+
+const FALLBACK_MEDIA: MediaItem[] = [
+  { id: 'm1', title: 'Oppenheimer', coverUrl: 'https://image.tmdb.org/t/p/w342/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg', type: 'movie' },
+  { id: 'm2', title: 'Interstellar', coverUrl: 'https://image.tmdb.org/t/p/w342/gEU2QvHOm56rjOTaN6zCDm2fh5D.jpg', type: 'movie' },
+  { id: 'm3', title: 'Dune: Part Two', coverUrl: 'https://image.tmdb.org/t/p/w342/czemb521wE19Cc7PjGsW73X5nCl.jpg', type: 'movie' },
+  { id: 'm4', title: 'Inception', coverUrl: 'https://image.tmdb.org/t/p/w342/o0IWdhOXilq1w3muewHQU6tU8nK.jpg', type: 'movie' },
+  { id: 'g1', title: 'Cyberpunk 2077', coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1091500/library_600x900.jpg', type: 'game' },
+  { id: 'g2', title: 'Elden Ring', coverUrl: 'https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/1245620/library_600x900.jpg', type: 'game' },
+  { id: 'mu1', title: 'Random Access Memories - Daft Punk', coverUrl: 'https://is1-ssl.mzstatic.com/image/thumb/Music115/v4/a4/96/97/a49697a6-aa4b-6d42-ef49-34ef84a1e94b/886444026365.jpg/600x600bb.jpg', type: 'music' },
+  { id: 'b1', title: '1984 - George Orwell', coverUrl: 'https://covers.openlibrary.org/b/id/12648792-L.jpg', type: 'book' },
+  { id: 'b2', title: 'Dune - Frank Herbert', coverUrl: 'https://covers.openlibrary.org/b/id/10134704-L.jpg', type: 'book' }
+];
 
 export default function AuthPage() {
   const router = useRouter();
@@ -74,6 +36,10 @@ export default function AuthPage() {
   const [authError, setAuthError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const { data: session, status } = useSession();
+
+  const [col1, setCol1] = useState<MediaItem[]>([]);
+  const [col2, setCol2] = useState<MediaItem[]>([]);
+  const [col3, setCol3] = useState<MediaItem[]>([]);
 
   useEffect(() => {
     const savedUser = localStorage.getItem('cultpop_user');
@@ -104,7 +70,7 @@ export default function AuthPage() {
           } else {
             setAuthError(data.error || 'Google Authentication Failed');
           }
-        } catch (err) {
+        } catch {
           setAuthError('Failed to connect to authentication server');
         } finally {
           setLoading(false);
@@ -116,6 +82,13 @@ export default function AuthPage() {
       syncGoogleAuth();
     }
   }, [session, status, router]);
+
+  useEffect(() => {
+    const shuffled = [...FALLBACK_MEDIA].sort(() => 0.5 - Math.random());
+    setCol1(shuffled.filter((_, i) => i % 3 === 0));
+    setCol2(shuffled.filter((_, i) => i % 3 === 1));
+    setCol3(shuffled.filter((_, i) => i % 3 === 2));
+  }, []);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,18 +119,17 @@ export default function AuthPage() {
 
       localStorage.setItem('cultpop_token', data.token);
       localStorage.setItem('cultpop_user', JSON.stringify(data.user));
-      
       window.dispatchEvent(new Event('storage'));
       router.push('/library');
-    } catch (err) {
-      setAuthError('Failed to connect to authentication server');
+    } catch {
+      setAuthError('Failed to connect to authentication server.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="w-full h-screen bg-[#111111] flex text-white overflow-hidden animate-fadeIn relative">
+    <div className="w-full min-h-screen bg-[#0B0B0C] flex flex-col md:flex-row text-[#F2F2F0] overflow-hidden relative">
       <style>{`
         @keyframes scrollUpSlow {
           0% { transform: translateY(0); }
@@ -167,177 +139,171 @@ export default function AuthPage() {
           0% { transform: translateY(-50%); }
           100% { transform: translateY(0); }
         }
-        .animate-scroll-up-slow {
-          animation: scrollUpSlow 75s linear infinite;
+        .animate-scroll-up {
+          animation: scrollUpSlow 60s linear infinite;
         }
-        .animate-scroll-down-slow {
-          animation: scrollDownSlow 75s linear infinite;
+        .animate-scroll-down {
+          animation: scrollDownSlow 60s linear infinite;
         }
         .mask-gradient {
-          mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%);
-          -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 12%, black 88%, transparent 100%);
-        }
-        /* Override browser autofill forcing light styling */
-        input:-webkit-autofill,
-        input:-webkit-autofill:hover, 
-        input:-webkit-autofill:focus, 
-        input:-webkit-autofill:active {
-          -webkit-background-clip: text !important;
-          -webkit-text-fill-color: #ffffff !important;
-          transition: background-color 50000s ease-in-out 0s !important;
-          box-shadow: inset 0 0 20px 20px #1e1e1e20 !important;
+          mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%);
+          -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 10%, black 90%, transparent 100%);
         }
       `}</style>
 
-      {/* Left Panel: Dense scrolling movie poster grid wall */}
-      <div className="hidden md:block md:w-1/2 relative h-full overflow-hidden mask-gradient select-none">
-        <div className="grid grid-cols-3 gap-2 px-4 h-[200%] w-full">
-          {/* Column 1: Scrolls Up */}
-          <div className="flex flex-col gap-2 animate-scroll-up-slow">
-            {[...POSTERS_COL1, ...POSTERS_COL1].map((url, i) => (
-              <div key={i} className="w-full aspect-[2/3] relative rounded-md overflow-hidden bg-black/20 border border-white/5">
+      {/* Poster-Wall Matrix Background (Desktop) */}
+      <div className="hidden md:block md:w-1/2 lg:w-[55%] relative h-screen overflow-hidden mask-gradient bg-[#0B0B0C] select-none">
+        <div className="grid grid-cols-3 gap-3 px-4 h-[200%] w-full">
+          <div className="flex flex-col gap-3 animate-scroll-up">
+            {[...col1, ...col1].map((item, i) => (
+              <div key={`c1-${i}`} className="relative w-full aspect-[2/3] rounded-[12px] overflow-hidden bg-[#141416] border border-[#26262A]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="cinematic poster" className="w-full h-full object-cover" />
+                <img src={item.coverUrl} alt={item.title} className="w-full h-full object-cover opacity-75" />
               </div>
             ))}
           </div>
 
-          {/* Column 2: Scrolls Down */}
-          <div className="flex flex-col gap-2 animate-scroll-down-slow">
-            {[...POSTERS_COL2, ...POSTERS_COL2].map((url, i) => (
-              <div key={i} className="w-full aspect-[2/3] relative rounded-md overflow-hidden bg-black/20 border border-white/5">
+          <div className="flex flex-col gap-3 animate-scroll-down">
+            {[...col2, ...col2].map((item, i) => (
+              <div key={`c2-${i}`} className="relative w-full aspect-[2/3] rounded-[12px] overflow-hidden bg-[#141416] border border-[#26262A]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="cinematic poster" className="w-full h-full object-cover" />
+                <img src={item.coverUrl} alt={item.title} className="w-full h-full object-cover opacity-75" />
               </div>
             ))}
           </div>
 
-          {/* Column 3: Scrolls Up */}
-          <div className="flex flex-col gap-2 animate-scroll-up-slow">
-            {[...POSTERS_COL3, ...POSTERS_COL3].map((url, i) => (
-              <div key={i} className="w-full aspect-[2/3] relative rounded-md overflow-hidden bg-black/20 border border-white/5">
+          <div className="flex flex-col gap-3 animate-scroll-up">
+            {[...col3, ...col3].map((item, i) => (
+              <div key={`c3-${i}`} className="relative w-full aspect-[2/3] rounded-[12px] overflow-hidden bg-[#141416] border border-[#26262A]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={url} alt="cinematic poster" className="w-full h-full object-cover" />
+                <img src={item.coverUrl} alt={item.title} className="w-full h-full object-cover opacity-75" />
               </div>
             ))}
           </div>
-        </div>
-
-        {/* Ellipse Arc Partition Overlay */}
-        <div className="absolute top-0 right-[-1px] h-full w-20 z-20 pointer-events-none text-[#111111]">
-          <svg className="h-full w-full fill-current" viewBox="0 0 100 100" preserveAspectRatio="none">
-            <path d="M100,0 C40,25 40,75 100,100 L100,0 Z" />
-          </svg>
-        </div>
-        
-        {/* Divider line hugging the curve of the ellipse partition mask */}
-        <div className="absolute top-0 right-[-1px] h-full w-20 z-10 pointer-events-none text-white/10">
-          <svg className="h-full w-full stroke-current fill-none" viewBox="0 0 100 100" preserveAspectRatio="none" strokeWidth="1">
-            <path d="M100,0 C40,25 40,75 100,100" />
-          </svg>
         </div>
       </div>
 
-      {/* Right Panel: Premium Credentials Form Container */}
-      <div className="w-full md:w-1/2 flex flex-col justify-between p-8 md:p-16 bg-[#111111] relative">
-        <div className="max-w-md w-full mx-auto my-auto space-y-8">
+      {/* Right Form Container */}
+      <div className="w-full md:w-1/2 lg:w-[45%] flex flex-col justify-between p-6 sm:p-10 md:p-12 bg-[#0B0B0C] relative z-30 min-h-screen">
+        <div className="max-w-md w-full mx-auto my-auto space-y-6 bg-[#141416] p-6 sm:p-8 rounded-[12px] border border-[#26262A]">
           
-          <div className="flex flex-col gap-6">
-            <Link href="/" className="inline-block">
-              <Image
-                src="/brand/cultpop-logo-light.svg"
-                alt="CultPop Logo"
-                width={150}
-                height={38}
-                priority
-                className="w-auto h-9 hover:scale-102 transition-transform duration-300"
-              />
+          <div>
+            <Link href="/" className="inline-block mb-4 focus:outline-none">
+              <span className="font-display text-2xl font-extrabold tracking-tight text-[#F2F2F0]">
+                Cult<span className="text-[#D4F000]">Pop</span>
+              </span>
             </Link>
-            <div>
-              <h1 className="text-3xl font-black tracking-tight">{isSignUp ? 'Join the Cult' : 'Welcome Back'}</h1>
-              <p className="text-xs text-gray-400 mt-1.5">
-                {isSignUp ? 'Create your cinematic library custodian account.' : 'Access your curated cinematic library.'}
-              </p>
-            </div>
+
+            <h1 className="text-2xl font-bold text-[#F2F2F0]">
+              {isSignUp ? 'Create your account' : 'Welcome back'}
+            </h1>
+            <p className="text-xs text-[#A1A1A6] mt-1">
+              Your personal pop-culture logbook for movies, TV, music, books, and games.
+            </p>
+          </div>
+
+          {/* Tab Switcher */}
+          <div className="grid grid-cols-2 p-1 bg-[#0B0B0C] rounded-[8px] border border-[#26262A]">
+            <button
+              type="button"
+              onClick={() => { setAuthError(null); setIsSignUp(false); }}
+              className={`py-1.5 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer ${
+                !isSignUp ? 'bg-[#D4F000] text-[#0B0B0C]' : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
+              }`}
+            >
+              Sign in
+            </button>
+            <button
+              type="button"
+              onClick={() => { setAuthError(null); setIsSignUp(true); }}
+              className={`py-1.5 text-xs font-semibold rounded-[8px] transition-colors cursor-pointer ${
+                isSignUp ? 'bg-[#D4F000] text-[#0B0B0C]' : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
+              }`}
+            >
+              Create account
+            </button>
           </div>
 
           {authError && (
-            <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-xs p-3.5 rounded-lg text-center font-bold uppercase tracking-wider">
+            <div className="bg-red-500/10 border border-red-500/20 text-red-400 text-xs p-3 rounded-[8px]">
               {authError}
             </div>
           )}
 
-          <form onSubmit={handleAuthSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">Username</label>
-              <input
-                type="text"
-                required
-                placeholder="e.g. cinema_buff"
-                value={usernameInput}
-                onChange={(e) => setUsernameInput(e.target.value)}
-                className="w-full bg-[#1E1E1E]/40 border border-white/20 focus:border-[#FFC107] focus:ring-1 focus:ring-[#FFC107]/20 rounded-lg px-4 py-3 text-sm text-white placeholder-white/10 outline-none transition-all"
-              />
+          {/* Login: Google + Email Only */}
+          <div className="space-y-4">
+            <button
+              type="button"
+              onClick={() => signIn('google', { callbackUrl: '/library' })}
+              className="w-full py-2.5 bg-[#0B0B0C] hover:bg-[#1C1C20] border border-[#26262A] text-[#F2F2F0] font-medium text-xs rounded-[8px] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <svg viewBox="0 0 24 24" className="w-4 h-4">
+                <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4"/>
+                <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853"/>
+                <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05"/>
+                <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335"/>
+              </svg>
+              Continue with Google
+            </button>
+
+            <div className="relative flex items-center justify-center my-2">
+              <div className="border-t border-[#26262A] w-full" />
+              <span className="absolute bg-[#141416] px-2 text-[10px] text-[#A1A1A6]">or</span>
             </div>
 
-            {isSignUp && (
-              <div className="space-y-1.5">
-                <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">Email Address</label>
+            <form onSubmit={handleAuthSubmit} className="space-y-3">
+              <div>
+                <label className="text-xs text-[#A1A1A6] block mb-1">Username or email</label>
                 <input
-                  type="email"
+                  type="text"
                   required
-                  placeholder="e.g. curator@cultpop.com"
-                  value={emailInput}
-                  onChange={(e) => setEmailInput(e.target.value)}
-                  className="w-full bg-[#1E1E1E]/40 border border-white/20 focus:border-[#FFC107] focus:ring-1 focus:ring-[#FFC107]/20 rounded-lg px-4 py-3 text-sm text-white placeholder-white/10 outline-none transition-all"
+                  placeholder="Enter username or email"
+                  value={usernameInput}
+                  onChange={(e) => setUsernameInput(e.target.value)}
+                  className="w-full bg-[#0B0B0C] border border-[#26262A] focus:border-[#D4F000] rounded-[8px] px-3 py-2 text-xs text-[#F2F2F0] placeholder-[#A1A1A6]/50 outline-none transition-colors"
                 />
               </div>
-            )}
 
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-black uppercase tracking-widest text-gray-500">Password</label>
-              <input
-                type="password"
-                required
-                placeholder="••••••••"
-                value={passwordInput}
-                onChange={(e) => setPasswordInput(e.target.value)}
-                className="w-full bg-[#1E1E1E]/40 border border-white/20 focus:border-[#FFC107] focus:ring-1 focus:ring-[#FFC107]/20 rounded-lg px-4 py-3 text-sm text-white placeholder-white/10 outline-none transition-all"
-              />
-            </div>
+              {isSignUp && (
+                <div>
+                  <label className="text-xs text-[#A1A1A6] block mb-1">Email address</label>
+                  <input
+                    type="email"
+                    required
+                    placeholder="Enter email address"
+                    value={emailInput}
+                    onChange={(e) => setEmailInput(e.target.value)}
+                    className="w-full bg-[#0B0B0C] border border-[#26262A] focus:border-[#D4F000] rounded-[8px] px-3 py-2 text-xs text-[#F2F2F0] placeholder-[#A1A1A6]/50 outline-none transition-colors"
+                  />
+                </div>
+              )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 bg-[#FFC107] hover:bg-[#FFC107]/90 hover:scale-[1.01] text-black font-black text-xs uppercase tracking-widest rounded-lg transition-all cursor-pointer disabled:opacity-50 mt-4"
-            >
-              {loading ? 'Authenticating...' : isSignUp ? 'Create Account' : 'Sign In'}
-            </button>
-          </form>
+              <div>
+                <label className="text-xs text-[#A1A1A6] block mb-1">Password</label>
+                <input
+                  type="password"
+                  required
+                  placeholder="••••••••"
+                  value={passwordInput}
+                  onChange={(e) => setPasswordInput(e.target.value)}
+                  className="w-full bg-[#0B0B0C] border border-[#26262A] focus:border-[#D4F000] rounded-[8px] px-3 py-2 text-xs text-[#F2F2F0] placeholder-[#A1A1A6]/50 outline-none transition-colors"
+                />
+              </div>
 
-          <div className="relative flex items-center justify-center my-6">
-            <div className="border-t border-white/10 w-full" />
-            <span className="absolute bg-[#111111] px-3 text-[9px] font-black tracking-widest text-gray-500 uppercase">Or</span>
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 bg-[#D4F000] hover:bg-[#c2dc00] text-[#0B0B0C] font-semibold text-xs rounded-[8px] transition-colors cursor-pointer disabled:opacity-50 mt-2"
+              >
+                {loading ? 'Authenticating...' : isSignUp ? 'Create account' : 'Sign in'}
+              </button>
+            </form>
           </div>
 
-          <SocialOAuthLinks />
-
-          <div className="text-center pt-2">
-            <button
-              onClick={() => {
-                setAuthError(null);
-                setIsSignUp(!isSignUp);
-              }}
-              className="text-xs text-gray-400 hover:text-[#FFC107] transition-colors uppercase tracking-wider font-bold"
-            >
-              {isSignUp ? 'Already have an account? Log In' : 'Need an account? Join Now'}
-            </button>
-          </div>
         </div>
 
-        {/* Footer Support Email */}
-        <div className="text-center text-[10px] text-gray-600 mt-8">
-          Need help? <a href="mailto:hello.cultpop@proton.me" className="text-gray-400 hover:underline">hello.cultpop@proton.me</a>
+        <div className="text-center text-[11px] text-[#A1A1A6] mt-4">
+          CultPop Media Library
         </div>
       </div>
     </div>

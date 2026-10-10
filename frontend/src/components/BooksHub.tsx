@@ -218,14 +218,14 @@ export function BooksHub() {
   };
 
   const spotlightBook: Book = {
-    id: 'spotlight-1',
-    title: 'Oppenheimer: The Official Screenplay & Production Notes',
-    author: 'Christopher Nolan',
-    coverUrl: 'https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80',
-    firstPublishYear: '2023',
-    subjects: ['Screenplay', 'Biography', 'Cinema History'],
-    description: 'Written in the unprecedented first-person perspective, Christopher Nolan\'s Academy Award-winning masterpiece detailing J. Robert Oppenheimer\'s nuclear paradox.',
-    pageCount: 360
+    id: '01hXEAAAQBAJ',
+    title: 'American Prometheus: The Triumph and Tragedy of J. Robert Oppenheimer',
+    author: 'Kai Bird & Martin J. Sherwin',
+    coverUrl: 'https://books.google.com/books/content?id=01hXEAAAQBAJ&printsec=frontcover&img=1&zoom=1',
+    firstPublishYear: '2005',
+    subjects: ['Biography', 'History', 'Pulitzer Winner'],
+    description: 'The definitive Pulitzer Prize-winning biography of J. Robert Oppenheimer, father of the atomic bomb, that inspired Christopher Nolan\'s Academy Award-winning film.',
+    pageCount: 720
   };
 
   return (
@@ -293,7 +293,7 @@ export function BooksHub() {
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search screenplays, film history, directors, or ISBN..."
+            placeholder="Search books, authors, film literature, or ISBN..."
             className="w-full bg-zinc-950 border border-white/10 focus:border-[#E8FF00] rounded-xl pl-11 pr-28 py-3 text-xs text-white placeholder-zinc-500 outline-none transition-colors"
           />
           <Search size={16} className="absolute left-4 top-3.5 text-zinc-500" />
@@ -309,11 +309,11 @@ export function BooksHub() {
         {/* Category Pills */}
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pt-2">
           {[
-            { id: 'all', label: 'All Library' },
-            { id: 'screenplays', label: 'Screenplays & Scripts' },
-            { id: 'history', label: 'Film Theory & History' },
+            { id: 'all', label: 'All Books' },
+            { id: 'screenplays', label: 'Film & Media Books' },
+            { id: 'history', label: 'Cinema History & Theory' },
             { id: 'directors', label: 'Biographies & Memoirs' },
-            { id: 'craft', label: 'Cinematography & Craft' }
+            { id: 'craft', label: 'Literature & Craft' }
           ].map((cat) => (
             <button
               key={cat.id}

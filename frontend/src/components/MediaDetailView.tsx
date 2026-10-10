@@ -11,6 +11,7 @@ import { VideoPlayer } from './VideoPlayer';
 import SutraFeed from './SutraFeed';
 import MovieSoundtrack from './MovieSoundtrack';
 import SpotifyArtistCard from './SpotifyArtistCard';
+import { FranchiseEcosystem } from './FranchiseEcosystem';
 import { API_URL } from '../lib/config';
 
 interface Movie {
@@ -791,9 +792,42 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
           <div className="flex flex-col justify-end gap-3 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl md:text-6xl font-bold text-white leading-tight">
+              <h1 className="text-2xl md:text-5xl font-extrabold text-[#F2F2F0] font-display leading-tight">
                 {movie.title}
               </h1>
+            </div>
+
+            {/* Persistent Action Bar directly under title */}
+            <div className="flex flex-wrap items-center gap-2.5 my-2">
+              <button
+                onClick={handleWatchedToggle}
+                className={`px-4 py-2 font-semibold text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isWatched ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                }`}
+              >
+                <Check className="w-3.5 h-3.5" /> {isWatched ? 'Logged' : 'Log'}
+              </button>
+              <button
+                onClick={() => setShowLogModal(true)}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                ★ Rate
+              </button>
+              <button
+                onClick={handleWatchlistToggle}
+                disabled={watchlistLoading}
+                className={`px-4 py-2 font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isWatchlisted ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                }`}
+              >
+                <Plus className="w-3.5 h-3.5" /> {isWatchlisted ? 'In Watchlist' : 'Watchlist'}
+              </button>
+              <button
+                onClick={() => setShowLogModal(true)}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                ✎ Review
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-sm text-white/60">
@@ -1338,6 +1372,9 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         ) : (
           <MovieSoundtrack movieTitle={movie.title} />
         )}
+
+        {/* Cross-Media Ecosystem & Adaptations */}
+        <FranchiseEcosystem title={movie.title} currentType={isTv ? 'tv' : 'movie'} currentId={movie.id} />
       </div>
 
       {showModal && (

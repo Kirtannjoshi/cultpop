@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Gamepad2, Flame, Sparkles, Trophy, Calendar, Play, ExternalLink, Filter, Star } from 'lucide-react';
 import { IGDBGameItem } from '@/lib/igdb';
 import { VideoPlayer } from './VideoPlayer';
+import { UnifiedMediaCard } from './UnifiedMediaCard';
 
 export function GamesHub() {
   const [trending, setTrending] = useState<IGDBGameItem[]>([]);
@@ -69,79 +70,21 @@ export function GamesHub() {
   };
 
   const renderGameGrid = (games: IGDBGameItem[]) => (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
-      {games.map((game) => {
-        const formattedDate = formatDateDisplay(game.releaseDate);
-
-        return (
-          <div
-            key={game.id}
-            className="group relative rounded-2xl bg-zinc-900/40 border border-white/5 hover:border-white/20 transition-all p-3 flex flex-col justify-between hover:scale-[1.02] transform duration-300 shadow-xl"
-          >
-            <div>
-              <Link href={`/game/${game.id}`} className="block">
-                <div className="w-full aspect-[3/4] rounded-xl overflow-hidden bg-zinc-950 relative flex-shrink-0 border border-white/10 shadow-md">
-                  {game.coverUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={game.coverUrl}
-                      alt={game.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-zinc-700">
-                      <Gamepad2 size={40} />
-                    </div>
-                  )}
-
-                  {/* Rating Badge */}
-                  {game.rating && (
-                    <span className="absolute top-2 left-2 px-2 py-0.5 rounded bg-black/80 backdrop-blur-md border border-white/20 text-[#E8FF00] text-[9px] font-black tracking-wider flex items-center gap-1">
-                      <Star size={10} fill="#E8FF00" className="text-[#E8FF00]" /> {game.rating}%
-                    </span>
-                  )}
-
-                  {/* Trailer Overlay */}
-                  {game.trailerVideoId && (
-                    <button
-                      onClick={(e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        setActiveVideoUrl(`https://www.youtube.com/watch?v=${game.trailerVideoId}`);
-                        setActiveVideoTitle(`${game.name} - Official Gameplay Trailer`);
-                      }}
-                      className="absolute bottom-2 right-2 p-2.5 rounded-full bg-black/70 backdrop-blur-md text-white border border-white/20 hover:bg-black/90 hover:border-[#E8FF00] hover:scale-110 transition-all cursor-pointer z-10"
-                      title="Watch Gameplay Trailer"
-                    >
-                      <Play size={13} fill="white" className="ml-0.5" />
-                    </button>
-                  )}
-                </div>
-
-                <div className="mt-3 min-w-0">
-                  <h4 className="font-bold text-white text-xs line-clamp-1 group-hover:text-[#E8FF00] transition-colors" title={game.name}>
-                    {game.name}
-                  </h4>
-                  <p className="text-[10px] text-zinc-400 mt-0.5 truncate">
-                    {game.developers[0] || game.publishers[0] || (game.genres[0] ? game.genres[0] : 'Video Game')}
-                  </p>
-                </div>
-              </Link>
-            </div>
-
-            <div className="mt-3 pt-2 border-t border-white/5 flex items-center justify-between text-[9px] font-bold text-zinc-500">
-              <span className="flex items-center gap-1 text-zinc-400">
-                <Calendar size={10} className="text-[#E8FF00]" /> {formattedDate}
-              </span>
-              {game.platforms[0] && (
-                <span className="truncate max-w-[50%] text-zinc-400 text-[8px] uppercase tracking-wider bg-zinc-950 px-1.5 py-0.5 rounded border border-white/5">
-                  {game.platforms[0]}
-                </span>
-              )}
-            </div>
-          </div>
-        );
-      })}
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
+      {games.map((game) => (
+        <UnifiedMediaCard
+          key={game.id}
+          item={{
+            id: game.id,
+            title: game.name,
+            type: 'game',
+            posterUrl: game.coverUrl,
+            releaseYear: game.releaseDate ? game.releaseDate.split('-')[0] : null,
+            rating: game.rating,
+            subtitle: game.developers[0] || game.publishers[0] || 'Video Game',
+          }}
+        />
+      ))}
     </div>
   );
 

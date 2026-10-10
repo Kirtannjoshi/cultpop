@@ -7,6 +7,7 @@ import { useRouter } from 'next/navigation';
 import { BookOpen, Check, Heart, Plus, Bookmark, ExternalLink, Globe, Headphones, Play, ShoppingBag, Library, Sparkles } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { VideoPlayer } from './VideoPlayer';
+import { FranchiseEcosystem } from './FranchiseEcosystem';
 
 interface Book {
   id: string;
@@ -273,40 +274,40 @@ export function BookDetailView({ book }: { book: Book }) {
               </div>
             )}
 
-            {/* Ghost Action Bar */}
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-4">
+            {/* Persistent Action Bar directly under title */}
+            <div className="flex flex-wrap items-center gap-2.5 my-3">
               <button
                 onClick={handleReadToggle}
-                className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer border ${
-                  isRead
-                    ? 'bg-[#E8FF00] text-zinc-950 border-[#E8FF00] shadow-[0_0_12px_rgba(232,255,0,0.3)]'
-                    : 'bg-zinc-900 text-white border-white/10 hover:bg-zinc-800'
+                className={`px-4 py-2 font-semibold text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isRead ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
                 }`}
               >
-                <Check size={14} className={isRead ? 'stroke-[3]' : ''} />
-                {isRead ? 'Read' : 'Mark as Read'}
+                <Check size={14} /> {isRead ? 'Read' : 'Log'}
               </button>
-
               <button
-                onClick={handleLikeToggle}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-300 hover:text-white transition-all cursor-pointer"
+                onClick={handleReadToggle}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
-                <Heart size={14} className={isLiked ? 'fill-pink-500 text-pink-500' : ''} />
-                {isLiked ? 'Liked' : 'Like'}
+                ★ Rate
               </button>
-
               <button
                 onClick={handleTBRToggle}
-                className="flex items-center gap-2 px-4 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-xs font-bold text-zinc-300 hover:text-white transition-all cursor-pointer"
+                className={`px-4 py-2 font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
+                  isTBR ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                }`}
               >
-                <Plus size={14} className={isTBR ? 'text-emerald-400' : ''} />
-                {isTBR ? 'In TBR List' : 'Add to TBR'}
+                <Plus size={14} /> {isTBR ? 'In TBR' : 'Watchlist'}
               </button>
-
-              <div className="relative">
+              <button
+                onClick={handleReadToggle}
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+              >
+                ✎ Review
+              </button>
+              <div className="relative inline-block ml-2">
                 <button
                   onClick={() => setShowColPopover(!showColPopover)}
-                  className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-white/10 text-zinc-400 hover:text-white transition-all cursor-pointer"
+                  className="p-2 rounded-[8px] bg-[#141416] border border-[#26262A] text-[#A1A1A6] hover:text-[#F2F2F0] hover:border-[#D4F000] transition-colors cursor-pointer"
                   title="Add to Collection"
                 >
                   <Bookmark size={14} />
@@ -485,6 +486,9 @@ export function BookDetailView({ book }: { book: Book }) {
             </div>
           </div>
         </div>
+
+        {/* Cross-Media Franchise Ecosystem */}
+        <FranchiseEcosystem title={book.title} currentType="book" currentId={book.id} />
       </div>
     </div>
   );
