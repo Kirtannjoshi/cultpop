@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 const API_BASE_URL = process.env.INTERNAL_API_URL || process.env.BACKEND_URL || 'http://localhost:5000';
-const TMDB_TOKEN = process.env.TMDB_TOKEN || 'eyJhbGciOiJIUzI1NiJ9.eyJhdWQiOiIxM2JjYzc0ZDYyODk5ODE0MmVkMjQwNTdjNDYxZDZhOCIsIm5iZiI6MTc1OTU1NzA0Ny4xMDQsInN1YiI6IjY4ZTBiNWI3MjNhY2Y4ZDAxZGJkOGJjYiIsInNjb3BlcyI6WyJhcGlfcmVhZCJdLCJ2ZXJzaW9uIjoxfQ.HMt_WONhU8Lre2pgNWBqKQE6e1GqjCjgA8WuwYd59SI';
+const TMDB_TOKEN = process.env.TMDB_TOKEN || process.env.NEXT_PUBLIC_TMDB_API_KEY || '';
 
 export async function GET(request: NextRequest) {
   try {

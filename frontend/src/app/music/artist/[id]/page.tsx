@@ -197,7 +197,7 @@ export default function ArtistPage() {
     return (
       <div className="min-h-screen bg-[#111111] text-white flex flex-col items-center justify-center gap-4">
         <p className="text-zinc-400 text-sm">{error || 'Artist not found.'}</p>
-        <button onClick={() => router.back()} className="px-4 py-2 border border-zinc-800 hover:border-[#E8FF00] text-xs font-bold uppercase tracking-widest rounded-lg transition-colors cursor-pointer">
+        <button onClick={() => router.back()} className="px-4 py-2 border border-zinc-800 hover:border-[#FF4B2B] text-xs font-bold uppercase tracking-widest rounded-lg transition-colors cursor-pointer">
           Back
         </button>
       </div>
@@ -332,7 +332,7 @@ export default function ArtistPage() {
       <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12 space-y-6">
         <div className="border-b border-white/5 pb-3">
           <h2 className="text-xl font-bold text-white uppercase tracking-wider flex items-center gap-2">
-            <Calendar className="w-5 h-5 text-[#E8FF00]" /> Official Links & Tickets
+            <Calendar className="w-5 h-5 text-[#FF4B2B]" /> Official Links & Tickets
           </h2>
           <p className="text-xs text-gray-500 mt-1">Open the artist website and verified ticket search directly</p>
         </div>
@@ -357,7 +357,7 @@ export default function ArtistPage() {
               href={`https://www.ticketmaster.com/search?keyword=${encodeURIComponent(artist.artistName)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 font-bold uppercase tracking-wider rounded-lg transition-all text-xs cursor-pointer"
+              className="w-full md:w-auto flex items-center justify-center gap-2 px-5 py-3 bg-[#FF4B2B] hover:bg-yellow-400 text-zinc-950 font-bold uppercase tracking-wider rounded-lg transition-all text-xs cursor-pointer"
             >
               <Ticket size={16} /> Get Tickets
             </a>
@@ -397,7 +397,7 @@ export default function ArtistPage() {
                     )}
                   </div>
                   <div className="space-y-1 px-0.5">
-                    <h3 className="text-xs font-bold text-white leading-tight line-clamp-1 group-hover:text-[#E8FF00] transition-colors">
+                    <h3 className="text-xs font-bold text-white leading-tight line-clamp-1 group-hover:text-[#FF4B2B] transition-colors">
                       {album.collectionName}
                     </h3>
                     {releaseYear && (

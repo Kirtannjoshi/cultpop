@@ -1,20 +1,43 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { 
-  Trash2, FolderPlus, Film, ExternalLink, Calendar, Star, Music, 
-  BookOpen, Play, Pause, Heart, Bookmark, Users, Check, Eye, Plus, 
-  ShoppingBag, Search, Volume2 
+import {
+  Film,
+  Music,
+  BookOpen,
+  Gamepad2,
+  Trash2,
+  FolderPlus,
+  Star,
+  Play,
+  Pause,
+  Search,
+  Check,
+  Layers,
+  Sparkles,
+  Tv,
+  Users,
+  LayoutGrid,
+  List as ListIcon,
+  ArrowUpDown,
+  Plus,
+  ChevronRight,
+  MoreVertical
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { API_URL } from '../../lib/config';
+import { API_URL } from '@/lib/config';
+import { MediaType } from '@/types/media';
+import { trackingService, UnifiedCollection } from '@/lib/services/trackingService';
+import { QuickLogModal } from '@/components/QuickLogModal';
 
-interface Movie {
+interface MovieItem {
   movieId: number;
-  title: string;
+  title?: string;
+  movieTitle?: string;
   poster_path?: string;
+  moviePoster?: string;
   vote_average?: number;
   release_date?: string;
 }
@@ -22,23 +45,13 @@ interface Movie {
 interface DiaryEntry {
   _id: string;
   movieId: number;
-  movieTitle: string;
+  title?: string;
+  movieTitle?: string;
+  poster_path?: string;
   moviePoster?: string;
   userRating?: number;
   reviewContent?: string;
   watchedAt: string;
-}
-
-interface Collection {
-  _id: string;
-  name: string;
-  description?: string;
-  movies: {
-    movieId: number;
-    title: string;
-    poster_path?: string;
-  }[];
-  createdAt: string;
 }
 
 interface Track {
@@ -51,7 +64,7 @@ interface Track {
   trackTimeMillis?: number;
 }
 
-interface Book {
+interface BookItem {
   id: string;
   title: string;
   author: string;
@@ -59,95 +72,306 @@ interface Book {
   firstPublishYear: string;
 }
 
+interface GameItem {
+  id: string | number;
+  title: string;
+  coverUrl?: string | null;
+  releaseYear?: string | number | null;
+  subtitle?: string | null;
+  userRating?: number | null;
+}
+
+interface UniversalActivityItem {
+  id: string | number;
+  type: MediaType;
+  title: string;
+  posterUrl?: string | null;
+  releaseYear?: string | number | null;
+  subtitle?: string | null;
+  status: 'completed' | 'backlog';
+  userRating?: number | null;
+  reviewContent?: string | null;
+  loggedAt: string;
+}
+
+interface CreatorItem {
+  id: string;
+  name: string;
+  avatar?: string;
+  type?: string;
+  role?: string;
+}
+
 export default function LibraryPage() {
-  const [user, setUser] = useState<any>(null);
   const router = useRouter();
-  
-  // Tab State
-  const [activeTab, setActiveTab] = useState<'films' | 'music' | 'books'>('films');
-  const [filmsSubTab, setFilmsSubTab] = useState<'watchlist' | 'diary' | 'collections'>('watchlist');
-  const [musicSubTab, setMusicSubTab] = useState<'albums' | 'listened' | 'songs'>('albums');
-  const [booksSubTab, setBooksSubTab] = useState<'read' | 'tbr'>('read');
-  
-  // Search filter
+  const [user, setUser] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
 
+  // View Mode: Grid (Letterboxd/Google Library style) vs List (Spotify style)
+  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
+
+  // Sort By: recent, rating, alpha
+  const [sortBy, setSortBy] = useState<'recent' | 'rating' | 'alpha'>('recent');
+
+  // Primary Tabs
+  const [activeTab, setActiveTab] = useState<'all' | 'films' | 'games' | 'music' | 'books' | 'creators' | 'shelves'>('all');
+
+  // Sub Filters
+  const [allSubFilter, setAllSubFilter] = useState<'all' | 'completed' | 'backlog'>('all');
+  const [filmsSubTab, setFilmsSubTab] = useState<'watchlist' | 'diary'>('watchlist');
+  const [gamesSubTab, setGamesSubTab] = useState<'backlog' | 'played' | 'liked'>('backlog');
+  const [musicSubTab, setMusicSubTab] = useState<'albums' | 'listened' | 'songs'>('albums');
+  const [booksSubTab, setBooksSubTab] = useState<'tbr' | 'read'>('tbr');
+
   // Data states
-  const [moviesWatchlist, setMoviesWatchlist] = useState<Movie[]>([]);
+  const [moviesWatchlist, setMoviesWatchlist] = useState<MovieItem[]>([]);
   const [moviesHistory, setMoviesHistory] = useState<DiaryEntry[]>([]);
-  const [moviesCollections, setMoviesCollections] = useState<Collection[]>([]);
-  
+  const [gamesBacklog, setGamesBacklog] = useState<GameItem[]>([]);
+  const [gamesPlayed, setGamesPlayed] = useState<GameItem[]>([]);
+  const [gamesLiked, setGamesLiked] = useState<GameItem[]>([]);
   const [musicLikedAlbums, setMusicLikedAlbums] = useState<any[]>([]);
   const [musicListenedAlbums, setMusicListenedAlbums] = useState<any[]>([]);
   const [musicLikedTracks, setMusicLikedTracks] = useState<Track[]>([]);
+  const [booksTBR, setBooksTBR] = useState<BookItem[]>([]);
+  const [booksRead, setBooksRead] = useState<BookItem[]>([]);
+  const [starredCreators, setStarredCreators] = useState<CreatorItem[]>([]);
+  const [collections, setCollections] = useState<UnifiedCollection[]>([]);
+  const [selectedCol, setSelectedCol] = useState<UnifiedCollection | null>(null);
 
-  const [booksRead, setBooksRead] = useState<Book[]>([]);
-  const [booksTBR, setBooksTBR] = useState<Book[]>([]);
-
-  const [loading, setLoading] = useState(true);
-  const [selectedCol, setSelectedCol] = useState<Collection | null>(null);
-
-  // Creation State
+  // Shelf creation modal state
   const [showCreateCol, setShowCreateCol] = useState(false);
   const [colName, setColName] = useState('');
   const [colDesc, setColDesc] = useState('');
-  const [createLoading, setCreateLoading] = useState(false);
+
+  // QuickLog modal state
+  const [editingItem, setEditingItem] = useState<{
+    id: string | number;
+    title: string;
+    type: MediaType;
+    posterUrl?: string | null;
+    releaseYear?: string | number | null;
+    subtitle?: string | null;
+  } | null>(null);
 
   // Audio Playback state
   const [playingTrackId, setPlayingTrackId] = useState<number | null>(null);
-  const [playingTrack, setPlayingTrack] = useState<Track | null>(null);
-  const [currentTime, setCurrentTime] = useState(0);
-  const [duration, setDuration] = useState(30);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const loadData = async () => {
     setLoading(true);
-    const token = localStorage.getItem('cultpop_token');
-    if (!token) {
-      router.push('/auth');
-      return;
-    }
+    const token = typeof window !== 'undefined' ? localStorage.getItem('cultpop_token') : null;
+
     try {
-      // 1. Fetch Watchlist
-      const wlRes = await fetch(`${API_URL}/api/watchlist?listType=watchlist`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (wlRes.ok) {
-        setMoviesWatchlist(await wlRes.json());
+      let fetchedWatchlist: MovieItem[] = [];
+      let fetchedDiary: DiaryEntry[] = [];
+
+      if (token) {
+        const [wlRes, dyRes] = await Promise.all([
+          fetch(`${API_URL}/api/watchlist?listType=watchlist`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => null),
+          fetch(`${API_URL}/api/diary`, {
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => null),
+        ]);
+
+        if (wlRes && wlRes.ok) {
+          fetchedWatchlist = await wlRes.json();
+        }
+        if (dyRes && dyRes.ok) {
+          fetchedDiary = await dyRes.json();
+        }
       }
 
-      // 2. Fetch Diary/History
-      const historyRes = await fetch(`${API_URL}/api/diary`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+      // Deduplicate fetched lists by movieId
+      const uniqueWl = new Map<number, MovieItem>();
+      fetchedWatchlist.forEach((m) => {
+        if (m.movieId && !uniqueWl.has(m.movieId)) {
+          uniqueWl.set(m.movieId, m);
+        }
       });
-      if (historyRes.ok) {
-        setMoviesHistory(await historyRes.json());
+
+      const uniqueDy = new Map<number, DiaryEntry>();
+      fetchedDiary.forEach((d) => {
+        if (d.movieId && !uniqueDy.has(d.movieId)) {
+          uniqueDy.set(d.movieId, d);
+        }
+      });
+
+      // Merge local storage movies (for offline or local-first logs)
+      const localWatchlistIds: (string | number)[] = JSON.parse(localStorage.getItem('watchlist_movies') || '[]');
+      const localWatchedIds: (string | number)[] = JSON.parse(localStorage.getItem('watched_movies') || '[]');
+      const localRatedMovies = JSON.parse(localStorage.getItem('rated_movies') || '{}');
+
+      localWatchlistIds.forEach((id) => {
+        const numId = Number(id);
+        if (!isNaN(numId) && !uniqueWl.has(numId) && !uniqueDy.has(numId)) {
+          uniqueWl.set(numId, { movieId: numId });
+        }
+      });
+
+      localWatchedIds.forEach((id) => {
+        const numId = Number(id);
+        if (!isNaN(numId) && !uniqueDy.has(numId)) {
+          uniqueDy.set(numId, {
+            _id: `local-${id}`,
+            movieId: numId,
+            userRating: localRatedMovies[String(id)],
+            watchedAt: new Date().toISOString(),
+          });
+        }
+      });
+
+      fetchedWatchlist = Array.from(uniqueWl.values());
+      fetchedDiary = Array.from(uniqueDy.values());
+
+      // Hydrate missing movie posters & titles from TMDB API
+      const metaStore = typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('cultpop_media_metadata') || '{}')
+        : {};
+
+      const allMovies = [...fetchedWatchlist, ...fetchedDiary];
+      const needsEnrichment = allMovies.filter((m) => {
+        const cached = metaStore[String(m.movieId)];
+        const hasTitle = m.title || m.movieTitle || cached?.title;
+        const hasPoster = m.poster_path || m.moviePoster || cached?.posterUrl;
+        return !hasTitle || !hasPoster;
+      });
+
+      if (needsEnrichment.length > 0) {
+        const uniqueIds = Array.from(new Set(needsEnrichment.map((m) => m.movieId)));
+        await Promise.all(
+          uniqueIds.slice(0, 30).map(async (id) => {
+            try {
+              let res = await fetch(`/api/movies/${id}`).catch(() => null);
+              if (!res || !res.ok) {
+                res = await fetch(`${API_URL}/api/movies/${id}`).catch(() => null);
+              }
+              if (!res || !res.ok) {
+                const tmdbKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
+                if (tmdbKey) {
+                  res = await fetch(`https://api.themoviedb.org/3/movie/${id}?api_key=${tmdbKey}`).catch(() => null);
+                }
+              }
+              if (res && res.ok) {
+                const data = await res.json();
+                if (data && (data.title || data.original_title || data.poster_path || data.posterUrl)) {
+                  metaStore[String(id)] = {
+                    title: data.title || data.original_title,
+                    posterUrl: data.posterUrl || (data.poster_path
+                      ? (data.poster_path.startsWith('http')
+                          ? data.poster_path
+                          : `https://image.tmdb.org/t/p/w500${data.poster_path.startsWith('/') ? '' : '/'}${data.poster_path}`)
+                      : null),
+                    releaseYear: data.releaseYear || (data.release_date ? new Date(data.release_date).getFullYear() : null),
+                  };
+                }
+              }
+            } catch {}
+          })
+        );
+        if (typeof window !== 'undefined') {
+          localStorage.setItem('cultpop_media_metadata', JSON.stringify(metaStore));
+        }
       }
 
-      // 3. Fetch Collections
-      const colRes = await fetch(`${API_URL}/api/collections`, {
-        headers: { 'Authorization': `Bearer ${token}` }
+      // Attach enriched metadata directly to state items
+      const enrichedWatchlist: MovieItem[] = fetchedWatchlist.map((m) => {
+        const cached = metaStore[String(m.movieId)] || {};
+        return {
+          ...m,
+          title: m.title || m.movieTitle || cached.title,
+          poster_path: m.poster_path || m.moviePoster || cached.posterUrl,
+          release_date: m.release_date || (cached.releaseYear ? String(cached.releaseYear) : undefined),
+        };
       });
-      if (colRes.ok) {
-        setMoviesCollections(await colRes.json());
-      }
 
-      // 4. Fetch Music & Books from localStorage + Lookup APIs
-      await loadMediaDetails();
+      const enrichedDiary: DiaryEntry[] = fetchedDiary.map((d) => {
+        const cached = metaStore[String(d.movieId)] || {};
+        return {
+          ...d,
+          title: d.title || d.movieTitle || cached.title,
+          poster_path: d.poster_path || d.moviePoster || cached.posterUrl,
+        };
+      });
 
+      setMoviesWatchlist(enrichedWatchlist);
+      setMoviesHistory(enrichedDiary);
+
+      await loadMediaStores();
     } catch (e) {
-      console.error('Failed to load library data:', e);
+      console.error('Error loading library:', e);
     } finally {
       setLoading(false);
     }
   };
 
-  const loadMediaDetails = async () => {
-    // A. Liked Albums
-    const likedAlbumIds = JSON.parse(localStorage.getItem('liked_albums') || '[]').map(String);
+  const loadMediaStores = async () => {
+    const metaStore = JSON.parse(localStorage.getItem('cultpop_media_metadata') || '{}');
+
+    // A. Games
+    const ratedGames = JSON.parse(localStorage.getItem('rated_games') || '{}');
+    const wlGamesIds = Array.from(new Set(JSON.parse(localStorage.getItem('watchlist_games') || '[]')));
+    const playedGamesIds = Array.from(new Set(JSON.parse(localStorage.getItem('watched_games') || '[]')));
+    const likedGamesIds = Array.from(new Set(JSON.parse(localStorage.getItem('liked_games') || '[]')));
+
+    // Enrich missing game metadata from IGDB proxy route
+    const allGameIds = Array.from(new Set([...wlGamesIds, ...playedGamesIds, ...likedGamesIds]));
+    const needsGameEnrichment = allGameIds.filter((id) => !metaStore[String(id)]?.title || !metaStore[String(id)]?.posterUrl);
+    if (needsGameEnrichment.length > 0) {
+      await Promise.all(
+        needsGameEnrichment.slice(0, 15).map(async (id) => {
+          try {
+            const res = await fetch(`/api/games/${id}`).catch(() => null);
+            if (res && res.ok) {
+              const data = await res.json();
+              if (data && (data.name || data.title)) {
+                metaStore[String(id)] = {
+                  id,
+                  title: data.name || data.title,
+                  type: 'game',
+                  posterUrl: data.coverUrl || data.posterUrl || null,
+                  releaseYear: data.releaseYear || null,
+                  subtitle: data.developer || data.subtitle || 'Video Game',
+                };
+              }
+            }
+          } catch {}
+        })
+      );
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('cultpop_media_metadata', JSON.stringify(metaStore));
+      }
+    }
+
+    const parseGame = (id: any): GameItem => {
+      const meta = metaStore[String(id)];
+      return {
+        id,
+        title: meta?.title || `Game #${id}`,
+        coverUrl: meta?.posterUrl || null,
+        releaseYear: meta?.releaseYear || null,
+        subtitle: meta?.subtitle || null,
+        userRating: ratedGames[String(id)] || null,
+      };
+    };
+
+    setGamesBacklog(wlGamesIds.map(parseGame));
+    setGamesPlayed(playedGamesIds.map(parseGame));
+    setGamesLiked(likedGamesIds.map(parseGame));
+
+    // B. Collections
+    const storedCols = trackingService.getCollections();
+    setCollections(storedCols);
+
+    // C. Music
+    const likedAlbumIds = Array.from(new Set<string>(JSON.parse(localStorage.getItem('liked_albums') || '[]').map(String)));
     if (likedAlbumIds.length > 0) {
       try {
-        const res = await fetch(`https://itunes.apple.com/lookup?id=${likedAlbumIds.slice(0, 24).join(',')}&entity=song`);
+        const res = await fetch(
+          `https://itunes.apple.com/lookup?id=${likedAlbumIds.slice(0, 24).join(',')}&entity=song`
+        );
         if (res.ok) {
           const json = await res.json();
           const albums = (json.results || [])
@@ -156,22 +380,25 @@ export default function LibraryPage() {
               id: item.collectionId,
               title: item.collectionName,
               artistName: item.artistName,
-              artworkUrl: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg') : null,
+              artworkUrl: item.artworkUrl100
+                ? item.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg')
+                : null,
             }));
           setMusicLikedAlbums(albums);
         }
       } catch (err) {
-        console.warn('iTunes liked lookup failed', err);
+        setMusicLikedAlbums(likedAlbumIds.map((id: string) => metaStore[id] || { id, title: `Album #${id}` }));
       }
     } else {
       setMusicLikedAlbums([]);
     }
 
-    // B. Listened Albums
-    const listenedAlbumIds = JSON.parse(localStorage.getItem('watched_albums') || '[]').map(String);
+    const listenedAlbumIds = Array.from(new Set<string>(JSON.parse(localStorage.getItem('watched_albums') || '[]').map(String)));
     if (listenedAlbumIds.length > 0) {
       try {
-        const res = await fetch(`https://itunes.apple.com/lookup?id=${listenedAlbumIds.slice(0, 24).join(',')}&entity=song`);
+        const res = await fetch(
+          `https://itunes.apple.com/lookup?id=${listenedAlbumIds.slice(0, 24).join(',')}&entity=song`
+        );
         if (res.ok) {
           const json = await res.json();
           const albums = (json.results || [])
@@ -180,22 +407,24 @@ export default function LibraryPage() {
               id: item.collectionId,
               title: item.collectionName,
               artistName: item.artistName,
-              artworkUrl: item.artworkUrl100 ? item.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg') : null,
+              artworkUrl: item.artworkUrl100
+                ? item.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg')
+                : null,
             }));
           setMusicListenedAlbums(albums);
         }
       } catch (err) {
-        console.warn('iTunes listened lookup failed', err);
+        setMusicListenedAlbums(listenedAlbumIds.map((id: string) => metaStore[id] || { id, title: `Album #${id}` }));
       }
     } else {
       setMusicListenedAlbums([]);
     }
 
-    // C. Liked Tracks
-    const likedTrackIds = JSON.parse(localStorage.getItem('liked_tracks') || '[]').map(String);
+    // Liked tracks
+    const likedTrackIds = Array.from(new Set<string>(JSON.parse(localStorage.getItem('liked_tracks') || '[]').map(String)));
     if (likedTrackIds.length > 0) {
       try {
-        const res = await fetch(`https://itunes.apple.com/lookup?id=${likedTrackIds.slice(0, 30).join(',')}`);
+        const res = await fetch(`https://itunes.apple.com/lookup?id=${likedTrackIds.slice(0, 24).join(',')}`);
         if (res.ok) {
           const json = await res.json();
           const tracks = (json.results || [])
@@ -211,992 +440,1396 @@ export default function LibraryPage() {
             }));
           setMusicLikedTracks(tracks);
         }
-      } catch (err) {
-        console.warn('iTunes track lookup failed', err);
-      }
+      } catch (err) {}
     } else {
       setMusicLikedTracks([]);
     }
 
-    // D. Read Books
-    const readBookIds = JSON.parse(localStorage.getItem('watched_books') || '[]').map(String);
-    if (readBookIds.length > 0) {
-      try {
-        const promises = readBookIds.slice(0, 18).map(async (id: string) => {
-          const res = await fetch(`https://www.googleapis.com/books/v1/volumes/${id}`);
-          if (!res.ok) return null;
-          const data = await res.json();
-          const info = data.volumeInfo || {};
-          return {
-            id: data.id,
-            title: info.title || 'Unknown Title',
-            author: info.authors ? info.authors[0] : 'Unknown Author',
-            coverUrl: info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null,
-            firstPublishYear: info.publishedDate ? info.publishedDate.split('-')[0] : '',
-          };
-        });
-        const results = await Promise.all(promises);
-        setBooksRead(results.filter((b): b is Book => b !== null));
-      } catch (err) {
-        console.warn('Google Books read lookup failed', err);
+    // D. Books
+    const tbrBookIds = Array.from(new Set<string>(JSON.parse(localStorage.getItem('watchlist_books') || '[]').map(String)));
+    const readBookIds = Array.from(new Set<string>(JSON.parse(localStorage.getItem('watched_books') || '[]').map(String)));
+
+    // Enrich missing book metadata from Google Books / OpenLibrary proxy
+    const allBookIds = Array.from(new Set([...tbrBookIds, ...readBookIds]));
+    const needsBookEnrichment = allBookIds.filter((id) => !metaStore[id]?.title || !metaStore[id]?.posterUrl);
+    if (needsBookEnrichment.length > 0) {
+      await Promise.all(
+        needsBookEnrichment.slice(0, 15).map(async (id) => {
+          try {
+            const res = await fetch(`/api/books/${id}`).catch(() => null);
+            if (res && res.ok) {
+              const data = await res.json();
+              if (data && data.title) {
+                metaStore[id] = {
+                  id,
+                  title: data.title,
+                  type: 'book',
+                  posterUrl: data.coverUrl || data.posterUrl || null,
+                  releaseYear: data.firstPublishYear || data.releaseYear || null,
+                  subtitle: data.author || data.subtitle || 'Author',
+                };
+              }
+            }
+          } catch {}
+        })
+      );
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('cultpop_media_metadata', JSON.stringify(metaStore));
       }
+    }
+
+    if (tbrBookIds.length > 0) {
+      setBooksTBR(
+        tbrBookIds.map((id: string) => {
+          const meta = metaStore[id];
+          return {
+            id,
+            title: meta?.title || `Book #${id}`,
+            author: meta?.subtitle || 'Author',
+            coverUrl: meta?.posterUrl || null,
+            firstPublishYear: meta?.releaseYear ? String(meta.releaseYear) : '',
+          };
+        })
+      );
+    } else {
+      setBooksTBR([]);
+    }
+
+    if (readBookIds.length > 0) {
+      setBooksRead(
+        readBookIds.map((id: string) => {
+          const meta = metaStore[id];
+          return {
+            id,
+            title: meta?.title || `Book #${id}`,
+            author: meta?.subtitle || 'Author',
+            coverUrl: meta?.posterUrl || null,
+            firstPublishYear: meta?.releaseYear ? String(meta.releaseYear) : '',
+          };
+        })
+      );
     } else {
       setBooksRead([]);
     }
 
-    // E. TBR Books
-    const tbrBookIds = JSON.parse(localStorage.getItem('watchlist_books') || '[]').map(String);
-    if (tbrBookIds.length > 0) {
-      try {
-        const promises = tbrBookIds.slice(0, 18).map(async (id: string) => {
-          const res = await fetch(`https://www.googleapis.com/books/v1/volumes/${id}`);
-          if (!res.ok) return null;
-          const data = await res.json();
-          const info = data.volumeInfo || {};
-          return {
-            id: data.id,
-            title: info.title || 'Unknown Title',
-            author: info.authors ? info.authors[0] : 'Unknown Author',
-            coverUrl: info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null,
-            firstPublishYear: info.publishedDate ? info.publishedDate.split('-')[0] : '',
-          };
-        });
-        const results = await Promise.all(promises);
-        setBooksTBR(results.filter((b): b is Book => b !== null));
-      } catch (err) {
-        console.warn('Google Books TBR lookup failed', err);
+    // E. Creators
+    const savedCreatorIds: string[] = Array.from(new Set<string>(JSON.parse(localStorage.getItem('followed_creators') || '[]').map(String)));
+    const savedCreatorCards: any[] = JSON.parse(localStorage.getItem('followed_creators_data') || '[]');
+
+    const loadedCreators: CreatorItem[] = savedCreatorIds.map((id) => {
+      const found = savedCreatorCards.find((c) => String(c.id) === String(id) || c.name === id);
+      if (found) {
+        return {
+          id: String(found.id || id),
+          name: found.name || id,
+          avatar: found.avatar,
+          type: found.type || 'person',
+          role: found.role || (found.type === 'music' ? 'Artist' : found.type === 'author' ? 'Author' : 'Director / Actor'),
+        };
       }
+      return {
+        id: String(id),
+        name: id.replace(/-/g, ' '),
+        type: 'person',
+        role: 'Creator',
+      };
+    });
+    setStarredCreators(loadedCreators);
+  };
+
+  const handleToggleCreatorStar = (creator: CreatorItem) => {
+    const currentIds: string[] = JSON.parse(localStorage.getItem('followed_creators') || '[]');
+    const currentCards: any[] = JSON.parse(localStorage.getItem('followed_creators_data') || '[]');
+
+    let updatedIds: string[];
+    let updatedCards: any[];
+
+    if (currentIds.includes(creator.id) || currentIds.includes(creator.name)) {
+      updatedIds = currentIds.filter((id) => id !== creator.id && id !== creator.name);
+      updatedCards = currentCards.filter((c) => String(c.id) !== creator.id && c.name !== creator.name);
+      toast.success(`Unstarred ${creator.name}`);
     } else {
-      setBooksTBR([]);
+      updatedIds = [...currentIds, creator.id];
+      updatedCards = [
+        ...currentCards.filter((c) => String(c.id) !== creator.id && c.name !== creator.name),
+        creator,
+      ];
+      toast.success(`Starred ${creator.name}`);
     }
+
+    localStorage.setItem('followed_creators', JSON.stringify(updatedIds));
+    localStorage.setItem('followed_creators_data', JSON.stringify(updatedCards));
+    window.dispatchEvent(new Event('storage'));
+    window.dispatchEvent(new Event('cultpop_tracking_update'));
+    loadMediaStores();
+  };
+
+  const getCreatorHref = (creator: CreatorItem) => {
+    if (creator.type === 'music') return `/music/artist/${encodeURIComponent(creator.name)}`;
+    if (creator.type === 'author') return `/author/${encodeURIComponent(creator.name)}`;
+    return `/person/${creator.id}`;
   };
 
   useEffect(() => {
     const saved = localStorage.getItem('cultpop_user');
-    if (saved) {
-      setUser(JSON.parse(saved));
-    } else {
-      router.push('/auth');
-    }
+    if (saved) setUser(JSON.parse(saved));
+    loadData();
 
-    const handleStorage = () => {
-      const saved = localStorage.getItem('cultpop_user');
-      if (!saved) {
-        router.push('/auth');
-      } else {
-        setUser(JSON.parse(saved));
-        loadMediaDetails();
-      }
-    };
-    window.addEventListener('storage', handleStorage);
+    const handleSync = () => loadMediaStores();
+    window.addEventListener('storage', handleSync);
+    window.addEventListener('cultpop_tracking_update', handleSync);
     return () => {
-      window.removeEventListener('storage', handleStorage);
-      if (audioRef.current) {
-        audioRef.current.pause();
-      }
+      window.removeEventListener('storage', handleSync);
+      window.removeEventListener('cultpop_tracking_update', handleSync);
+      if (audioRef.current) audioRef.current.pause();
     };
-  }, [router]);
+  }, []);
 
-  useEffect(() => {
-    if (user) {
-      loadData();
-    }
-  }, [user]);
-
-  // Audio Playback handlers
-  const handlePlayPause = (track: Track) => {
+  // Audio Playback
+  const handlePlayAudio = (track: Track) => {
     if (playingTrackId === track.trackId) {
       if (audioRef.current) {
         audioRef.current.pause();
         setPlayingTrackId(null);
       }
     } else {
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current.ontimeupdate = null;
-        audioRef.current.onloadedmetadata = null;
-        audioRef.current.onended = null;
-      }
+      if (audioRef.current) audioRef.current.pause();
       const newAudio = new Audio(track.previewUrl);
-      newAudio.volume = 0.4;
-      newAudio.play().catch(() => toast.error('Playback failed. Browser auto-play policy might block audio.'));
+      newAudio.volume = 0.5;
+      newAudio.play().catch(() => toast.error('Audio playback blocked'));
       audioRef.current = newAudio;
       setPlayingTrackId(track.trackId);
-      setPlayingTrack(track);
-      setCurrentTime(0);
-
-      newAudio.onloadedmetadata = () => {
-        setDuration(newAudio.duration || 30);
-      };
-      newAudio.ontimeupdate = () => {
-        setCurrentTime(newAudio.currentTime);
-      };
-      newAudio.onended = () => {
-        setPlayingTrackId(null);
-        setCurrentTime(0);
-      };
+      newAudio.onended = () => setPlayingTrackId(null);
     }
   };
 
-  // Delete Action Handlers
-  const handleRemoveMovie = async (movieId: number) => {
-    const token = localStorage.getItem('cultpop_token');
-    try {
-      const res = await fetch(`${API_URL}/api/watchlist/${movieId}?listType=watchlist`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        setMoviesWatchlist(prev => prev.filter(m => m.movieId !== movieId));
-        toast.success('Removed movie from watchlist');
-        window.dispatchEvent(new Event('storage'));
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleRemoveMovieLog = async (diaryId: string) => {
-    if (!confirm('Delete this diary log and rating?')) return;
-    const token = localStorage.getItem('cultpop_token');
-    try {
-      const res = await fetch(`${API_URL}/api/diary/${diaryId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        setMoviesHistory(prev => prev.filter(entry => entry._id !== diaryId));
-        toast.success('Deleted diary entry');
-        window.dispatchEvent(new Event('storage'));
-      }
-    } catch (e) {
-      console.error(e);
-    }
-  };
-
-  const handleUnlikeAlbum = (albumId: any) => {
-    const list = JSON.parse(localStorage.getItem('liked_albums') || '[]');
-    const updated = list.filter((id: string) => String(id) !== String(albumId));
-    localStorage.setItem('liked_albums', JSON.stringify(updated));
-    setMusicLikedAlbums(prev => prev.filter(a => String(a.id) !== String(albumId)));
-    toast.success('Album removed from liked list');
-    window.dispatchEvent(new Event('storage'));
-  };
-
-  const handleRemoveListenedAlbum = (albumId: any) => {
-    const list = JSON.parse(localStorage.getItem('watched_albums') || '[]');
-    const updated = list.filter((id: string) => String(id) !== String(albumId));
-    localStorage.setItem('watched_albums', JSON.stringify(updated));
-    setMusicListenedAlbums(prev => prev.filter(a => String(a.id) !== String(albumId)));
-    toast.success('Album removed from listened list');
-    window.dispatchEvent(new Event('storage'));
-  };
-
-  const handleUnlikeTrack = (trackId: number) => {
-    const list = JSON.parse(localStorage.getItem('liked_tracks') || '[]');
-    const updated = list.filter((id: number) => id !== trackId);
-    localStorage.setItem('liked_tracks', JSON.stringify(updated));
-    setMusicLikedTracks(prev => prev.filter(t => t.trackId !== trackId));
-    toast.success('Track removed from liked list');
-    window.dispatchEvent(new Event('storage'));
-  };
-
-  const handleRemoveReadBook = (bookId: string) => {
-    const list = JSON.parse(localStorage.getItem('watched_books') || '[]');
-    const updated = list.filter((id: string) => id !== bookId);
-    localStorage.setItem('watched_books', JSON.stringify(updated));
-    setBooksRead(prev => prev.filter(b => b.id !== bookId));
-    toast.success('Book removed from read list');
-    window.dispatchEvent(new Event('storage'));
-  };
-
-  const handleRemoveTBRBook = (bookId: string) => {
-    const list = JSON.parse(localStorage.getItem('watchlist_books') || '[]');
-    const updated = list.filter((id: string) => id !== bookId);
-    localStorage.setItem('watchlist_books', JSON.stringify(updated));
-    setBooksTBR(prev => prev.filter(b => b.id !== bookId));
-    toast.success('Book removed from TBR list');
-    window.dispatchEvent(new Event('storage'));
-  };
-
-  const handleCreateCollection = async (e: React.FormEvent) => {
+  // Shelf Handlers
+  const handleCreateShelf = (e: React.FormEvent) => {
     e.preventDefault();
     if (!colName.trim()) return;
-    setCreateLoading(true);
-    const token = localStorage.getItem('cultpop_token');
-    try {
-      const res = await fetch(`${API_URL}/api/collections`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ name: colName, description: colDesc })
-      });
-      if (res.ok) {
-        const newCol = await res.json();
-        setMoviesCollections(prev => [newCol, ...prev]);
-        setColName('');
-        setColDesc('');
-        setShowCreateCol(false);
-        toast.success('Collection shelf created!');
-      }
-    } catch {
-      toast.error('Error creating shelf');
-    } finally {
-      setCreateLoading(false);
-    }
+    const newCol = trackingService.createCollection(colName.trim(), colDesc.trim());
+    setCollections(trackingService.getCollections());
+    setColName('');
+    setColDesc('');
+    setShowCreateCol(false);
+    toast.success(`Shelf "${newCol.name}" created`);
   };
 
-  const handleDeleteCollection = async (id: string) => {
-    if (!confirm('Delete this curated shelf?')) return;
-    const token = localStorage.getItem('cultpop_token');
-    try {
-      const res = await fetch(`${API_URL}/api/collections/${id}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        setMoviesCollections(prev => prev.filter(c => c._id !== id));
-        if (selectedCol?._id === id) {
-          setSelectedCol(null);
-        }
-        toast.success('Shelf deleted');
-      }
-    } catch (e) {
-      console.error(e);
-    }
+  const handleDeleteShelf = (id: string) => {
+    if (!confirm('Delete this shelf?')) return;
+    trackingService.deleteCollection(id);
+    setCollections(trackingService.getCollections());
+    if (selectedCol?._id === id) setSelectedCol(null);
+    toast.success('Shelf deleted');
   };
 
-  const handleRemoveFromCollection = async (colId: string, movieId: number) => {
-    const token = localStorage.getItem('cultpop_token');
-    try {
-      const res = await fetch(`${API_URL}/api/collections/${colId}/movies/${movieId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const updatedCol = await res.json();
-        setMoviesCollections(prev => prev.map(c => c._id === colId ? updatedCol : c));
-        if (selectedCol?._id === colId) {
-          setSelectedCol(updatedCol);
-        }
-        toast.success('Removed movie from shelf');
-      }
-    } catch (e) {
-      console.error(e);
+  const handleRemoveFromShelf = (colId: string, itemId: string | number) => {
+    trackingService.removeItemFromCollection(colId, itemId);
+    const updated = trackingService.getCollections();
+    setCollections(updated);
+    if (selectedCol?._id === colId) {
+      setSelectedCol(updated.find((c) => c._id === colId) || null);
     }
+    toast.success('Item removed from shelf');
   };
 
-  // Local Filter Logic
-  const getFilteredItems = (items: any[], field: string = 'title') => {
-    if (!searchQuery.trim()) return items;
-    const queryLower = searchQuery.toLowerCase();
-    return items.filter(item => {
-      const val = item[field] || '';
-      return String(val).toLowerCase().includes(queryLower);
+  // Helper to resolve movie metadata across database schema variations & local caches
+  const resolveMovie = (m: any) => {
+    const metaStore = typeof window !== 'undefined'
+      ? JSON.parse(localStorage.getItem('cultpop_media_metadata') || '{}')
+      : {};
+    const idKey = String(m.movieId || m.id);
+    const cached = metaStore[idKey] || {};
+    const title =
+      m.title ||
+      m.movieTitle ||
+      cached.title ||
+      (m.movieId ? `Film #${m.movieId}` : 'Cinema Title');
+
+    const rawPoster =
+      m.poster_path ||
+      m.moviePoster ||
+      m.posterUrl ||
+      cached.posterUrl;
+
+    let posterUrl: string | null = null;
+    if (rawPoster) {
+      if (rawPoster.startsWith('http')) {
+        posterUrl = rawPoster;
+      } else {
+        const cleanPath = rawPoster.startsWith('/') ? rawPoster : `/${rawPoster}`;
+        posterUrl = `https://image.tmdb.org/t/p/w500${cleanPath}`;
+      }
+    }
+
+    const releaseYear = m.release_date
+      ? (String(m.release_date).length >= 4 ? String(m.release_date).substring(0, 4) : String(m.release_date))
+      : (cached.releaseYear ? String(cached.releaseYear) : null);
+
+    return { title, posterUrl, releaseYear };
+  };
+
+  // Compile Universal Items with strict deduplication (completed takes priority over backlog)
+  const universalItems = useMemo((): UniversalActivityItem[] => {
+    const itemMap = new Map<string, UniversalActivityItem>();
+
+    // 1. Completed / Logged items (highest priority)
+    moviesHistory.forEach((m) => {
+      const { title, posterUrl, releaseYear } = resolveMovie(m);
+      const key = `movie-${m.movieId}`;
+      if (!itemMap.has(key)) {
+        itemMap.set(key, {
+          id: m.movieId,
+          type: 'movie' as MediaType,
+          title,
+          posterUrl,
+          releaseYear,
+          userRating: m.userRating,
+          reviewContent: m.reviewContent,
+          status: 'completed',
+          loggedAt: m.watchedAt || new Date().toISOString(),
+        });
+      }
     });
+
+    gamesPlayed.forEach((g) => {
+      const key = `game-${g.id}`;
+      if (!itemMap.has(key)) {
+        itemMap.set(key, {
+          id: g.id,
+          type: 'game' as MediaType,
+          title: g.title,
+          posterUrl: g.coverUrl,
+          releaseYear: g.releaseYear,
+          userRating: g.userRating,
+          status: 'completed',
+          loggedAt: new Date().toISOString(),
+        });
+      }
+    });
+
+    musicListenedAlbums.forEach((a) => {
+      const key = `music-${a.id}`;
+      if (!itemMap.has(key)) {
+        itemMap.set(key, {
+          id: a.id,
+          type: 'music' as MediaType,
+          title: a.title,
+          posterUrl: a.artworkUrl,
+          subtitle: a.artistName,
+          status: 'completed',
+          loggedAt: new Date().toISOString(),
+        });
+      }
+    });
+
+    booksRead.forEach((b) => {
+      const key = `book-${b.id}`;
+      if (!itemMap.has(key)) {
+        itemMap.set(key, {
+          id: b.id,
+          type: 'book' as MediaType,
+          title: b.title,
+          posterUrl: b.coverUrl,
+          subtitle: b.author,
+          status: 'completed',
+          loggedAt: new Date().toISOString(),
+        });
+      }
+    });
+
+    // 2. Backlog / Watchlist items (only added if not already logged/completed)
+    moviesWatchlist.forEach((m) => {
+      const key = `movie-${m.movieId}`;
+      if (!itemMap.has(key)) {
+        const { title, posterUrl, releaseYear } = resolveMovie(m);
+        itemMap.set(key, {
+          id: m.movieId,
+          type: 'movie' as MediaType,
+          title,
+          posterUrl,
+          releaseYear,
+          status: 'backlog',
+          loggedAt: m.release_date || new Date().toISOString(),
+        });
+      }
+    });
+
+    gamesBacklog.forEach((g) => {
+      const key = `game-${g.id}`;
+      if (!itemMap.has(key)) {
+        itemMap.set(key, {
+          id: g.id,
+          type: 'game' as MediaType,
+          title: g.title,
+          posterUrl: g.coverUrl,
+          status: 'backlog',
+          loggedAt: new Date().toISOString(),
+        });
+      }
+    });
+
+    booksTBR.forEach((b) => {
+      const key = `book-${b.id}`;
+      if (!itemMap.has(key)) {
+        itemMap.set(key, {
+          id: b.id,
+          type: 'book' as MediaType,
+          title: b.title,
+          posterUrl: b.coverUrl,
+          subtitle: b.author,
+          status: 'backlog',
+          loggedAt: new Date().toISOString(),
+        });
+      }
+    });
+
+    return Array.from(itemMap.values());
+  }, [moviesHistory, gamesPlayed, musicListenedAlbums, booksRead, moviesWatchlist, gamesBacklog, booksTBR]);
+
+  // Filtering & Sorting
+  const processedItems = useMemo(() => {
+    let list = [...universalItems];
+
+    if (allSubFilter !== 'all') {
+      list = list.filter((i) => i.status === allSubFilter);
+    }
+
+    if (searchQuery.trim()) {
+      const q = searchQuery.toLowerCase();
+      list = list.filter(
+        (i) =>
+          i.title.toLowerCase().includes(q) ||
+          (i.subtitle && i.subtitle.toLowerCase().includes(q))
+      );
+    }
+
+    if (sortBy === 'alpha') {
+      list.sort((a, b) => a.title.localeCompare(b.title));
+    } else if (sortBy === 'rating') {
+      list.sort((a, b) => (b.userRating || 0) - (a.userRating || 0));
+    } else {
+      list.sort((a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime());
+    }
+
+    return list;
+  }, [universalItems, allSubFilter, searchQuery, sortBy]);
+
+  const totalCount = universalItems.length + starredCreators.length;
+
+  const getMediaHref = (type: string, id: string | number) => {
+    if (type === 'game') return `/game/${id}`;
+    if (type === 'book') return `/book/${id}`;
+    if (type === 'music') return `/music/album/${id}`;
+    if (type === 'tv') return `/tv/${id}`;
+    return `/movie/${id}`;
   };
 
-  const formatDuration = (millis?: number) => {
-    if (!millis) return '0:00';
-    const seconds = Math.floor(millis / 1000);
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s < 10 ? '0' : ''}${s}`;
+  const getCategoryColor = (type: string) => {
+    switch (type) {
+      case 'movie':
+      case 'tv':
+        return 'text-blue-400 bg-blue-500/10 border-blue-400/20';
+      case 'game':
+        return 'text-purple-400 bg-purple-500/10 border-purple-400/20';
+      case 'music':
+        return 'text-emerald-400 bg-emerald-500/10 border-emerald-400/20';
+      case 'book':
+        return 'text-amber-400 bg-amber-500/10 border-amber-400/20';
+      default:
+        return 'text-zinc-400 bg-zinc-500/10 border-zinc-400/20';
+    }
   };
-
-  if (loading || !user) {
-    return (
-      <div className="min-h-screen bg-[#0b0b0b] text-white flex items-center justify-center">
-        <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full border-4 border-t-[#E8FF00] border-zinc-800 animate-spin" />
-          <span className="text-xs uppercase tracking-widest text-zinc-500 font-bold">Synchronizing Library Vault</span>
-        </div>
-      </div>
-    );
-  }
 
   return (
-    <div className="min-h-screen bg-[#0b0b0b] text-white pb-32 animate-fadeIn relative">
-      {/* Premium Ambient Background Glows */}
-      <div className="absolute top-0 left-1/4 w-[500px] h-[500px] bg-[#E8FF00]/5 rounded-full blur-[120px] pointer-events-none z-0" />
-      
-      <div className="max-w-6xl mx-auto px-6 lg:px-12 pt-16 relative z-10">
+    <div className="min-h-screen bg-[#0B0A09] text-[#F4EFEA] pb-24 animate-fadeIn">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6">
         
-        {/* Header Block */}
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 border-b border-white/5 pb-8">
-          <div>
-            <h1 className="text-4xl sm:text-5xl font-black tracking-tight bg-gradient-to-r from-white to-zinc-400 bg-clip-text text-transparent">
-              Your Library
+        {/* ========================================================= */}
+        {/* 1. TOP HEADER & SEARCH / VIEW CONTROLS (Spotify / Letterboxd) */}
+        {/* ========================================================= */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#241F1A] pb-5">
+          <div className="flex items-center gap-3">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#F4EFEA] font-display">
+              Library
             </h1>
-            <p className="text-sm text-zinc-500 mt-2.5 max-w-md leading-relaxed">
-              Curate and manage your personal collections, diary logs, liked soundtracks, and read books.
-            </p>
+            <span className="text-xs font-mono text-[#9E968B] bg-[#141210] border border-[#241F1A] px-2.5 py-0.5 rounded-full">
+              {totalCount} items
+            </span>
           </div>
 
-          {/* Quick Filter Search Bar */}
-          <div className="relative w-full md:max-w-xs">
-            <input
-              type="text"
-              placeholder="Filter current view..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-zinc-900/40 border border-white/5 focus:border-[#E8FF00]/40 rounded-full py-2.5 pl-10 pr-4 text-xs text-white placeholder-zinc-500 outline-none transition-colors"
-            />
-            <Search className="absolute left-3.5 top-3 w-4 h-4 text-zinc-500" />
+          <div className="flex items-center gap-2.5 w-full md:w-auto">
+            {/* Search Input */}
+            <div className="relative flex-1 md:w-60">
+              <input
+                type="text"
+                placeholder="Search your titles..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="w-full bg-[#141210] border border-[#241F1A] focus:border-[#FF4B2B] rounded-xl py-2 pl-8 pr-3 text-xs text-[#F4EFEA] placeholder-[#9E968B] outline-none transition-colors"
+              />
+              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[#9E968B]" />
+            </div>
+
+            {/* Sort Dropdown */}
+            <div className="relative shrink-0">
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="bg-[#141210] border border-[#241F1A] text-xs font-medium text-[#F4EFEA] rounded-xl px-3 py-2 outline-none cursor-pointer hover:border-[#FF4B2B]/40 transition-colors"
+                aria-label="Sort library"
+              >
+                <option value="recent">Recent</option>
+                <option value="rating">Top Rated</option>
+                <option value="alpha">A-Z</option>
+              </select>
+            </div>
+
+            {/* View Mode Toggle (Grid vs List) */}
+            <div className="flex items-center rounded-xl bg-[#141210] border border-[#241F1A] p-0.5 shrink-0">
+              <button
+                onClick={() => setViewMode('grid')}
+                className={`p-1.5 rounded-lg transition-colors ${
+                  viewMode === 'grid'
+                    ? 'bg-[#FF4B2B] text-[#0B0A09]'
+                    : 'text-[#9E968B] hover:text-[#F4EFEA]'
+                }`}
+                title="Poster Grid View"
+                aria-label="Grid View"
+              >
+                <LayoutGrid size={15} />
+              </button>
+              <button
+                onClick={() => setViewMode('list')}
+                className={`p-1.5 rounded-lg transition-colors ${
+                  viewMode === 'list'
+                    ? 'bg-[#FF4B2B] text-[#0B0A09]'
+                    : 'text-[#9E968B] hover:text-[#F4EFEA]'
+                }`}
+                title="Compact List View"
+                aria-label="List View"
+              >
+                <ListIcon size={15} />
+              </button>
+            </div>
           </div>
         </div>
 
-        {/* Media Hub Pills Selector */}
-        <div className="flex flex-wrap gap-2 mt-8">
+        {/* ========================================================= */}
+        {/* 2. PRIMARY CATEGORY PILLS (Spotify / Letterboxd style)    */}
+        {/* ========================================================= */}
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1">
           {[
-            { id: 'films', label: 'Films & TV', icon: Film },
-            { id: 'music', label: 'Music & Audio', icon: Music },
-            { id: 'books', label: 'Books & Literature', icon: BookOpen },
-          ].map((hub) => {
-            const Icon = hub.icon;
-            const isActive = activeTab === hub.id;
+            { id: 'all', label: 'All', icon: Sparkles, count: universalItems.length },
+            { id: 'films', label: 'Cinema', icon: Film, count: moviesWatchlist.length + moviesHistory.length },
+            { id: 'games', label: 'Games', icon: Gamepad2, count: gamesBacklog.length + gamesPlayed.length },
+            { id: 'music', label: 'Music', icon: Music, count: musicLikedAlbums.length + musicLikedTracks.length },
+            { id: 'books', label: 'Books', icon: BookOpen, count: booksTBR.length + booksRead.length },
+            { id: 'creators', label: 'Creators', icon: Users, count: starredCreators.length },
+            { id: 'shelves', label: 'Shelves', icon: Layers, count: collections.length },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
             return (
               <button
-                key={hub.id}
+                key={tab.id}
                 onClick={() => {
-                  setActiveTab(hub.id as any);
-                  setSearchQuery('');
+                  setActiveTab(tab.id as any);
                   setSelectedCol(null);
                 }}
-                className={`flex items-center gap-2 px-5 py-2.5 rounded-full text-xs font-black uppercase tracking-wider transition-all duration-300 cursor-pointer ${
+                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
                   isActive
-                    ? 'bg-[#E8FF00] text-black shadow-lg shadow-[#E8FF00]/10 scale-102 border-transparent'
-                    : 'bg-zinc-900/40 border border-white/5 text-zinc-400 hover:text-white hover:border-white/10'
+                    ? 'bg-[#F4EFEA] text-[#0B0A09] border-[#F4EFEA] font-bold shadow-sm'
+                    : 'bg-[#141210] text-[#9E968B] border-[#241F1A] hover:text-[#F4EFEA] hover:border-white/20'
                 }`}
               >
-                <Icon size={14} />
-                {hub.label}
+                <Icon size={13} className={isActive ? 'stroke-[2.5]' : ''} />
+                <span>{tab.label}</span>
+                <span className={`text-[10px] font-mono ${isActive ? 'text-[#0B0A09]/70' : 'text-[#9E968B]'}`}>
+                  {tab.count}
+                </span>
               </button>
             );
           })}
         </div>
 
-        {/* ========================================================================= */}
-        {/* SUB-TABS SECTION */}
-        {/* ========================================================================= */}
-        <div className="mt-8 flex gap-6 border-b border-white/5 text-[10px] font-black uppercase tracking-widest">
-          {activeTab === 'films' && [
-            { id: 'watchlist', label: `Watchlist (${moviesWatchlist.length})` },
-            { id: 'diary', label: `Diary Journal (${moviesHistory.length})` },
-            { id: 'collections', label: `Shelves (${moviesCollections.length})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setFilmsSubTab(tab.id as any);
-                setSelectedCol(null);
-              }}
-              className={`pb-4 relative transition-colors cursor-pointer ${
-                filmsSubTab === tab.id ? 'text-[#E8FF00]' : 'text-zinc-500 hover:text-white'
-              }`}
-            >
-              {tab.label}
-              {filmsSubTab === tab.id && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#E8FF00]" />
-              )}
-            </button>
-          ))}
+        {/* ========================================================= */}
+        {/* 3. SUB-FILTER PILLS (Status/Subtabs)                      */}
+        {/* ========================================================= */}
+        {activeTab === 'all' && (
+          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+            {[
+              { id: 'all', label: 'Everything' },
+              { id: 'completed', label: 'Logged / Finished' },
+              { id: 'backlog', label: 'Queue / Watchlist' },
+            ].map((sub) => (
+              <button
+                key={sub.id}
+                onClick={() => setAllSubFilter(sub.id as any)}
+                className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                  allSubFilter === sub.id
+                    ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold'
+                    : 'hover:text-[#F4EFEA]'
+                }`}
+              >
+                {sub.label}
+              </button>
+            ))}
+          </div>
+        )}
 
-          {activeTab === 'music' && [
-            { id: 'albums', label: `Liked Albums (${musicLikedAlbums.length})` },
-            { id: 'listened', label: `Listened Albums (${musicListenedAlbums.length})` },
-            { id: 'songs', label: `Liked Songs (${musicLikedTracks.length})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setMusicSubTab(tab.id as any);
-              }}
-              className={`pb-4 relative transition-colors cursor-pointer ${
-                musicSubTab === tab.id ? 'text-[#E8FF00]' : 'text-zinc-500 hover:text-white'
-              }`}
-            >
-              {tab.label}
-              {musicSubTab === tab.id && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#E8FF00]" />
-              )}
-            </button>
-          ))}
-
-          {activeTab === 'books' && [
-            { id: 'read', label: `Read Books (${booksRead.length})` },
-            { id: 'tbr', label: `TBR List (${booksTBR.length})` },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => {
-                setBooksSubTab(tab.id as any);
-              }}
-              className={`pb-4 relative transition-colors cursor-pointer ${
-                booksSubTab === tab.id ? 'text-[#E8FF00]' : 'text-zinc-500 hover:text-white'
-              }`}
-            >
-              {tab.label}
-              {booksSubTab === tab.id && (
-                <span className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#E8FF00]" />
-              )}
-            </button>
-          ))}
-        </div>
-
-        {/* ========================================================================= */}
-        {/* TAB CONTENT: FILMS & TV */}
-        {/* ========================================================================= */}
         {activeTab === 'films' && (
-          <div className="mt-8 space-y-8 animate-fadeIn">
-            
-            {/* Film Watchlist */}
-            {filmsSubTab === 'watchlist' && (
-              <div>
-                {getFilteredItems(moviesWatchlist, 'title').length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    {getFilteredItems(moviesWatchlist, 'title').map((movie) => (
-                      <div key={movie.movieId} className="group relative bg-zinc-900/30 border border-white/5 hover:border-white/15 rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-md">
-                        <div className="relative aspect-[2/3] w-full bg-black/40 overflow-hidden">
-                          {movie.poster_path ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={movie.poster_path.startsWith('http') ? movie.poster_path : `https://image.tmdb.org/t/p/w342${movie.poster_path}`}
-                              alt={movie.title}
-                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-4">
-                              {movie.title}
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-3 p-4">
-                            <Link
-                              href={`/movie/${movie.movieId}`}
-                              className="px-4 py-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded text-black text-[10px] font-black uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                            >
-                              Details <ExternalLink className="w-3 h-3" />
-                            </Link>
-                            <button
-                              onClick={() => handleRemoveMovie(movie.movieId)}
-                              className="px-4 py-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white rounded text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <Film className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">Your film watchlist is empty.</p>
-                  </div>
-                )}
-              </div>
-            )}
+          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+            <button
+              onClick={() => setFilmsSubTab('watchlist')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                filmsSubTab === 'watchlist' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Watchlist ({moviesWatchlist.length})
+            </button>
+            <button
+              onClick={() => setFilmsSubTab('diary')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                filmsSubTab === 'diary' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Watched Diary ({moviesHistory.length})
+            </button>
+          </div>
+        )}
 
-            {/* Film History: Letterboxd Journal Feed */}
-            {filmsSubTab === 'diary' && (
-              <div>
-                {getFilteredItems(moviesHistory, 'movieTitle').length > 0 ? (
-                  <div className="space-y-4 max-w-3xl">
-                    {getFilteredItems(moviesHistory, 'movieTitle').map((entry) => (
-                      <div key={entry._id} className="bg-zinc-900/30 border border-white/5 p-4 rounded-xl flex items-start gap-4 hover:bg-zinc-900/50 transition-colors">
-                        <Link href={`/movie/${entry.movieId}`} className="w-14 sm:w-16 aspect-[2/3] bg-zinc-800 border border-white/10 rounded overflow-hidden shrink-0 relative block">
-                          {entry.moviePoster ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img 
-                              src={entry.moviePoster.startsWith('http') ? entry.moviePoster : `https://image.tmdb.org/t/p/w185${entry.moviePoster}`} 
-                              alt={entry.movieTitle} 
-                              className="w-full h-full object-cover" 
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-[9px] text-white/30 uppercase text-center font-bold">{entry.movieTitle}</div>
-                          )}
-                        </Link>
-                        
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center justify-between gap-3">
-                            <h4 className="text-sm font-bold text-white truncate hover:text-[#E8FF00] transition-colors">
-                              <Link href={`/movie/${entry.movieId}`}>{entry.movieTitle}</Link>
-                            </h4>
-                            <button
-                              onClick={() => handleRemoveMovieLog(entry._id)}
-                              className="p-1.5 text-zinc-500 hover:text-red-400 hover:bg-red-500/10 rounded-full transition-all cursor-pointer"
-                              title="Delete log"
+        {activeTab === 'games' && (
+          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+            <button
+              onClick={() => setGamesSubTab('backlog')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                gamesSubTab === 'backlog' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Backlog ({gamesBacklog.length})
+            </button>
+            <button
+              onClick={() => setGamesSubTab('played')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                gamesSubTab === 'played' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Played ({gamesPlayed.length})
+            </button>
+            <button
+              onClick={() => setGamesSubTab('liked')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                gamesSubTab === 'liked' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Favorites ({gamesLiked.length})
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'music' && (
+          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+            <button
+              onClick={() => setMusicSubTab('albums')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                musicSubTab === 'albums' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Liked Albums ({musicLikedAlbums.length})
+            </button>
+            <button
+              onClick={() => setMusicSubTab('listened')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                musicSubTab === 'listened' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Listened ({musicListenedAlbums.length})
+            </button>
+            <button
+              onClick={() => setMusicSubTab('songs')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                musicSubTab === 'songs' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Liked Tracks ({musicLikedTracks.length})
+            </button>
+          </div>
+        )}
+
+        {activeTab === 'books' && (
+          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+            <button
+              onClick={() => setBooksSubTab('tbr')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                booksSubTab === 'tbr' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              To-Be-Read ({booksTBR.length})
+            </button>
+            <button
+              onClick={() => setBooksSubTab('read')}
+              className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
+                booksSubTab === 'read' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+              }`}
+            >
+              Read ({booksRead.length})
+            </button>
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* 4. MAIN CONTENT VIEW: ALL / UNIVERSAL                     */}
+        {/* ========================================================= */}
+        {activeTab === 'all' && (
+          <>
+            {loading ? (
+              /* Shimmering Skeleton Grid while hydrating */
+              <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
+                {Array.from({ length: 14 }).map((_, i) => (
+                  <div key={i} className="flex flex-col w-full animate-pulse">
+                    <div className="relative aspect-[2/3] w-full rounded-lg bg-[#141210] border border-[#241F1A]" />
+                    <div className="h-3 w-3/4 bg-[#141210] rounded mt-2" />
+                    <div className="h-2.5 w-1/2 bg-[#141210]/60 rounded mt-1" />
+                  </div>
+                ))}
+              </div>
+            ) : processedItems.length > 0 ? (
+              viewMode === 'grid' ? (
+                /* LETTERBOXD POSTER WALL GRID */
+                <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
+                  {processedItems.map((item) => {
+                    const href = getMediaHref(item.type, item.id);
+                    const TypeIcon = item.type === 'game' ? Gamepad2 : item.type === 'music' ? Music : item.type === 'book' ? BookOpen : Film;
+                    return (
+                      <div key={`grid-${item.type}-${item.id}`} className="group relative flex flex-col">
+                        {/* Poster */}
+                        <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                          <Link href={href} className="w-full h-full block">
+                            {item.posterUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={item.posterUrl}
+                                alt={item.title}
+                                className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                  const fallback = e.currentTarget.parentElement?.querySelector('.fallback-tile');
+                                  if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                                }}
+                              />
+                            ) : null}
+                            <div
+                              className={`fallback-tile w-full h-full flex flex-col items-center justify-between p-3 text-center bg-gradient-to-br from-[#1C1814] via-[#141210] to-[#0E0C0A] select-none ${
+                                item.posterUrl ? 'hidden' : 'flex'
+                              }`}
                             >
-                              <Trash2 size={13} />
-                            </button>
-                          </div>
-                          
-                          <div className="flex items-center gap-2 mt-1.5 text-[10px] text-zinc-500 font-bold uppercase tracking-wider">
-                            <span>Logged {new Date(entry.watchedAt).toLocaleDateString()}</span>
-                            {entry.userRating && entry.userRating > 0 && (
-                              <>
-                                <span>•</span>
-                                <span className="text-yellow-400">
-                                  {Array.from({ length: 5 }).map((_, i) => (
-                                    <span key={i}>{i < (entry.userRating || 0) ? '★' : '☆'}</span>
-                                  ))}
+                              <div className="w-full flex justify-end">
+                                <TypeIcon size={16} className="text-[#FF4B2B] opacity-75" />
+                              </div>
+                              <div className="space-y-1 my-auto">
+                                <span className="text-[11px] font-bold text-[#F4EFEA] line-clamp-3 leading-snug tracking-tight">
+                                  {item.title}
                                 </span>
-                              </>
-                            )}
-                          </div>
-                          
-                          {entry.reviewContent && (
-                            <p className="mt-3 text-xs text-zinc-300 leading-relaxed italic border-l-2 border-zinc-700/60 pl-3">
-                              &ldquo;{entry.reviewContent}&rdquo;
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <Calendar className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">No journal logs recorded yet. Visit film details to log thoughts.</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Film Curated Shelves / Collections */}
-            {filmsSubTab === 'collections' && (
-              <div className="space-y-10">
-                <div className="flex justify-between items-center bg-zinc-900/30 border border-white/5 p-4 rounded-xl">
-                  <div>
-                    <h3 className="text-sm font-bold text-white">Create Custom Curated Shelf</h3>
-                    <p className="text-xs text-zinc-500 mt-1">Organize and group movies into collections.</p>
-                  </div>
-                  <button
-                    onClick={() => setShowCreateCol(!showCreateCol)}
-                    className="flex items-center gap-1.5 px-4 py-2 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider rounded-lg transition-colors cursor-pointer"
-                  >
-                    <FolderPlus size={14} /> Create Shelf
-                  </button>
-                </div>
-
-                {showCreateCol && (
-                  <div className="bg-zinc-900/30 border border-white/10 rounded-xl p-5 max-w-xl animate-fadeIn">
-                    <form onSubmit={handleCreateCollection} className="space-y-4">
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Shelf Name</label>
-                        <input
-                          type="text"
-                          required
-                          value={colName}
-                          onChange={(e) => setColName(e.target.value)}
-                          placeholder="e.g. Neo-Noir Essentials"
-                          className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded p-2.5 text-xs outline-none"
-                        />
-                      </div>
-                      <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase tracking-widest text-zinc-400">Description</label>
-                        <textarea
-                          rows={3}
-                          value={colDesc}
-                          onChange={(e) => setColDesc(e.target.value)}
-                          placeholder="Write a short summary about the vibe of this collection..."
-                          className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded p-2.5 text-xs outline-none resize-none"
-                        />
-                      </div>
-                      <button
-                        type="submit"
-                        disabled={createLoading}
-                        className="px-4 py-2 bg-white hover:bg-zinc-200 text-black font-bold text-xs uppercase tracking-wider rounded transition-colors disabled:opacity-50"
-                      >
-                        Create
-                      </button>
-                    </form>
-                  </div>
-                )}
-
-                {/* Expanded Shelf view */}
-                {selectedCol && (
-                  <div className="bg-zinc-900/60 border border-white/10 p-6 rounded-xl shadow-2xl space-y-6 relative animate-fadeIn">
-                    <button
-                      onClick={() => setSelectedCol(null)}
-                      className="absolute top-4 right-4 text-[9px] font-black text-gray-400 hover:text-white uppercase tracking-widest border border-white/10 px-3 py-1.5 rounded transition-all cursor-pointer"
-                    >
-                      ✕ Close Shelf
-                    </button>
-                    <div>
-                      <h3 className="text-xl font-black text-[#E8FF00]">{selectedCol.name}</h3>
-                      {selectedCol.description && (
-                        <p className="text-xs text-gray-400 mt-2 leading-relaxed italic">&ldquo;{selectedCol.description}&rdquo;</p>
-                      )}
-                    </div>
-
-                    {selectedCol.movies.length > 0 ? (
-                      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                        {selectedCol.movies.map((m) => (
-                          <div key={m.movieId} className="group relative bg-black/40 border border-white/5 hover:border-white/15 transition-all p-1.5 rounded flex flex-col justify-between">
-                            <div className="relative aspect-[2/3] w-full overflow-hidden bg-black/50 rounded">
-                              {m.poster_path ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img
-                                  src={m.poster_path.startsWith('http') ? m.poster_path : `https://image.tmdb.org/t/p/w185${m.poster_path}`}
-                                  alt={m.title}
-                                  className="w-full h-full object-cover"
-                                />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-2">
-                                  {m.title}
-                                </div>
-                              )}
-                              <div className="absolute inset-0 bg-black/85 opacity-0 group-hover:opacity-100 transition-opacity flex flex-col items-center justify-center gap-2 p-2">
-                                <Link
-                                  href={`/movie/${m.movieId}`}
-                                  className="px-2 py-1.5 bg-[#E8FF00] text-black text-[9px] font-black uppercase tracking-widest rounded text-center w-full"
-                                >
-                                  View Page
-                                </Link>
-                                <button
-                                  onClick={() => handleRemoveFromCollection(selectedCol._id, m.movieId)}
-                                  className="px-2 py-1.5 bg-red-500 text-white text-[9px] font-black uppercase tracking-widest rounded text-center w-full cursor-pointer"
-                                >
-                                  Remove
-                                </button>
+                                {item.releaseYear && (
+                                  <span className="text-[10px] text-[#9E968B] font-mono block opacity-80">
+                                    {item.releaseYear}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="w-full text-center">
+                                <span className="text-[8px] font-mono uppercase tracking-widest text-[#9E968B]/60">
+                                  {item.subtitle || item.type}
+                                </span>
                               </div>
                             </div>
-                            <h4 className="text-[10px] font-bold text-white/80 mt-2 truncate text-center">{m.title}</h4>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <p className="text-xs text-white/30 italic">No movies on this shelf. Visit film details to add.</p>
-                    )}
-                  </div>
-                )}
+                          </Link>
 
-                {/* Grid of Shelves */}
-                {getFilteredItems(moviesCollections, 'name').length > 0 ? (
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    {getFilteredItems(moviesCollections, 'name').map((col) => (
-                      <div
-                        key={col._id}
-                        className={`bg-zinc-900/30 border rounded-xl p-5 flex flex-col justify-between gap-4 hover:border-white/10 hover:scale-102 transform duration-200 transition-all shadow-md group ${
-                          selectedCol?._id === col._id ? 'border-[#E8FF00]/40 ring-1 ring-[#E8FF00]/25' : 'border-white/5'
-                        }`}
-                      >
-                        <div className="space-y-2">
-                          <div className="flex justify-between items-start gap-4">
-                            <button
-                              onClick={() => setSelectedCol(col)}
-                              className="text-base font-black text-white hover:text-[#E8FF00] transition-colors leading-tight text-left cursor-pointer flex items-center gap-2"
-                            >
-                              📂 {col.name}
-                            </button>
-                            <button
-                              onClick={() => handleDeleteCollection(col._id)}
-                              className="text-gray-500 hover:text-red-500 transition-colors cursor-pointer"
-                              title="Delete Curated Shelf"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                          {/* Subtle Micro Type Tag */}
+                          <div className="absolute top-1.5 left-1.5 pointer-events-none">
+                            <span className={`text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded border backdrop-blur-md shadow-sm ${getCategoryColor(item.type)}`}>
+                              {item.type === 'movie' ? 'Film' : item.type}
+                            </span>
                           </div>
-                          <p className="text-xs text-zinc-500 leading-normal line-clamp-2 italic">{col.description || 'No description provided.'}</p>
+
+                          {/* Quick Edit Action on Hover */}
+                          <button
+                            onClick={() =>
+                              setEditingItem({
+                                id: item.id,
+                                title: item.title,
+                                type: item.type,
+                                posterUrl: item.posterUrl,
+                                subtitle: item.subtitle,
+                              })
+                            }
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[#FF4B2B] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-md"
+                            title="Rate or Edit"
+                          >
+                            <Star size={11} fill="currentColor" />
+                          </button>
                         </div>
 
-                        <div className="flex justify-between items-center text-[10px] font-bold uppercase tracking-widest text-zinc-400 border-t border-white/5 pt-3">
-                          <span>{col.movies.length} Films</span>
-                          <button
-                            onClick={() => setSelectedCol(col)}
-                            className="text-[#E8FF00] hover:underline cursor-pointer flex items-center gap-1 font-black"
+                        {/* Title & Metadata */}
+                        <div className="mt-1.5 px-0.5">
+                          <Link
+                            href={href}
+                            className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block leading-tight"
+                            title={item.title}
                           >
-                            Open Shelf →
+                            {item.title}
+                          </Link>
+                          <div className="flex items-center justify-between text-[10px] text-[#9E968B] mt-0.5">
+                            <span className="truncate max-w-[80px]">
+                              {item.subtitle || (item.status === 'completed' ? 'Logged' : 'Queue')}
+                            </span>
+                            {item.userRating && (
+                              <span className="text-amber-400 font-bold flex items-center gap-0.5 shrink-0">
+                                ★ {item.userRating}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                /* SPOTIFY COMPACT LIST VIEW */
+                <div className="rounded-xl border border-[#241F1A] bg-[#141210] overflow-hidden divide-y divide-[#241F1A]/60">
+                  {processedItems.map((item) => {
+                    const href = getMediaHref(item.type, item.id);
+                    return (
+                      <div
+                        key={`list-${item.type}-${item.id}`}
+                        className="flex items-center justify-between p-2.5 sm:p-3 hover:bg-[#1C1814] transition-colors group"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <Link href={href} className="w-10 h-14 rounded overflow-hidden bg-[#0B0A09] shrink-0 block">
+                            {item.posterUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={item.posterUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[#9E968B]">
+                                {item.type}
+                              </div>
+                            )}
+                          </Link>
+
+                          <div className="min-w-0">
+                            <Link
+                              href={href}
+                              className="text-xs sm:text-sm font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block"
+                            >
+                              {item.title}
+                            </Link>
+                            <div className="flex items-center gap-2 mt-0.5">
+                              <span className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded border ${getCategoryColor(item.type)}`}>
+                                {item.type}
+                              </span>
+                              {item.subtitle && (
+                                <span className="text-[11px] text-[#9E968B] truncate max-w-[150px] sm:max-w-xs">
+                                  {item.subtitle}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-3 shrink-0">
+                          {item.userRating ? (
+                            <span className="text-xs font-bold text-amber-400 flex items-center gap-1 font-mono">
+                              ★ {item.userRating}
+                            </span>
+                          ) : (
+                            <span className="text-[10px] text-[#9E968B] capitalize">
+                              {item.status}
+                            </span>
+                          )}
+
+                          <button
+                            onClick={() =>
+                              setEditingItem({
+                                id: item.id,
+                                title: item.title,
+                                type: item.type,
+                                posterUrl: item.posterUrl,
+                                subtitle: item.subtitle,
+                              })
+                            }
+                            className="p-1.5 rounded-lg text-[#9E968B] hover:text-[#FF4B2B] hover:bg-white/5 transition-colors cursor-pointer"
+                            title="Rate / Log"
+                          >
+                            <Star size={14} />
                           </button>
                         </div>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <FolderPlus className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">Curate curated shelves to group movie sets.</p>
-                  </div>
-                )}
+                    );
+                  })}
+                </div>
+              )
+            ) : (
+              <div className="text-center py-16 bg-[#141210] border border-[#241F1A] rounded-2xl p-6 space-y-2">
+                <Sparkles className="w-8 h-8 text-[#FF4B2B]/60 mx-auto" />
+                <h3 className="text-sm font-bold text-[#F4EFEA]">Your library is empty</h3>
+                <p className="text-xs text-[#9E968B] max-w-sm mx-auto">
+                  Save titles from Search or Explore to build your library.
+                </p>
+                <Link
+                  href="/explore"
+                  className="inline-block mt-2 px-4 py-1.5 bg-[#FF4B2B] text-[#0B0A09] font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-[#ff6245] transition-colors"
+                >
+                  Explore Media
+                </Link>
               </div>
             )}
-          </div>
+          </>
         )}
 
-        {/* ========================================================================= */}
-        {/* TAB CONTENT: MUSIC & AUDIO */}
-        {/* ========================================================================= */}
-        {activeTab === 'music' && (
-          <div className="mt-8 space-y-8 animate-fadeIn">
-            
-            {/* Liked Albums */}
-            {musicSubTab === 'albums' && (
-              <div>
-                {getFilteredItems(musicLikedAlbums, 'title').length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    {getFilteredItems(musicLikedAlbums, 'title').map((album) => (
-                      <div key={album.id} className="group relative bg-[#181818] border border-white/5 hover:border-white/15 rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-md">
-                        <div className="relative aspect-square w-full bg-black/40 overflow-hidden">
-                          {album.artworkUrl ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={album.artworkUrl}
-                              alt={album.title}
-                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-4">
-                              {album.title}
+        {/* ========================================================= */}
+        {/* 5. CINEMA & TV TAB                                        */}
+        {/* ========================================================= */}
+        {activeTab === 'films' && (
+          <div>
+            {filmsSubTab === 'watchlist' ? (
+              moviesWatchlist.length > 0 ? (
+                <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
+                  {moviesWatchlist.map((movie) => {
+                    const { title, posterUrl } = resolveMovie(movie);
+                    return (
+                      <div key={movie.movieId} className="group relative flex flex-col">
+                        <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                          <Link href={`/movie/${movie.movieId}`} className="w-full h-full block">
+                            {posterUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={posterUrl}
+                                alt={title}
+                                className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                  const fallback = e.currentTarget.parentElement?.querySelector('.film-fallback');
+                                  if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                                }}
+                              />
+                            ) : null}
+                            <div
+                              className={`film-fallback w-full h-full flex flex-col items-center justify-center p-3 text-center bg-gradient-to-br from-[#1C1814] to-[#120F0D] ${
+                                posterUrl ? 'hidden' : 'flex'
+                              }`}
+                            >
+                              <Film size={22} className="text-[#FF4B2B] mb-2 opacity-80" />
+                              <span className="text-[11px] font-bold text-[#F4EFEA] line-clamp-3 leading-snug">{title}</span>
                             </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-3 p-4">
-                            <Link
-                              href={`/music/album/${album.id}`}
-                              className="px-4 py-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded text-black text-[10px] font-black uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                            >
-                              Album Details
-                            </Link>
-                            <button
-                              onClick={() => handleUnlikeAlbum(album.id)}
-                              className="px-4 py-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white rounded text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
-                            >
-                              Unlike
-                            </button>
-                          </div>
+                          </Link>
+                          <button
+                            onClick={() =>
+                              setEditingItem({
+                                id: movie.movieId,
+                                title: title,
+                                type: 'movie',
+                                posterUrl: posterUrl,
+                              })
+                            }
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[#FF4B2B] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            title="Log Film"
+                          >
+                            <Star size={11} fill="currentColor" />
+                          </button>
                         </div>
-                        <div className="p-3">
-                          <h4 className="font-bold text-white text-xs truncate" title={album.title}>{album.title}</h4>
-                          <p className="text-[10px] text-zinc-500 truncate mt-0.5">{album.artistName}</p>
-                        </div>
+                        <Link
+                          href={`/movie/${movie.movieId}`}
+                          className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                        >
+                          {title}
+                        </Link>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <Music className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">No liked albums yet.</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Listened Albums */}
-            {musicSubTab === 'listened' && (
-              <div>
-                {getFilteredItems(musicListenedAlbums, 'title').length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    {getFilteredItems(musicListenedAlbums, 'title').map((album) => (
-                      <div key={album.id} className="group relative bg-[#181818] border border-white/5 hover:border-white/15 rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-md">
-                        <div className="relative aspect-square w-full bg-black/40 overflow-hidden">
-                          {album.artworkUrl ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={album.artworkUrl}
-                              alt={album.title}
-                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-4">
-                              {album.title}
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-3 p-4">
-                            <Link
-                              href={`/music/album/${album.id}`}
-                              className="px-4 py-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded text-black text-[10px] font-black uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                            >
-                              Album Details
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
+                  <p className="text-xs text-[#9E968B]">Your film watchlist is empty.</p>
+                </div>
+              )
+            ) : (
+              moviesHistory.length > 0 ? (
+                <div className="divide-y divide-[#241F1A] rounded-xl border border-[#241F1A] bg-[#141210] overflow-hidden">
+                  {moviesHistory.map((entry) => {
+                    const { title, posterUrl } = resolveMovie(entry);
+                    return (
+                      <div key={entry._id} className="p-3 sm:p-4 flex items-start justify-between gap-3 hover:bg-[#1C1814] transition-colors">
+                        <div className="flex items-start gap-3 min-w-0">
+                          <Link href={`/movie/${entry.movieId}`} className="w-12 aspect-[2/3] rounded overflow-hidden bg-[#0B0A09] shrink-0 block">
+                            {posterUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={posterUrl} alt="" className="w-full h-full object-cover" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[#9E968B] bg-gradient-to-br from-[#1C1814] to-[#141210] p-1 text-center font-medium">
+                                {title}
+                              </div>
+                            )}
+                          </Link>
+                          <div className="min-w-0">
+                            <Link href={`/movie/${entry.movieId}`} className="text-xs sm:text-sm font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block">
+                              {title}
                             </Link>
-                            <button
-                              onClick={() => handleRemoveListenedAlbum(album.id)}
-                              className="px-4 py-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white rounded text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                        <div className="p-3">
-                          <h4 className="font-bold text-white text-xs truncate" title={album.title}>{album.title}</h4>
-                          <p className="text-[10px] text-zinc-500 truncate mt-0.5">{album.artistName}</p>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <Check className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">No listened albums logged yet.</p>
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Liked Songs / Tracks list */}
-            {musicSubTab === 'songs' && (
-              <div>
-                {getFilteredItems(musicLikedTracks, 'trackName').length > 0 ? (
-                  <div className="bg-[#181818]/30 border border-white/5 rounded-2xl p-4 sm:p-6 max-w-4xl">
-                    <div className="space-y-2.5">
-                      {getFilteredItems(musicLikedTracks, 'trackName').map((track) => {
-                        const isPlaying = playingTrackId === track.trackId;
-                        return (
-                          <div key={track.trackId} className="rounded-xl bg-zinc-950/60 px-4 py-3 transition-colors hover:bg-zinc-900/60 flex items-center justify-between gap-4">
-                            <div className="flex items-center gap-3.5 min-w-0">
-                              <div className="w-10 h-10 rounded overflow-hidden shrink-0 border border-white/5 bg-zinc-900 relative">
-                                {track.artworkUrl ? (
-                                  /* eslint-disable-next-line @next/next/no-img-element */
-                                  <img src={track.artworkUrl} alt={track.trackName} className="w-full h-full object-cover" />
-                                ) : (
-                                  <div className="w-full h-full flex items-center justify-center text-zinc-600"><Music size={16} /></div>
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <p className="truncate text-sm font-bold text-white">{track.trackName}</p>
-                                <p className="truncate text-xs text-zinc-500 mt-0.5">{track.artistName} • <span className="italic text-zinc-600">{track.collectionName}</span></p>
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-4 shrink-0">
-                              {track.previewUrl && (
-                                <button
-                                  onClick={() => handlePlayPause(track)}
-                                  className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-800 bg-zinc-900 text-zinc-400 transition-colors hover:bg-[#E8FF00] hover:text-zinc-950 cursor-pointer"
-                                >
-                                  {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
-                                </button>
+                            <div className="flex items-center gap-2 mt-1 text-[11px] text-[#9E968B]">
+                              <span>{new Date(entry.watchedAt).toLocaleDateString()}</span>
+                              {entry.userRating && (
+                                <span className="text-amber-400 font-bold">★ {entry.userRating}</span>
                               )}
-                              <span className="text-xs text-zinc-600 font-bold">{formatDuration(track.trackTimeMillis)}</span>
-                              <button
-                                onClick={() => handleUnlikeTrack(track.trackId)}
-                                className="p-1.5 text-zinc-500 hover:text-red-400 transition-colors cursor-pointer"
-                                title="Unlike Song"
-                              >
-                                <Heart size={14} className="fill-pink-500 text-pink-500" />
-                              </button>
                             </div>
+                            {entry.reviewContent && (
+                              <p className="mt-1 text-xs text-[#9E968B] italic line-clamp-2">
+                                &ldquo;{entry.reviewContent}&rdquo;
+                              </p>
+                            )}
                           </div>
-                        );
-                      })}
+                        </div>
+                        <button
+                          onClick={() =>
+                            setEditingItem({
+                              id: entry.movieId,
+                              title: title,
+                              type: 'movie',
+                              posterUrl: posterUrl,
+                            })
+                          }
+                          className="p-1.5 text-[#9E968B] hover:text-[#FF4B2B]"
+                          title="Edit entry"
+                        >
+                          <Star size={14} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
+                  <p className="text-xs text-[#9E968B]">No watched diary entries recorded yet.</p>
+                </div>
+              )
+            )}
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* 6. GAMES TAB                                              */}
+        {/* ========================================================= */}
+        {activeTab === 'games' && (
+          <div>
+            {(() => {
+              const list = gamesSubTab === 'backlog' ? gamesBacklog : gamesSubTab === 'played' ? gamesPlayed : gamesLiked;
+              return list.length > 0 ? (
+                <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
+                  {list.map((game) => (
+                    <div key={`gm-${game.id}`} className="group relative flex flex-col">
+                      <div className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                        <Link href={`/game/${game.id}`} className="w-full h-full block">
+                          {game.coverUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={game.coverUrl}
+                              alt={game.title}
+                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                const fallback = e.currentTarget.parentElement?.querySelector('.game-fallback');
+                                if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                              }}
+                            />
+                          ) : null}
+                          <div
+                            className={`game-fallback w-full h-full flex flex-col items-center justify-center p-2 text-center text-[#9E968B] ${
+                              game.coverUrl ? 'hidden' : 'flex'
+                            }`}
+                          >
+                            <Gamepad2 size={20} className="mb-1 text-[#FF4B2B]" />
+                            <span className="text-[10px] font-bold line-clamp-2">{game.title}</span>
+                          </div>
+                        </Link>
+                        {game.userRating && (
+                          <div className="absolute top-1.5 left-1.5 bg-black/80 backdrop-blur-sm text-amber-400 px-1.5 py-0.5 rounded text-[10px] font-bold flex items-center gap-0.5">
+                            ★ {game.userRating}
+                          </div>
+                        )}
+                        <button
+                          onClick={() =>
+                            setEditingItem({
+                              id: game.id,
+                              title: game.title,
+                              type: 'game',
+                              posterUrl: game.coverUrl,
+                            })
+                          }
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[#FF4B2B] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                          title="Log Game"
+                        >
+                          <Star size={11} fill="currentColor" />
+                        </button>
+                      </div>
+                      <Link
+                        href={`/game/${game.id}`}
+                        className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                      >
+                        {game.title}
+                      </Link>
+                      {game.subtitle && (
+                        <span className="text-[10px] text-[#9E968B] truncate block">
+                          {game.subtitle}
+                        </span>
+                      )}
                     </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
+                  <p className="text-xs text-[#9E968B]">No video games in this list yet.</p>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* 7. MUSIC TAB (Spotify inspired)                           */}
+        {/* ========================================================= */}
+        {activeTab === 'music' && (
+          <div>
+            {musicSubTab !== 'songs' ? (
+              (() => {
+                const albums = musicSubTab === 'albums' ? musicLikedAlbums : musicListenedAlbums;
+                return albums.length > 0 ? (
+                  <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
+                    {albums.map((album) => (
+                      <div key={`alb-${album.id}`} className="group relative flex flex-col">
+                        <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                          <Link href={`/music/album/${album.id}`} className="w-full h-full block">
+                            {album.artworkUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img src={album.artworkUrl} alt={album.title} className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-[#9E968B]">
+                                <Music size={22} className="text-[#FF4B2B]" />
+                              </div>
+                            )}
+                          </Link>
+                        </div>
+                        <Link
+                          href={`/music/album/${album.id}`}
+                          className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                        >
+                          {album.title}
+                        </Link>
+                        <span className="text-[10px] text-[#9E968B] truncate block">
+                          {album.artistName || 'Artist'}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <Heart className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">No liked songs in your library. Like songs on album details pages.</p>
+                  <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
+                    <p className="text-xs text-[#9E968B]">No music albums in this view.</p>
                   </div>
-                )}
+                );
+              })()
+            ) : (
+              /* SPOTIFY STYLE TRACK ROW LIST */
+              musicLikedTracks.length > 0 ? (
+                <div className="rounded-xl border border-[#241F1A] bg-[#141210] overflow-hidden divide-y divide-[#241F1A]/60">
+                  {musicLikedTracks.map((track, idx) => (
+                    <div
+                      key={track.trackId}
+                      className="flex items-center justify-between p-3 hover:bg-[#1C1814] transition-colors group"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <span className="text-xs text-[#9E968B] font-mono w-5 text-center shrink-0">
+                          {idx + 1}
+                        </span>
+
+                        <button
+                          onClick={() => handlePlayAudio(track)}
+                          className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                            playingTrackId === track.trackId
+                              ? 'bg-[#FF4B2B] text-[#0B0A09]'
+                              : 'bg-[#0B0A09] border border-[#241F1A] text-[#FF4B2B] hover:border-[#FF4B2B]'
+                          }`}
+                        >
+                          {playingTrackId === track.trackId ? (
+                            <Pause size={13} fill="currentColor" />
+                          ) : (
+                            <Play size={13} fill="currentColor" className="ml-0.5" />
+                          )}
+                        </button>
+
+                        <div className="min-w-0">
+                          <h4 className="text-xs sm:text-sm font-semibold text-[#F4EFEA] truncate">
+                            {track.trackName}
+                          </h4>
+                          <p className="text-[11px] text-[#9E968B] truncate">
+                            {track.artistName} · {track.collectionName}
+                          </p>
+                        </div>
+                      </div>
+
+                      <button
+                        onClick={() => {
+                          const list = JSON.parse(localStorage.getItem('liked_tracks') || '[]');
+                          const updated = list.filter((id: any) => id !== track.trackId);
+                          localStorage.setItem('liked_tracks', JSON.stringify(updated));
+                          setMusicLikedTracks((prev) => prev.filter((t) => t.trackId !== track.trackId));
+                          toast.success('Track removed');
+                        }}
+                        className="p-2 text-[#9E968B] hover:text-red-400 transition-colors cursor-pointer"
+                        title="Remove track"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
+                  <p className="text-xs text-[#9E968B]">No liked songs saved yet.</p>
+                </div>
+              )
+            )}
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* 8. BOOKS TAB                                              */}
+        {/* ========================================================= */}
+        {activeTab === 'books' && (
+          <div>
+            {(() => {
+              const books = booksSubTab === 'tbr' ? booksTBR : booksRead;
+              return books.length > 0 ? (
+                <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
+                  {books.map((book) => (
+                    <div key={`bk-${book.id}`} className="group relative flex flex-col">
+                      <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                        <Link href={`/book/${book.id}`} className="w-full h-full block">
+                          {book.coverUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img
+                              src={book.coverUrl}
+                              alt={book.title}
+                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                              onError={(e) => {
+                                e.currentTarget.style.display = 'none';
+                                const fallback = e.currentTarget.parentElement?.querySelector('.book-fallback');
+                                if (fallback) (fallback as HTMLElement).style.display = 'flex';
+                              }}
+                            />
+                          ) : null}
+                          <div
+                            className={`book-fallback w-full h-full flex flex-col items-center justify-center p-2 text-center text-[#9E968B] ${
+                              book.coverUrl ? 'hidden' : 'flex'
+                            }`}
+                          >
+                            <BookOpen size={20} className="mb-1 text-[#FF4B2B]" />
+                            <span className="text-[10px] font-bold line-clamp-2">{book.title}</span>
+                          </div>
+                        </Link>
+                      </div>
+                      <Link
+                        href={`/book/${book.id}`}
+                        className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                      >
+                        {book.title}
+                      </Link>
+                      <span className="text-[10px] text-[#9E968B] truncate block">
+                        {book.author}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
+                  <p className="text-xs text-[#9E968B]">No books in this shelf yet.</p>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {/* ========================================================= */}
+        {/* 9. STARRED CREATORS (Spotlight circles)                   */}
+        {/* ========================================================= */}
+        {activeTab === 'creators' && (
+          <div className="space-y-6">
+            {starredCreators.length > 0 ? (
+              <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 gap-4">
+                {starredCreators.map((creator) => {
+                  const href = getCreatorHref(creator);
+                  return (
+                    <div
+                      key={`creator-${creator.id}-${creator.name}`}
+                      className="group flex flex-col items-center text-center p-3 rounded-2xl bg-[#141210] border border-[#241F1A] hover:border-[#FF4B2B]/40 transition-colors"
+                    >
+                      <Link href={href} className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-[#0B0A09] border border-white/10 group-hover:border-[#FF4B2B] transition-colors mb-2.5 block">
+                        {creator.avatar ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={creator.avatar} alt={creator.name} className="w-full h-full object-cover object-top" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-xl font-bold text-[#9E968B]">
+                            {creator.name[0]}
+                          </div>
+                        )}
+                      </Link>
+
+                      <Link href={href} className="text-xs font-bold text-[#F4EFEA] hover:text-[#FF4B2B] truncate w-full">
+                        {creator.name}
+                      </Link>
+                      <span className="text-[10px] text-[#9E968B] truncate w-full">
+                        {creator.role}
+                      </span>
+
+                      <button
+                        onClick={() => handleToggleCreatorStar(creator)}
+                        className="mt-2 text-[10px] text-amber-400 hover:text-red-400 font-semibold cursor-pointer"
+                      >
+                        ★ Starred
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="py-16 bg-[#141210] border border-[#241F1A] rounded-2xl p-6 text-center space-y-3 max-w-lg mx-auto">
+                <div className="w-12 h-12 rounded-full bg-[#1C1814] border border-[#241F1A] flex items-center justify-center mx-auto text-[#FF4B2B]">
+                  <Users size={22} />
+                </div>
+                <h3 className="text-sm font-bold text-[#F4EFEA]">No Starred Creators Yet</h3>
+                <p className="text-xs text-[#9E968B] leading-relaxed">
+                  Star your favorite filmmakers, authors, musicians, and game directors to track their filmography and releases in one place.
+                </p>
+                <div className="pt-2">
+                  <Link
+                    href="/search"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1814] hover:bg-[#241F1A] border border-[#241F1A] text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors"
+                  >
+                    <Search size={13} /> Discover Creators
+                  </Link>
+                </div>
               </div>
             )}
           </div>
         )}
 
-        {/* ========================================================================= */}
-        {/* TAB CONTENT: BOOKS & LITERATURE */}
-        {/* ========================================================================= */}
-        {activeTab === 'books' && (
-          <div className="mt-8 space-y-8 animate-fadeIn">
-            
-            {/* Read Books */}
-            {booksSubTab === 'read' && (
-              <div>
-                {getFilteredItems(booksRead, 'title').length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    {getFilteredItems(booksRead, 'title').map((book) => (
-                      <div key={book.id} className="group relative bg-[#181818] border border-white/5 hover:border-white/15 rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-md">
-                        <div className="relative aspect-[2/3] w-full bg-black/40 overflow-hidden">
-                          {book.coverUrl ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={book.coverUrl}
-                              alt={book.title}
-                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-4">
-                              {book.title}
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-3 p-4">
-                            <Link
-                              href={`/book/${book.id}`}
-                              className="px-4 py-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded text-black text-[10px] font-black uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                            >
-                              Book Details
-                            </Link>
-                            <button
-                              onClick={() => handleRemoveReadBook(book.id)}
-                              className="px-4 py-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white rounded text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
-                            >
-                              Remove
-                            </button>
-                          </div>
-                        </div>
-                        <div className="p-3">
-                          <h4 className="font-bold text-white text-xs truncate" title={book.title}>{book.title}</h4>
-                          <p className="text-[10px] text-zinc-500 truncate mt-0.5">by {book.author}</p>
-                        </div>
-                      </div>
-                    ))}
+        {/* ========================================================= */}
+        {/* 10. CURATED SHELVES                                       */}
+        {/* ========================================================= */}
+        {activeTab === 'shelves' && (
+          <div className="space-y-6">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold text-[#9E968B]">Custom Media Collections</span>
+              <button
+                onClick={() => setShowCreateCol(!showCreateCol)}
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FF4B2B] hover:bg-[#ff6245] text-[#0B0A09] font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+              >
+                <FolderPlus size={13} /> New Shelf
+              </button>
+            </div>
+
+            {showCreateCol && (
+              <form onSubmit={handleCreateShelf} className="p-4 rounded-xl bg-[#141210] border border-[#241F1A] space-y-3 max-w-md">
+                <input
+                  type="text"
+                  required
+                  placeholder="Shelf Title (e.g. Noir Classics)"
+                  value={colName}
+                  onChange={(e) => setColName(e.target.value)}
+                  className="w-full bg-[#0B0A09] border border-[#241F1A] rounded-xl px-3 py-2 text-xs text-[#F4EFEA] outline-none"
+                />
+                <input
+                  type="text"
+                  placeholder="Optional description"
+                  value={colDesc}
+                  onChange={(e) => setColDesc(e.target.value)}
+                  className="w-full bg-[#0B0A09] border border-[#241F1A] rounded-xl px-3 py-2 text-xs text-[#F4EFEA] outline-none"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowCreateCol(false)}
+                    className="px-3 py-1.5 rounded-lg text-xs text-[#9E968B]"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-4 py-1.5 rounded-lg bg-[#FF4B2B] text-black font-bold text-xs"
+                  >
+                    Create
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {collections.length > 0 ? (
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+                {collections.map((col) => (
+                  <div
+                    key={col._id}
+                    onClick={() => setSelectedCol(col)}
+                    className={`p-4 rounded-2xl border transition-all cursor-pointer ${
+                      selectedCol?._id === col._id
+                        ? 'border-[#FF4B2B] bg-[#1C1814]'
+                        : 'border-[#241F1A] bg-[#141210] hover:border-white/20'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <Layers size={18} className="text-[#FF4B2B]" />
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteShelf(col._id);
+                        }}
+                        className="text-[#9E968B] hover:text-red-400 p-1"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                    <h4 className="text-xs sm:text-sm font-bold text-[#F4EFEA] mt-2 truncate">{col.name}</h4>
+                    <p className="text-[11px] text-[#9E968B] mt-0.5">{col.items.length} titles</p>
                   </div>
-                ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <BookOpen className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">Your read list is empty. Mark books as read on their details pages.</p>
-                  </div>
-                )}
+                ))}
+              </div>
+            ) : (
+              <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
+                <p className="text-xs text-[#9E968B]">No custom shelves created yet.</p>
               </div>
             )}
 
-            {/* TBR Books */}
-            {booksSubTab === 'tbr' && (
-              <div>
-                {getFilteredItems(booksTBR, 'title').length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
-                    {getFilteredItems(booksTBR, 'title').map((book) => (
-                      <div key={book.id} className="group relative bg-[#181818] border border-white/5 hover:border-white/15 rounded-xl overflow-hidden flex flex-col justify-between transition-all duration-300 shadow-md">
-                        <div className="relative aspect-[2/3] w-full bg-black/40 overflow-hidden">
-                          {book.coverUrl ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img
-                              src={book.coverUrl}
-                              alt={book.title}
-                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                            />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-4">
-                              {book.title}
-                            </div>
-                          )}
-                          <div className="absolute inset-0 bg-black/80 opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex flex-col items-center justify-center gap-3 p-4">
-                            <Link
-                              href={`/book/${book.id}`}
-                              className="px-4 py-2 bg-[#E8FF00] hover:bg-[#E8FF00]/80 rounded text-black text-[10px] font-black uppercase tracking-wider transition-colors flex items-center gap-1.5"
-                            >
-                              Book Details
-                            </Link>
-                            <button
-                              onClick={() => handleRemoveTBRBook(book.id)}
-                              className="px-4 py-2 bg-red-500/10 hover:bg-red-500 border border-red-500/20 text-red-500 hover:text-white rounded text-[9px] font-black uppercase tracking-widest transition-all cursor-pointer"
-                            >
-                              Remove
-                            </button>
+            {selectedCol && (
+              <div className="pt-4 border-t border-[#241F1A] space-y-3">
+                <h3 className="text-sm font-bold text-[#F4EFEA]">{selectedCol.name}</h3>
+                {selectedCol.items.length > 0 ? (
+                  <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-3">
+                    {selectedCol.items.map((item) => (
+                      <div key={item.id} className="relative aspect-[2/3] rounded-lg overflow-hidden bg-[#0B0A09] border border-[#241F1A] group">
+                        {item.posterUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={item.posterUrl} alt="" className="w-full h-full object-cover" />
+                        ) : (
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-center p-2 text-[#9E968B]">
+                            {item.title}
                           </div>
-                        </div>
-                        <div className="p-3">
-                          <h4 className="font-bold text-white text-xs truncate" title={book.title}>{book.title}</h4>
-                          <p className="text-[10px] text-zinc-500 truncate mt-0.5">by {book.author}</p>
-                        </div>
+                        )}
+                        <button
+                          onClick={() => handleRemoveFromShelf(selectedCol._id, item.id)}
+                          className="absolute top-1 right-1 p-1 bg-red-600/80 hover:bg-red-600 text-white rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
+                        >
+                          <Trash2 size={11} />
+                        </button>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-16 bg-white/5 border border-white/10 rounded-xl flex flex-col items-center justify-center">
-                    <Bookmark className="w-8 h-8 text-zinc-600 mb-2" />
-                    <p className="text-xs text-zinc-500">Your To-Be-Read (TBR) list is empty.</p>
-                  </div>
+                  <p className="text-xs text-[#9E968B]">This shelf is empty.</p>
                 )}
               </div>
             )}
@@ -1205,62 +1838,14 @@ export default function LibraryPage() {
 
       </div>
 
-      {/* ========================================================================= */}
-      {/* FLOATING AUDIO PLAYBACK MINI-PLAYER */}
-      {/* ========================================================================= */}
-      {playingTrack && playingTrackId !== null && (
-        <div className="fixed bottom-6 left-6 right-6 md:left-auto md:right-12 md:w-80 bg-zinc-950/85 backdrop-blur-md border border-white/15 p-4 rounded-2xl shadow-2xl z-50 animate-slideUp flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <div className="w-11 h-11 rounded overflow-hidden border border-white/10 shrink-0 bg-zinc-900">
-                {playingTrack.artworkUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={playingTrack.artworkUrl} alt={playingTrack.trackName} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-zinc-700"><Music size={16} /></div>
-                )}
-              </div>
-              <div className="min-w-0">
-                <h4 className="text-xs font-bold text-white truncate">{playingTrack.trackName}</h4>
-                <p className="text-[10px] text-zinc-400 truncate mt-0.5">{playingTrack.artistName}</p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => handlePlayPause(playingTrack)}
-                className="w-8 h-8 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 rounded-full flex items-center justify-center transition-colors cursor-pointer outline-none"
-              >
-                <Pause size={14} />
-              </button>
-              <button 
-                onClick={() => {
-                  if (audioRef.current) audioRef.current.pause();
-                  setPlayingTrackId(null);
-                  setPlayingTrack(null);
-                }} 
-                className="text-zinc-500 hover:text-white text-xs px-2 py-1 outline-none"
-              >
-                ✕
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-1">
-            <div className="h-1 bg-zinc-800 rounded-full overflow-hidden">
-              <div 
-                className="h-full bg-[#E8FF00] transition-all duration-100" 
-                style={{ width: `${(currentTime / duration) * 100}%` }}
-              />
-            </div>
-            <div className="flex justify-between text-[8px] text-zinc-500 font-bold uppercase tracking-wider">
-              <span>0:{(Math.floor(currentTime) < 10 ? '0' : '') + Math.floor(currentTime)}</span>
-              <span>0:30</span>
-            </div>
-          </div>
-        </div>
+      {/* Quick-Log Modal */}
+      {editingItem && (
+        <QuickLogModal
+          isOpen={!!editingItem}
+          onClose={() => setEditingItem(null)}
+          item={editingItem}
+        />
       )}
-
     </div>
   );
 }

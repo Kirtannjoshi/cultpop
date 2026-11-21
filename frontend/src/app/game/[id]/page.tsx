@@ -1,6 +1,7 @@
 export const dynamic = 'force-dynamic';
 
-import { notFound } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
+import { isCategoryEnabled } from '@/config/features';
 import { GameDetailView } from '@/components/GameDetailView';
 import { fetchGameDetails } from '@/lib/igdb';
 
@@ -9,6 +10,10 @@ export default async function GameDetailPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  if (!isCategoryEnabled('games')) {
+    redirect('/');
+  }
+
   const { id } = await params;
   if (!id) notFound();
 

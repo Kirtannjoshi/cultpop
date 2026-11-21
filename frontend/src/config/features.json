@@ -1,0 +1,13 @@
+{
+  "categories": {
+    "movies": true,
+    "music": false,
+    "books": false,
+    "games": false
+  },
+  "flags": {
+    "enableTea": true,
+    "enableProfile": true
+  }
+}
+

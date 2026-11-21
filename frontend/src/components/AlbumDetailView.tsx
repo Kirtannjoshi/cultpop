@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Play, Pause, Music, ArrowLeft, Heart, Plus, Check, ShoppingBag } from 'lucide-react';
@@ -50,6 +51,23 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
   const [diaryEntry, setDiaryEntry] = useState<any | null>(null);
   const [watchedLoading, setWatchedLoading] = useState(false);
   const [likedTracks, setLikedTracks] = useState<number[]>([]);
+
+  useEffect(() => {
+    if (showLogModal) {
+      const originalOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') setShowLogModal(false);
+      };
+      window.addEventListener('keydown', handleKeyDown);
+
+      return () => {
+        document.body.style.overflow = originalOverflow;
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [showLogModal]);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -347,7 +365,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
         <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full border-4 border-t-[#E8FF00] border-zinc-800 animate-spin" />
+          <div className="w-12 h-12 rounded-full border-4 border-t-[#FF4B2B] border-zinc-800 animate-spin" />
           <span className="text-xs uppercase tracking-widest text-zinc-500 font-bold">Loading Album Details</span>
         </div>
       </div>
@@ -358,7 +376,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
     return (
       <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center gap-4">
         <p className="text-zinc-400 text-sm">{error || 'Album not found.'}</p>
-        <button onClick={() => router.back()} className="px-4 py-2 border border-zinc-800 hover:border-[#E8FF00] text-xs font-bold uppercase tracking-widest rounded-lg transition-colors cursor-pointer">
+        <button onClick={() => router.back()} className="px-4 py-2 border border-zinc-800 hover:border-[#FF4B2B] text-xs font-bold uppercase tracking-widest rounded-lg transition-colors cursor-pointer">
           Back
         </button>
       </div>
@@ -406,7 +424,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
           </div>
 
           <div className="flex-grow text-center md:text-left space-y-3">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2.5 py-1 rounded">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] bg-[#FF4B2B]/10 px-2.5 py-1 rounded">
               Album
             </span>
             <h1 className="text-3xl md:text-5xl font-black leading-tight text-white tracking-tight mt-2">
@@ -415,7 +433,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
             
             <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 text-sm text-zinc-400">
               {album.artistId ? (
-                <Link href={`/music/artist/${album.artistId}`} className="font-semibold text-white hover:text-[#E8FF00] transition-colors">
+                <Link href={`/music/artist/${album.artistId}`} className="font-semibold text-white hover:text-[#FF4B2B] transition-colors">
                   {album.artistName}
                 </Link>
               ) : (
@@ -436,28 +454,28 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
               <button
                 onClick={toggleWatched}
                 className={`px-4 py-2 font-semibold text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  isWatched ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                  isWatched ? 'bg-[#FF4B2B] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#FF4B2B]'
                 }`}
               >
                 <Check size={14} /> {isWatched ? 'Listened' : 'Log'}
               </button>
               <button
                 onClick={() => setShowLogModal(true)}
-                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#FF4B2B] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 ★ Rate
               </button>
               <button
                 onClick={toggleWatchlist}
                 className={`px-4 py-2 font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  isInWatchlist ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                  isInWatchlist ? 'bg-[#FF4B2B] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#FF4B2B]'
                 }`}
               >
                 <Plus size={14} /> {isInWatchlist ? 'In Watchlist' : 'Watchlist'}
               </button>
               <button
                 onClick={() => setShowLogModal(true)}
-                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#FF4B2B] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
               >
                 ✎ Review
               </button>
@@ -466,7 +484,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
             {isWatched && (
               <div className="mt-4 p-4 bg-zinc-900/60 border border-zinc-800/60 rounded-xl max-w-2xl text-left animate-fadeIn">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2 py-0.5 rounded">
+                  <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] bg-[#FF4B2B]/10 px-2 py-0.5 rounded">
                     Your Log & Thoughts
                   </span>
                   <div className="flex gap-2">
@@ -555,7 +573,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
         {/* Physical Releases & Music Purchase Store Section */}
         <div className="mt-8 bg-zinc-900/40 border border-zinc-800/40 rounded-xl p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <ShoppingBag className="w-5 h-5 text-[#E8FF00]" />
+            <ShoppingBag className="w-5 h-5 text-[#FF4B2B]" />
             <div>
               <h4 className="text-sm font-bold text-white">Purchase & Physical Releases</h4>
               <p className="text-xs text-zinc-400">Secure vinyl editions or full iTunes store digital copies</p>
@@ -574,7 +592,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
               href={album.collectionViewUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-1.5 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 rounded-lg text-xs font-bold transition-all cursor-pointer"
+              className="px-3 py-1.5 bg-[#FF4B2B] hover:bg-yellow-400 text-zinc-950 rounded-lg text-xs font-bold transition-all cursor-pointer"
             >
               Get on iTunes
             </a>
@@ -596,7 +614,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
                       {track.previewUrl && (
                         <button
                           onClick={() => handlePlayPause(track)}
-                          className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900/80 text-zinc-400 transition-colors hover:bg-[#E8FF00] hover:text-zinc-950 cursor-pointer"
+                          className="flex h-7 w-7 items-center justify-center rounded-full border border-zinc-700 bg-zinc-900/80 text-zinc-400 transition-colors hover:bg-[#FF4B2B] hover:text-zinc-950 cursor-pointer"
                         >
                           {isPlaying ? <Pause size={14} /> : <Play size={14} className="ml-0.5" />}
                         </button>
@@ -625,7 +643,7 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
 
                   <div className="mt-2 ml-14 h-[1px] overflow-hidden bg-zinc-800">
                     <div
-                      className="h-full bg-[#E8FF00] transition-all duration-200"
+                      className="h-full bg-[#FF4B2B] transition-all duration-200"
                       style={{ width: isPlaying ? `${Math.max(0.5, (currentTime / duration) * 100)}%` : '0%' }}
                     />
                   </div>
@@ -637,75 +655,80 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
 
         {/* Cross-Media Franchise Ecosystem */}
         <FranchiseEcosystem title={album.collectionName} currentType="album" currentId={album.collectionId} />
-      {showLogModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-md bg-[#181818] border border-white/10 rounded-xl p-6 shadow-2xl space-y-6">
-            <button
-              onClick={() => setShowLogModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white text-base cursor-pointer"
-            >
-              ✕
-            </button>
-            <div className="text-center">
-              <h3 className="text-lg font-black text-white">Log & Thoughts</h3>
-              <p className="text-xs text-white/40 mt-1">{album.collectionName}</p>
-            </div>
-            
-            <div className="space-y-4">
-              {/* Star Rating Select */}
-              <div className="space-y-2 text-center">
-                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Rating</label>
-                <div className="flex justify-center gap-1.5 text-2xl text-zinc-600">
-                  {Array.from({ length: 5 }).map((_, i) => {
-                    const starVal = i + 1;
-                    const active = starVal <= (logRatingHover || logRating);
-                    return (
-                      <button
-                        key={i}
-                        onClick={() => setLogRating(starVal)}
-                        onMouseEnter={() => setLogRatingHover(starVal)}
-                        onMouseLeave={() => setLogRatingHover(0)}
-                        className={`transition-colors cursor-pointer text-3xl ${active ? 'text-yellow-400' : 'text-zinc-700 hover:text-zinc-500'}`}
-                      >
-                        ★
-                      </button>
-                    );
-                  })}
+      {showLogModal && typeof document !== 'undefined' && createPortal(
+        <div className="fixed inset-0 z-[100] overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 bg-black/85 backdrop-blur-md transition-opacity" onClick={() => setShowLogModal(false)} />
+          <div className="flex min-h-full items-center justify-center p-3 sm:p-4 text-center">
+            <div className="relative w-full max-w-md bg-[#141210] border border-[#241F1A] rounded-2xl p-6 shadow-2xl space-y-6 text-left my-auto animate-fadeIn" onClick={(e) => e.stopPropagation()}>
+              <button
+                onClick={() => setShowLogModal(false)}
+                className="absolute top-4 right-4 text-gray-400 hover:text-white text-base cursor-pointer"
+              >
+                ✕
+              </button>
+              <div className="text-center">
+                <h3 className="text-lg font-black text-white">Log & Thoughts</h3>
+                <p className="text-xs text-white/40 mt-1">{album.collectionName}</p>
+              </div>
+              
+              <div className="space-y-4">
+                {/* Star Rating Select */}
+                <div className="space-y-2 text-center">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Rating</label>
+                  <div className="flex justify-center gap-1.5 text-2xl text-zinc-600">
+                    {Array.from({ length: 5 }).map((_, i) => {
+                      const starVal = i + 1;
+                      const active = starVal <= (logRatingHover || logRating);
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => setLogRating(starVal)}
+                          onMouseEnter={() => setLogRatingHover(starVal)}
+                          onMouseLeave={() => setLogRatingHover(0)}
+                          className={`transition-colors cursor-pointer text-3xl ${active ? 'text-yellow-400' : 'text-zinc-700 hover:text-zinc-500'}`}
+                        >
+                          ★
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
 
-              {/* Thoughts Area */}
-              <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Thoughts & Caption</label>
-                <textarea
-                  rows={4}
-                  placeholder="Write your private thoughts or notes..."
-                  value={logThoughts}
-                  onChange={(e) => setLogThoughts(e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded p-3 text-xs text-white outline-none resize-none leading-relaxed"
-                />
-              </div>
+                {/* Thoughts Area */}
+                <div className="space-y-2">
+                  <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Thoughts & Caption</label>
+                  <textarea
+                    rows={4}
+                    placeholder="Write your private thoughts or notes..."
+                    value={logThoughts}
+                    onChange={(e) => setLogThoughts(e.target.value)}
+                    className="w-full bg-[#0B0A09] border border-[#241F1A] focus:border-[#FF4B2B] rounded p-3 text-xs text-white outline-none resize-none leading-relaxed"
+                  />
+                </div>
 
-              <div className="flex gap-3 pt-2">
-                <button
-                  onClick={() => setShowLogModal(false)}
-                  className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveLog}
-                  disabled={watchedLoading}
-                  className="flex-1 py-2.5 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer disabled:opacity-50"
-                >
-                  Save Log
-                </button>
+                <div className="flex gap-3 pt-2">
+                  <button
+                    onClick={() => setShowLogModal(false)}
+                    className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleSaveLog}
+                    disabled={watchedLoading}
+                    className="flex-1 py-2.5 bg-[#FF4B2B] hover:bg-[#ff6245] text-zinc-950 font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer disabled:opacity-50"
+                  >
+                    Save Log
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
       </div>
     </div>
   );
 }
+

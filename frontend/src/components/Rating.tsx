@@ -82,8 +82,8 @@ export function Rating({
                 >
                   <Star
                     size={starSizes[size]}
-                    className="text-[#D4F000] stroke-[1.5]"
-                    fill="#D4F000"
+                    className="text-[#FFB800] stroke-[1.5]"
+                    fill="#FFB800"
                   />
                 </div>
               )}

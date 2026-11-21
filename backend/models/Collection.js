@@ -41,5 +41,6 @@ const CollectionSchema = new mongoose.Schema({
 
 // Enforce unique collection name per user
 CollectionSchema.index({ userId: 1, name: 1 }, { unique: true });
+CollectionSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Collection', CollectionSchema);

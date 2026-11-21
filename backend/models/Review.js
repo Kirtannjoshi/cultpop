@@ -39,4 +39,8 @@ const ReviewSchema = new mongoose.Schema({
   }
 });
 
+// Optimized Indexes for Fast Lookup
+ReviewSchema.index({ movieId: 1, createdAt: -1 });
+ReviewSchema.index({ userId: 1, createdAt: -1 });
+
 module.exports = mongoose.model('Review', ReviewSchema);

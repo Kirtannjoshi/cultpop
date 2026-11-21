@@ -1,4 +1,5 @@
-require('dotenv').config();
+const path = require('path');
+require('dotenv').config({ path: path.join(__dirname, '.env') });
 const express = require('express');
 const cors = require('cors');
 const mongoose = require('mongoose');
@@ -929,7 +930,7 @@ app.get('/api/admin/stats', auth, admin, async (req, res) => {
 // List all registered users
 app.get('/api/admin/users', auth, admin, async (req, res) => {
   try {
-    const users = await User.find().select('-password').sort({ createdAt: -1 });
+    const users = await User.find().select('-password').sort({ createdAt: -1 }).lean();
     res.json(users);
   } catch (err) {
     res.status(500).json({ error: 'Failed to fetch users' });
@@ -1006,7 +1007,7 @@ const Watchlist = require('./models/Watchlist');
 app.get('/api/watchlist', auth, async (req, res) => {
   const listType = req.query.listType || 'watchlist';
   try {
-    const list = await Watchlist.find({ userId: req.user.id, listType }).sort({ addedAt: -1 });
+    const list = await Watchlist.find({ userId: req.user.id, listType }).sort({ addedAt: -1 }).lean();
     res.json(list);
   } catch (error) {
     console.error('Error fetching watchlist:', error.message);
@@ -1075,7 +1076,7 @@ app.delete('/api/watchlist/:movieId', auth, async (req, res) => {
 // Get all collections of user
 app.get('/api/collections', auth, async (req, res) => {
   try {
-    const list = await Collection.find({ userId: req.user.id }).sort({ createdAt: -1 });
+    const list = await Collection.find({ userId: req.user.id }).sort({ createdAt: -1 }).lean();
     res.json(list);
   } catch (error) {
     console.error('Error fetching collections:', error.message);
@@ -1158,7 +1159,7 @@ const Diary = require('./models/Diary');
 // Get all diary movies (watched history) for authenticated user
 app.get('/api/diary', auth, async (req, res) => {
   try {
-    const list = await Diary.find({ userId: req.user.id }).sort({ watchedAt: -1 });
+    const list = await Diary.find({ userId: req.user.id }).sort({ watchedAt: -1 }).lean();
     res.json(list);
   } catch (error) {
     console.error('Error fetching diary:', error.message);
@@ -1265,7 +1266,7 @@ app.get('/api/reviews', async (req, res) => {
 app.get('/api/reviews/:movieId', async (req, res) => {
   const { movieId } = req.params;
   try {
-    const reviews = await Review.find({ movieId: parseInt(movieId) }).sort({ createdAt: -1 });
+    const reviews = await Review.find({ movieId: parseInt(movieId) }).sort({ createdAt: -1 }).lean();
     res.json(reviews);
   } catch (error) {
     console.error('Error fetching reviews:', error.message);
@@ -1346,7 +1347,7 @@ const Comment = require('./models/Comment');
 app.get('/api/comments/:movieId', async (req, res) => {
   const { movieId } = req.params;
   try {
-    const comments = await Comment.find({ movieId: parseInt(movieId) }).sort({ createdAt: 1 });
+    const comments = await Comment.find({ movieId: parseInt(movieId) }).sort({ createdAt: 1 }).lean();
     res.json(comments);
   } catch (error) {
     console.error('Error fetching comments:', error.message);

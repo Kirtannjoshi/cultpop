@@ -51,7 +51,7 @@ const Thunder3D = ({ active }: { active: boolean }) => (
     `}</style>
     <g className="thunder-bolt">
       <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#B38F00" transform="translate(2, 2)" />
-      <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#E8FF00" />
+      <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#FF4B2B" />
       <path d="M35 22L26 31.6h6V43l6.5-7.8H35V22z" fill="#FFF6A3" opacity="0.6" />
     </g>
   </svg>
@@ -122,7 +122,7 @@ const Thunderstrike3D = ({ active }: { active: boolean }) => (
 const TinyThunder = () => (
   <span className="inline-flex items-center gap-1">
     <svg viewBox="0 0 64 64" className="w-3.5 h-3.5 fill-current">
-      <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#E8FF00" />
+      <path d="M35 22L20 38h12v14l15-18H35V22z" fill="#FF4B2B" />
     </svg>
   </span>
 );
@@ -170,6 +170,25 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   const [currentUser, setCurrentUser] = useState<{ username: string; avatar: string } | null>(null);
   const [followedActors, setFollowedActors] = useState<any[]>([]);
+
+  // Lock body scroll when any modal is open
+  useEffect(() => {
+    if (showLogModal || showTrailerModal) {
+      const orig = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+      const handleKeyDown = (e: KeyboardEvent) => {
+        if (e.key === 'Escape') {
+          setShowLogModal(false);
+          setShowTrailerModal(false);
+        }
+      };
+      window.addEventListener('keydown', handleKeyDown);
+      return () => {
+        document.body.style.overflow = orig;
+        window.removeEventListener('keydown', handleKeyDown);
+      };
+    }
+  }, [showLogModal, showTrailerModal]);
 
 
 
@@ -733,13 +752,13 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     : null;
 
   return (
-    <div className="min-h-screen bg-[#111111] text-white relative">
+    <div className="min-h-screen bg-[#0B0A09] text-[#F2EDE4] relative">
       {movie.backdrop_path && (
         <div className="absolute top-0 left-0 w-full h-[65vh] md:h-[80vh] z-0 overflow-hidden pointer-events-none">
-          <div className="absolute inset-0 bg-cover bg-center opacity-40 mix-blend-luminosity" style={{ backgroundImage: `url(https://image.tmdb.org/t/p/original${movie.backdrop_path})` }} />
-          {/* This gradient fades the image perfectly into the dark background */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#111111] via-[#111111]/80 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#111111] via-[#111111]/50 to-transparent" />
+          <div className="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-luminosity" style={{ backgroundImage: `url(https://image.tmdb.org/t/p/original${movie.backdrop_path})` }} />
+          {/* Seamless gradient into CultPop Ink background */}
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0A09] via-[#0B0A09]/80 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0B0A09] via-[#0B0A09]/50 to-transparent" />
         </div>
       )}
 
@@ -757,10 +776,10 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       </div>
 
       <div className="max-w-6xl mx-auto px-6 lg:px-12 -mt-20 md:-mt-48 relative z-10 pb-20">
-      {/* Back button — fixed pill, top-left below navbar, works on touch/Android */}
+      {/* Back button — fixed pill, top-left below navbar */}
       <button
         onClick={() => router.back()}
-        className="fixed top-[4.25rem] left-3 z-50 flex items-center gap-1.5 px-3 py-2 rounded-full bg-black/70 backdrop-blur-md border border-white/10 text-white/80 text-xs font-semibold hover:bg-black/90 active:scale-95 transition-all shadow-lg"
+        className="fixed top-[4.25rem] left-3 z-50 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#181512]/90 backdrop-blur-md border border-[#3A332B] text-[#8C857A] hover:text-[#F2EDE4] hover:border-[#FF4B2B] text-xs font-semibold active:scale-95 transition-all shadow-lg cursor-pointer"
         aria-label="Go back"
         style={{ WebkitTapHighlightColor: 'transparent' }}
       >
@@ -775,7 +794,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
           {displayPoster && (
             <div className="flex-shrink-0">
               <div className="w-28 sm:w-36 md:w-64">
-                <div className="border border-white/10 shadow-2xl shadow-black/60 overflow-hidden bg-white/5 aspect-[2/3] relative rounded-md hover:border-white/20 transition-colors">
+                <div className="border border-[#3A332B] shadow-2xl shadow-black/80 overflow-hidden bg-[#181512] aspect-[2/3] relative rounded-[10px] hover:border-[#FF4B2B]/60 transition-colors">
                   <Image
                     src={displayPoster}
                     alt={movie.title}
@@ -789,45 +808,125 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             </div>
           )}
 
-
           <div className="flex flex-col justify-end gap-3 min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl md:text-5xl font-extrabold text-[#F2F2F0] font-display leading-tight">
+              <h1 className="text-2xl md:text-5xl font-extrabold text-[#F2EDE4] font-display leading-tight">
                 {movie.title}
               </h1>
             </div>
 
-            {/* Persistent Action Bar directly under title */}
-            <div className="flex flex-wrap items-center gap-2.5 my-2">
+            {/* Prestige Letterboxd Unified Action Dock */}
+            <div className="flex flex-wrap items-center gap-2 my-2.5">
+              {trailerId && (
+                <button
+                  onClick={() => setShowTrailerModal(true)}
+                  className="px-3.5 py-2 bg-[#181512] hover:bg-[#25201b] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                >
+                  <Play size={13} className="fill-[#FF4B2B] text-[#FF4B2B]" /> Trailer
+                </button>
+              )}
+
               <button
                 onClick={handleWatchedToggle}
-                className={`px-4 py-2 font-semibold text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  isWatched ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                className={`px-3.5 py-2 font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                  isWatched ? 'bg-[#FF4B2B] text-[#0B0A09] border border-[#FF4B2B]' : 'bg-[#181512] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B]'
                 }`}
               >
                 <Check className="w-3.5 h-3.5" /> {isWatched ? 'Logged' : 'Log'}
               </button>
+
               <button
                 onClick={() => setShowLogModal(true)}
-                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                className="px-3.5 py-2 bg-[#181512] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
-                ★ Rate
+                <span className="text-[#FF4B2B]">★</span> Rate
               </button>
+
               <button
                 onClick={handleWatchlistToggle}
                 disabled={watchlistLoading}
-                className={`px-4 py-2 font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer ${
-                  isWatchlisted ? 'bg-[#D4F000] text-[#0B0B0C]' : 'bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000]'
+                className={`px-3.5 py-2 font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                  isWatchlisted ? 'bg-[#FF4B2B] text-[#0B0A09] border border-[#FF4B2B]' : 'bg-[#181512] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B]'
                 }`}
               >
                 <Plus className="w-3.5 h-3.5" /> {isWatchlisted ? 'In Watchlist' : 'Watchlist'}
               </button>
+
               <button
-                onClick={() => setShowLogModal(true)}
-                className="px-4 py-2 bg-[#141416] text-[#F2F2F0] border border-[#26262A] hover:border-[#D4F000] font-medium text-xs rounded-[8px] transition-colors flex items-center gap-1.5 cursor-pointer"
+                onClick={handleLikeToggle}
+                disabled={likeLoading}
+                className={`px-3.5 py-2 font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
+                  isLiked ? 'bg-[#FF4B2B]/20 text-[#FF4B2B] border border-[#FF4B2B]' : 'bg-[#181512] text-[#8C857A] hover:text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B]'
+                }`}
               >
-                ✎ Review
+                <Heart size={13} className={isLiked ? 'fill-[#FF4B2B] text-[#FF4B2B]' : ''} /> {isLiked ? 'Liked' : 'Like'}
               </button>
+
+              {isWatched && (
+                <button
+                  onClick={handleRewatch}
+                  className="px-3.5 py-2 bg-[#181512] text-[#8C857A] hover:text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  title="Rewatch"
+                >
+                  <Repeat size={13} className="transition-transform duration-300 active:rotate-180" />
+                  {rewatchCount > 0 ? rewatchCount : 'Rewatch'}
+                </button>
+              )}
+
+              {/* Add to Collection Popover */}
+              <div className="relative">
+                <button
+                  onClick={() => setShowColPopover(!showColPopover)}
+                  title="Add to Collection"
+                  className="p-2 bg-[#181512] text-[#8C857A] hover:text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] rounded-[8px] transition-all cursor-pointer shadow-sm"
+                >
+                  <BookmarkPlus size={14} />
+                </button>
+
+                {showColPopover && (
+                  <div className="absolute left-0 top-full mt-2 w-56 bg-[#181512] border border-[#3A332B] rounded-[10px] p-3 shadow-2xl z-30 animate-fadeIn">
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-[#8C857A] block mb-2">Select Collection</span>
+                    <div className="max-h-36 overflow-y-auto space-y-1 scrollbar-thin">
+                      {collections.length > 0 ? (
+                        collections.map((col) => (
+                          <button
+                            key={col._id}
+                            onClick={() => {
+                              handleAddToCollection(col._id);
+                              setShowColPopover(false);
+                            }}
+                            className="w-full text-left px-2 py-1.5 text-xs text-[#F2EDE4] hover:bg-[#0B0A09] rounded-[6px] transition-colors cursor-pointer"
+                          >
+                            {col.name}
+                          </button>
+                        ))
+                      ) : (
+                        <span className="text-[10px] text-[#8C857A] block px-2">No collections found.</span>
+                      )}
+                    </div>
+                    
+                    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[#3A332B]">
+                      <input 
+                        type="text" 
+                        placeholder="New collection..." 
+                        value={newCollectionName} 
+                        onChange={(e) => setNewCollectionName(e.target.value)}
+                        className="w-full bg-[#0B0A09] border border-[#3A332B] rounded-[6px] px-2 py-1 text-xs text-[#F2EDE4] focus:outline-none focus:border-[#FF4B2B]"
+                      />
+                      <button 
+                        onClick={() => {
+                          handleCreateInlineCollection();
+                          setShowColPopover(false);
+                        }}
+                        disabled={!newCollectionName.trim()}
+                        className="p-1.5 bg-[#FF4B2B] hover:bg-[#e04020] text-black font-bold rounded-[6px] disabled:opacity-50 cursor-pointer"
+                      >
+                        <Plus size={13} />
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 text-sm text-white/60">
@@ -852,7 +951,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 <span>~{movie.runtime}min / ep</span>
               )}
               {movie.vote_average && (
-                <span className="flex items-center gap-1 text-[#E8FF00] font-semibold" title="TMDB User Score">
+                <span className="flex items-center gap-1 text-[#FF4B2B] font-semibold" title="TMDB User Score">
                   <span className="text-[10px] text-white/40 font-bold mr-0.5">TMDB</span>
                   <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
                     <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
@@ -880,7 +979,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                   <button
                     key={g.id}
                     onClick={() => router.push(`/search?genre=${g.id}`)}
-                    className="px-3 py-1 border border-white/20 text-xs text-white/70 hover:text-[#E8FF00] hover:border-[#E8FF00] transition-colors uppercase tracking-wider cursor-pointer"
+                    className="px-3 py-1 border border-white/20 text-xs text-white/70 hover:text-[#FF4B2B] hover:border-[#FF4B2B] transition-colors uppercase tracking-wider cursor-pointer"
                   >
                     {g.name}
                   </button>
@@ -901,9 +1000,9 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       <div
                         key={s.id}
                         title={s.name}
-                        className="flex flex-col items-center bg-white/5 border border-white/10 rounded-lg px-3 py-2 hover:border-[#E8FF00]/40 hover:bg-[#E8FF00]/5 transition-all cursor-default"
+                        className="flex flex-col items-center bg-white/5 border border-white/10 rounded-lg px-3 py-2 hover:border-[#FF4B2B]/40 hover:bg-[#FF4B2B]/5 transition-all cursor-default"
                       >
-                        <span className="text-[10px] font-black text-[#E8FF00] uppercase tracking-widest">S{s.season_number}</span>
+                        <span className="text-[10px] font-black text-[#FF4B2B] uppercase tracking-widest">S{s.season_number}</span>
                         <span className="text-[8px] text-white/40 mt-0.5">{s.episode_count} eps</span>
                         {s.air_date && (
                           <span className="text-[8px] text-white/30">{s.air_date.split('-')[0]}</span>
@@ -922,12 +1021,12 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
             {credits.cast.length > 0 && (
               <div className="mt-4 max-w-2xl">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-white/40 mb-3">Cast & Crew</h3>
-                <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-thin scrollbar-thumb-white/10">
+                <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#8C857A] mb-3">Cast & Crew</h3>
+                <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
                   {credits.crew.filter(c => c.job === 'Director').map(dir => (
-                    <div key={dir.name} className="flex-shrink-0 w-20 bg-white/5 border border-white/5 rounded p-2 text-center flex flex-col justify-center min-h-[72px]">
-                      <span className="text-[8px] text-[#E8FF00] font-bold uppercase tracking-wider block mb-0.5">Director</span>
-                      <p className="text-[10px] font-bold text-white line-clamp-2 leading-tight">{dir.name}</p>
+                    <div key={dir.name} className="flex-shrink-0 w-24 bg-[#181512] border border-[#3A332B] rounded-[8px] p-2.5 text-center flex flex-col justify-center min-h-[72px]">
+                      <span className="text-[8px] text-[#FF4B2B] font-bold uppercase tracking-wider block mb-0.5">Director</span>
+                      <p className="text-[11px] font-bold text-[#F2EDE4] line-clamp-2 leading-tight">{dir.name}</p>
                     </div>
                   ))}
                   {credits.cast.slice(0, 10).map((actor) => (
@@ -936,7 +1035,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       href={`/person/${actor.id}`}
                       className="flex-shrink-0 w-16 flex flex-col gap-1 text-center cursor-pointer hover:scale-105 transition-transform"
                     >
-                      <div className="w-12 h-12 rounded-full overflow-hidden bg-white/5 border border-white/10 mx-auto aspect-square">
+                      <div className="w-12 h-12 rounded-full overflow-hidden bg-[#181512] border border-[#3A332B] mx-auto aspect-square">
                         {actor.profile_path ? (
                           /* eslint-disable-next-line @next/next/no-img-element */
                           <img
@@ -989,7 +1088,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                           )}
                         </div>
                         <div>
-                          <span className="text-[9px] text-[#E8FF00] font-black uppercase tracking-widest block">Original Score</span>
+                          <span className="text-[9px] text-[#FF4B2B] font-black uppercase tracking-widest block">Original Score</span>
                           <h4 className="text-sm font-bold text-white leading-tight mt-0.5">{artistName}</h4>
                         </div>
                       </div>
@@ -1036,7 +1135,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                         value={artistSearchInput}
                         onChange={(e) => setArtistSearchInput(e.target.value)}
                         placeholder="Search soundtrack artistâ€¦"
-                        className="flex-grow bg-black/40 border border-white/10 focus:border-[#E8FF00]/50 px-3 py-2 text-xs text-white placeholder-white/20 outline-none transition-colors rounded-l"
+                        className="flex-grow bg-black/40 border border-white/10 focus:border-[#FF4B2B]/50 px-3 py-2 text-xs text-white placeholder-white/20 outline-none transition-colors rounded-l"
                       />
                       <button
                         type="submit"
@@ -1063,116 +1162,10 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
               return (
                 <div className="flex flex-col gap-6 mt-6">
-                  {/* Action Buttons */}
-                  <div className="flex flex-row items-center gap-2 mt-6 overflow-x-auto whitespace-nowrap scrollbar-hide pb-2">
-                    {/* 1. Trailer */}
-                    {trailerId && (
-                      <button
-                        onClick={() => setShowTrailerModal(true)}
-                        className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-white font-medium transition-all cursor-pointer"
-                      >
-                        <Play size={18} className="fill-white" /> Trailer
-                      </button>
-                    )}
-
-                    {/* Like Button */}
-                    <button
-                      onClick={handleLikeToggle}
-                      disabled={likeLoading}
-                      className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all disabled:opacity-50 cursor-pointer"
-                    >
-                      <Heart size={18} className={isLiked ? "fill-pink-500 text-pink-500" : ""} /> {isLiked ? 'Liked' : 'Like'}
-                    </button>
-
-                    {/* 2. Watchlist */}
-                    <button
-                      onClick={handleWatchlistToggle}
-                      disabled={watchlistLoading}
-                      className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all disabled:opacity-50 cursor-pointer"
-                    >
-                      <Plus size={18} className={isWatchlisted ? "text-emerald-400" : ""} /> {isWatchlisted ? 'In Watchlist' : 'Watchlist'}
-                    </button>
-
-                    {/* 3. Watched */}
-                    <button
-                      onClick={handleWatchedToggle}
-                      disabled={watchedLoading}
-                      className="flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all disabled:opacity-50 cursor-pointer"
-                    >
-                      <Check size={18} className={isWatched ? "text-emerald-400" : ""} /> {isWatched ? 'Watched' : 'Mark Watched'}
-                    </button>
-
-                    {/* 4. Rewatch (Retweet Animation) */}
-                    {isWatched && (
-                      <button
-                        onClick={handleRewatch}
-                        className="group flex items-center gap-2 px-3 py-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white font-medium transition-all cursor-pointer"
-                      >
-                        <Repeat size={18} className="transition-transform duration-300 active:rotate-180 group-hover:text-blue-400" />
-                        {rewatchCount > 0 ? rewatchCount : 'Rewatch'}
-                      </button>
-                    )}
-
-                    {/* 5. Add to Collection Popover */}
-                    <div className="relative">
-                      <button
-                        onClick={() => setShowColPopover(!showColPopover)}
-                        title="Add to Collection"
-                        className="flex items-center justify-center p-2 bg-transparent hover:bg-white/10 rounded-lg text-zinc-400 hover:text-white transition-colors cursor-pointer"
-                      >
-                        <BookmarkPlus size={18} />
-                      </button>
-
-                      {showColPopover && (
-                        <div className="absolute left-0 sm:left-auto sm:right-0 bottom-full mb-2 w-56 bg-zinc-950 border border-zinc-800 rounded-lg p-3 shadow-xl z-20">
-                          <span className="text-[10px] font-black uppercase tracking-widest text-zinc-500 block mb-2">Select Collection</span>
-                          <div className="max-h-32 overflow-y-auto space-y-1 scrollbar-thin">
-                            {collections.length > 0 ? (
-                              collections.map((col) => (
-                                <button
-                                  key={col._id}
-                                  onClick={() => {
-                                    handleAddToCollection(col._id);
-                                    setShowColPopover(false);
-                                  }}
-                                  className="w-full text-left px-2 py-1 text-xs text-zinc-300 hover:text-white hover:bg-white/5 rounded transition-colors cursor-pointer"
-                                >
-                                  {col.name}
-                                </button>
-                              ))
-                            ) : (
-                              <span className="text-[10px] text-zinc-600 block px-2">No collections found.</span>
-                            )}
-                          </div>
-                          
-                          <div className="flex items-center gap-2 mt-2 pt-2 border-t border-zinc-800">
-                            <input 
-                              type="text" 
-                              placeholder="New collection..." 
-                              value={newCollectionName} 
-                              onChange={(e) => setNewCollectionName(e.target.value)}
-                              className="w-full bg-zinc-900 border border-zinc-800 rounded-md px-2 py-1 text-xs text-white focus:outline-none focus:ring-1 focus:ring-emerald-500"
-                            />
-                            <button 
-                              onClick={() => {
-                                handleCreateInlineCollection();
-                                setShowColPopover(false);
-                              }}
-                              disabled={!newCollectionName.trim()}
-                              className="p-1.5 bg-zinc-800 hover:bg-zinc-700 rounded-md text-white disabled:opacity-50 cursor-pointer"
-                            >
-                              <Plus size={14} />
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
                   {isWatched && (
-                    <div className="mt-4 p-4 bg-zinc-900/60 border border-zinc-800/60 rounded-xl max-w-2xl animate-fadeIn">
+                    <div className="p-4 bg-[#181512] border border-[#3A332B] rounded-[12px] max-w-2xl animate-fadeIn">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2 py-0.5 rounded">
+                        <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] bg-[#FF4B2B]/10 px-2 py-0.5 rounded">
                           Your Log & Thoughts
                         </span>
                         <div className="flex gap-2">
@@ -1349,7 +1342,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             onClick={() => setActiveDetailTab('feed')}
             className={`pb-4 text-lg font-bold border-b-2 transition-all outline-none cursor-pointer ${
               activeDetailTab === 'feed'
-                ? 'border-[#E8FF00] text-[#E8FF00]'
+                ? 'border-[#FF4B2B] text-[#FF4B2B]'
                 : 'border-transparent text-white/40 hover:text-white'
             }`}
           >
@@ -1359,7 +1352,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             onClick={() => setActiveDetailTab('soundtrack')}
             className={`pb-4 text-lg font-bold border-b-2 transition-all outline-none cursor-pointer ${
               activeDetailTab === 'soundtrack'
-                ? 'border-[#E8FF00] text-[#E8FF00]'
+                ? 'border-[#FF4B2B] text-[#FF4B2B]'
                 : 'border-transparent text-white/40 hover:text-white'
             }`}
           >
@@ -1375,6 +1368,22 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
         {/* Cross-Media Ecosystem & Adaptations */}
         <FranchiseEcosystem title={movie.title} currentType={isTv ? 'tv' : 'movie'} currentId={movie.id} />
+
+        {/* TMDB Attribution Line */}
+        <footer className="pt-12 pb-6 border-t border-white/5 text-center">
+          <p className="text-[11px] text-[#8C857A] leading-relaxed">
+            This product uses the TMDB API but is not endorsed or certified by{' '}
+            <a
+              href="https://www.themoviedb.org"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-[#B8B0A2] hover:text-[#F2EDE4] underline underline-offset-2 transition-colors"
+            >
+              TMDB
+            </a>
+            .
+          </p>
+        </footer>
       </div>
 
       {showModal && (
@@ -1389,39 +1398,43 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
       )}
 
       {showTrailerModal && trailerId && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/90 p-4 animate-fadeIn">
-          <div className="relative w-full max-w-4xl aspect-video bg-black rounded-lg border border-white/10 overflow-hidden">
-            <button
-              onClick={() => setShowTrailerModal(false)}
-              className="absolute top-3 right-3 z-10 px-3 py-1.5 bg-black/60 hover:bg-black border border-white/10 text-white text-xs uppercase tracking-wider rounded cursor-pointer transition-colors"
-            >
-              Close ✖
-            </button>
-            <iframe
-              src={`https://www.youtube.com/embed/${trailerId}?autoplay=1`}
-              title={`${movie.title} Trailer`}
-              className="w-full h-full border-none"
-              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-              allowFullScreen
-            />
+        <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 bg-black/90 backdrop-blur-md" onClick={() => setShowTrailerModal(false)} />
+          <div className="flex min-h-full items-center justify-center p-3 sm:p-4">
+            <div className="relative w-full max-w-4xl aspect-video bg-black rounded-xl border border-white/10 overflow-hidden shadow-2xl my-auto animate-fadeIn" onClick={(e) => e.stopPropagation()}>
+              <button
+                onClick={() => setShowTrailerModal(false)}
+                className="absolute top-3 right-3 z-10 px-3 py-1.5 bg-black/60 hover:bg-black border border-white/10 text-white text-xs uppercase tracking-wider rounded cursor-pointer transition-colors"
+              >
+                Close ✖
+              </button>
+              <iframe
+                src={`https://www.youtube.com/embed/${trailerId}?autoplay=1`}
+                title={`${movie.title} Trailer`}
+                className="w-full h-full border-none"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                allowFullScreen
+              />
+            </div>
           </div>
-          {/* Actor Detail Modal removed - now handles via dedicated /person/[id] route */}
         </div>
       )}
 
       {showLogModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-md bg-[#181818] border border-white/10 rounded-xl p-6 shadow-2xl space-y-6">
-            <button
-              onClick={() => setShowLogModal(false)}
-              className="absolute top-4 right-4 text-gray-400 hover:text-white text-base cursor-pointer"
-            >
-              ✕
-            </button>
-            <div className="text-center">
-              <h3 className="text-lg font-black text-white">Log & Thoughts</h3>
-              <p className="text-xs text-white/40 mt-1">{movie.title}</p>
-            </div>
+        <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
+          <div className="fixed inset-0 bg-black/85 backdrop-blur-md" onClick={() => setShowLogModal(false)} />
+          <div className="flex min-h-full items-center justify-center p-3 sm:p-4 text-center">
+            <div className="relative w-full max-w-md bg-[#141210] border border-[#241F1A] rounded-2xl p-6 shadow-2xl space-y-6 text-left my-auto animate-fadeIn" onClick={(e) => e.stopPropagation()}>
+              <button
+                onClick={() => setShowLogModal(false)}
+                className="absolute top-4 right-4 text-gray-400 hover:text-white text-base cursor-pointer"
+              >
+                ✕
+              </button>
+              <div className="text-center">
+                <h3 className="text-lg font-black text-white">Log & Thoughts</h3>
+                <p className="text-xs text-white/40 mt-1">{movie.title}</p>
+              </div>
             
             <div className="space-y-4">
               {/* Star Rating Select */}
@@ -1454,7 +1467,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                   placeholder="Write your private thoughts or notes..."
                   value={logThoughts}
                   onChange={(e) => setLogThoughts(e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 focus:border-[#E8FF00] rounded p-3 text-xs text-white outline-none resize-none leading-relaxed"
+                  className="w-full bg-black/40 border border-white/10 focus:border-[#FF4B2B] rounded p-3 text-xs text-white outline-none resize-none leading-relaxed"
                 />
               </div>
 
@@ -1468,7 +1481,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 <button
                   onClick={handleSaveLog}
                   disabled={watchedLoading}
-                  className="flex-1 py-2.5 bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[#FF4B2B] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer disabled:opacity-50"
                 >
                   Save Log
                 </button>
@@ -1476,7 +1489,9 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             </div>
           </div>
         </div>
-      )}
+      </div>
+    )}
     </div>
   );
 }
+

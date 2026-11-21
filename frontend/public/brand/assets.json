@@ -1,0 +1,114 @@
+{
+  "brand": "CultPop",
+  "version": 1,
+  "assets": [
+    {
+      "id": "wordmark-dark",
+      "path": "logo/wordmark-on-dark.svg",
+      "use": "Primary logo for dark backgrounds (navbar, hero, auth pages). Also .png 1200px.",
+      "replaces": "header/navbar logo, login/signup logo, any generic text logo"
+    },
+    {
+      "id": "wordmark-light",
+      "path": "logo/wordmark-on-light.svg",
+      "use": "Primary logo for light backgrounds (emails, docs, light-theme pages). Also .png 1200px.",
+      "replaces": "same as above on light surfaces"
+    },
+    {
+      "id": "mark-dark",
+      "path": "logo/mark-pop-dot-on-dark.svg",
+      "use": "Standalone ring-and-dot mark for dark UI: loading spinner centre, empty states, small in-app logo. Not an app icon.",
+      "replaces": "small square placeholder logos inside the UI"
+    },
+    {
+      "id": "mark-light",
+      "path": "logo/mark-pop-dot-on-light.svg",
+      "use": "Same mark for light backgrounds.",
+      "replaces": "same on light surfaces"
+    },
+    {
+      "id": "favicon-svg",
+      "path": "icons/default/favicon.svg",
+      "use": "Default browser tab icon (modern browsers).",
+      "replaces": "favicon.svg / app/icon.svg"
+    },
+    {
+      "id": "favicon-ico",
+      "path": "icons/default/favicon.ico",
+      "use": "Fallback tab icon (16/32/48 inside).",
+      "replaces": "favicon.ico"
+    },
+    {
+      "id": "apple-touch",
+      "path": "icons/default/apple-touch-icon-180.png",
+      "use": "iOS home-screen icon. Full-bleed square on purpose; iOS rounds it.",
+      "replaces": "apple-touch-icon / app/apple-icon.png"
+    },
+    {
+      "id": "pwa-192",
+      "path": "icons/default/icon-192.png",
+      "use": "PWA manifest icon, purpose: any.",
+      "replaces": "manifest icons[192]"
+    },
+    {
+      "id": "pwa-512",
+      "path": "icons/default/icon-512.png",
+      "use": "PWA manifest icon, purpose: any.",
+      "replaces": "manifest icons[512]"
+    },
+    {
+      "id": "pwa-maskable",
+      "path": "icons/default/icon-maskable-512.png",
+      "use": "PWA manifest icon, purpose: maskable (mark kept in safe zone).",
+      "replaces": "manifest icons[512] maskable"
+    },
+    {
+      "id": "avatar-dark",
+      "path": "icons/alt-dark/icon-512.png",
+      "use": "Alternate dark icon set (eclipse). Use for social avatars (Discord, X, YouTube) and optionally dark-mode app icon. Other sizes in the same folder.",
+      "replaces": "social profile pictures"
+    },
+    {
+      "id": "og-image",
+      "path": "social/og-image-1200x630.png",
+      "use": "Link-preview image for og:image and twitter:image.",
+      "replaces": "og:image, twitter:image"
+    },
+    {
+      "id": "badge-verified",
+      "path": "badges/static/badge-verified.svg",
+      "use": "Role badge: verified. Static. Animated: badges/animated/badge-verified-animated.svg",
+      "replaces": "user badge slot"
+    },
+    {
+      "id": "badge-founder",
+      "path": "badges/static/badge-founder.svg",
+      "use": "Role badge: founder / founding member. Static. Animated: badges/animated/badge-founder-animated.svg",
+      "replaces": "user badge slot"
+    },
+    {
+      "id": "badge-creator",
+      "path": "badges/static/badge-creator.svg",
+      "use": "Role badge: creator. Static. Animated: badges/animated/badge-creator-animated.svg",
+      "replaces": "user badge slot"
+    },
+    {
+      "id": "badge-moderator",
+      "path": "badges/static/badge-moderator.svg",
+      "use": "Role badge: moderator. Static. Animated: badges/animated/badge-moderator-animated.svg",
+      "replaces": "user badge slot"
+    },
+    {
+      "id": "tokens-css",
+      "path": "tokens/brand.css",
+      "use": "CSS custom properties for the palette and fonts.",
+      "replaces": "global stylesheet"
+    },
+    {
+      "id": "tokens-json",
+      "path": "tokens/colors.json",
+      "use": "Palette as JSON.",
+      "replaces": "theme config / Tailwind"
+    }
+  ]
+}

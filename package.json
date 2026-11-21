@@ -1,0 +1,14 @@
+{
+  "name": "cultpop-root",
+  "version": "1.0.0",
+  "private": true,
+  "description": "CultPop — Cultural Logbook & Discovery Platform",
+  "scripts": {
+    "dev": "npm --prefix frontend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix frontend run start",
+    "backend": "npm --prefix backend start",
+    "desktop:dev": "npx @tauri-apps/cli dev",
+    "desktop:build": "npx @tauri-apps/cli build"
+  }
+}

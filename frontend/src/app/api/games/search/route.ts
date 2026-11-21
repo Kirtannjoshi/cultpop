@@ -12,9 +12,8 @@ export async function GET(request: NextRequest) {
 
     const rawGames = await searchGames(q);
     const mediaItems = rawGames.map((g) => ({
-      ...mapGameToMediaItem(g),
-      // Retain raw object properties for backward compatibility
       ...g,
+      ...mapGameToMediaItem(g),
     }));
 
     const dedupedResults = dedupeMediaItems(mediaItems);

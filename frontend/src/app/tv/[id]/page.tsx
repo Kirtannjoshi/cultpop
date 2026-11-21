@@ -75,7 +75,7 @@ export default async function TvPage({ params }: { params: Promise<{ id: string 
       <div className="flex flex-col items-center justify-center min-h-screen bg-[#111111] text-white/50 gap-4">
         <span className="text-5xl">📺</span>
         <p className="text-xl">TV show not found.</p>
-        <a href="/search" className="text-[#E8FF00] text-sm hover:underline">← Back to Search</a>
+        <a href="/search" className="text-[#FF4B2B] text-sm hover:underline">← Back to Search</a>
       </div>
     );
   }

@@ -101,11 +101,11 @@ export default function MovieSoundtrack({ movieTitle }: { movieTitle: string }) 
       {soundtrackData && (
         <div className="bg-zinc-900/50 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-[#E8FF00]/10 border border-[#E8FF00]/20 text-[#E8FF00]">
+            <div className="p-2.5 rounded-xl bg-[#FF4B2B]/10 border border-[#FF4B2B]/20 text-[#FF4B2B]">
               <Disc size={20} />
             </div>
             <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00]">Multi-Source Soundtrack Fusion</span>
+              <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B]">Multi-Source Soundtrack Fusion</span>
               <h4 className="text-sm font-bold text-white mt-0.5">{soundtrackData.albumName}</h4>
               <p className="text-xs text-zinc-400">{soundtrackData.artistName}</p>
             </div>

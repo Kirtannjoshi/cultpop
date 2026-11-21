@@ -76,7 +76,7 @@ export function AuthorClientLayout({ initialBooks }: { initialBooks: Book[] }) {
 
                 {/* Metadata */}
                 <div>
-                  <h4 className="font-bold text-white text-xs truncate group-hover:text-[#E8FF00] transition-colors" title={book.title}>
+                  <h4 className="font-bold text-white text-xs truncate group-hover:text-[#FF4B2B] transition-colors" title={book.title}>
                     {book.title}
                   </h4>
                   <p className="text-[10px] text-zinc-400 truncate mt-0.5" title={book.author}>
@@ -99,7 +99,7 @@ export function AuthorClientLayout({ initialBooks }: { initialBooks: Book[] }) {
                 }}
                 className={`absolute top-5 right-5 p-1.5 rounded-full border backdrop-blur-md transition-all cursor-pointer z-10 ${
                   isRead
-                    ? 'bg-[#E8FF00] border-[#E8FF00] text-black'
+                    ? 'bg-[#FF4B2B] border-[#FF4B2B] text-black'
                     : 'bg-black/60 border-white/10 text-white hover:bg-black/80 hover:scale-105'
                 }`}
                 title={isRead ? 'Mark as Unread' : 'Mark as Read'}

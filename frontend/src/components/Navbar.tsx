@@ -4,23 +4,40 @@ import { useState, useEffect } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { signOut } from 'next-auth/react';
-import { Search, Settings, User as UserIcon, Film, Music, BookOpen, Gamepad2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import {
+  Search,
+  Settings,
+  User as UserIcon,
+  LogOut,
+  Film,
+  Disc,
+  BookOpen,
+  Gamepad2,
+} from 'lucide-react';
+import { useTheme } from '@/components/ThemeProvider';
+import { isCategoryEnabled } from '@/config/features';
 
 export function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const { resolvedTheme } = useTheme();
   const [user, setUser] = useState<{ username: string; avatar: string; role?: string } | null>(null);
+  const [showUserMenu, setShowUserMenu] = useState(false);
 
   useEffect(() => {
-    const savedUser = localStorage.getItem('cultpop_user');
-    if (savedUser) {
-      setUser(JSON.parse(savedUser));
-    }
+    try {
+      const savedUser = localStorage.getItem('cultpop_user');
+      if (savedUser) {
+        setUser(JSON.parse(savedUser));
+      }
+    } catch {}
 
     const handleStorage = () => {
-      const saved = localStorage.getItem('cultpop_user');
-      setUser(saved ? JSON.parse(saved) : null);
+      try {
+        const saved = localStorage.getItem('cultpop_user');
+        setUser(saved ? JSON.parse(saved) : null);
+      } catch {}
     };
 
     const handleOpenModal = () => {
@@ -39,185 +56,237 @@ export function Navbar() {
     return null;
   }
 
-  const isPrimaryActive = (href: string) => {
-    if (href === '/') return pathname === '/';
-    return pathname === href || pathname.startsWith(href + '/');
-  };
-
-  const isMediaTabActive = (tab: string) => {
-    if (tab === 'movies') return pathname === '/' || pathname.startsWith('/movie') || pathname.startsWith('/tv');
-    if (tab === 'music') return pathname.startsWith('/music');
-    if (tab === 'books') return pathname.startsWith('/book') || pathname.startsWith('/author');
-    if (tab === 'games') return pathname.startsWith('/game');
-    return false;
-  };
+  // Exact same items as mobile dock: Home, enabled categories (Movies), 🍵 Tea, Profile (Max 5-6 items, no sub-tabs)
+  const navItems = [
+    {
+      label: 'Home',
+      href: '/',
+      isActive: pathname === '/',
+    },
+    {
+      label: 'Movies',
+      href: '/movies',
+      isActive: pathname.startsWith('/movies') || pathname.startsWith('/movie'),
+    },
+    ...(isCategoryEnabled('music')
+      ? [
+          {
+            label: 'Music',
+            href: '/music',
+            isActive: pathname.startsWith('/music'),
+          },
+        ]
+      : []),
+    ...(isCategoryEnabled('books')
+      ? [
+          {
+            label: 'Books',
+            href: '/books',
+            isActive: pathname.startsWith('/books') || pathname.startsWith('/book'),
+          },
+        ]
+      : []),
+    ...(isCategoryEnabled('games')
+      ? [
+          {
+            label: 'Games',
+            href: '/games',
+            isActive: pathname.startsWith('/games') || pathname.startsWith('/game'),
+          },
+        ]
+      : []),
+    {
+      label: '🍵 Tea',
+      href: '/tea',
+      isActive: pathname.startsWith('/tea') || pathname.startsWith('/feed'),
+    },
+    {
+      label: 'Profile',
+      href: '/profile',
+      isActive: pathname.startsWith('/profile') || pathname.startsWith('/settings'),
+    },
+  ];
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-[#26262A] bg-[#0B0B0C]/90 backdrop-blur-md">
-      {/* Primary Top Bar */}
-      <div className="max-w-7xl mx-auto flex h-16 items-center justify-between px-4 sm:px-6 lg:px-8">
-        
-        {/* Brand Logo & Main Nav */}
-        <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center focus:outline-none">
-            <span className="font-display text-xl sm:text-2xl font-extrabold tracking-tight text-[#F2F2F0]">
-              Cult<span className="text-[#D4F000]">Pop</span>
-            </span>
-          </Link>
+    <header className="sticky top-0 sm:top-2.5 z-50 w-full sm:max-w-7xl sm:mx-auto px-0 sm:px-4 lg:px-8 transition-all">
+      <div className="backdrop-blur-xl bg-[#0B0A09]/75 sm:bg-white/5 border-b sm:border border-white/10 sm:rounded-2xl shadow-2xl transition-all">
+        <div className="flex h-14 items-center justify-between px-4 sm:px-6">
+          
+          {/* Left: Brand Wordmark + Unified Nav (Max 5-6 items, no sub-tabs) */}
+          <div className="flex items-center gap-6 lg:gap-10">
+            <Link href="/" className="flex items-center gap-2 focus:outline-none group shrink-0" aria-label="CultPop Home">
+              {/* Mobile: Compact lockup (icon + "CultPop" text at smaller size), never icon alone */}
+              <div className="flex items-center gap-2 sm:hidden">
+                <Image
+                  src={resolvedTheme === 'light' ? '/brand/logo/mark-pop-dot-on-light.svg' : '/brand/logo/mark-pop-dot-on-dark.svg'}
+                  alt="CultPop"
+                  width={24}
+                  height={24}
+                  priority
+                  className="w-6 h-6 object-contain shrink-0"
+                />
+                <span className="font-display font-black text-sm tracking-tight text-[#F2EDE4] select-none">
+                  Cult<span className="text-[#FF4B2B]">Pop</span>
+                </span>
+              </div>
 
-          {/* Primary Nav Links */}
-          <nav className="hidden md:flex items-center gap-6">
-            <Link
-              href="/"
-              className={`text-sm font-medium transition-colors ${
-                isPrimaryActive('/') && !pathname.startsWith('/music') && !pathname.startsWith('/game') && !pathname.startsWith('/book')
-                  ? 'text-[#D4F000]'
-                  : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
+              {/* Tablet & Desktop: Official standalone wordmark */}
+              <div className="hidden sm:block">
+                <Image
+                  src={resolvedTheme === 'light' ? '/brand/logo/wordmark-on-light.svg' : '/brand/logo/wordmark-on-dark.svg'}
+                  alt="CultPop"
+                  width={124}
+                  height={32}
+                  priority
+                  style={{ width: 'auto', height: '24px' }}
+                  className="w-[120px] sm:w-[124px] h-6 object-contain transition-opacity group-hover:opacity-90"
+                />
+              </div>
+            </Link>
+
+            {/* Desktop Navigation: Exact same items as mobile dock, no sub-tabs */}
+            <nav className="hidden md:flex items-center gap-1">
+              {navItems.map((item) => {
+                const active = item.isActive;
+                return (
+                  <Link key={item.label} href={item.href} className="relative select-none">
+                    <motion.div
+                      whileTap={{ scale: 0.94 }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                      className={`relative px-3.5 py-1.5 text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 ${
+                        active
+                          ? 'text-[#FF4B2B] font-bold'
+                          : 'text-[#8C857A] hover:text-[#F2EDE4] hover:bg-white/5'
+                      }`}
+                    >
+                      {active && (
+                        <motion.span
+                          layoutId="desktopNavActiveBg"
+                          className="absolute inset-0 bg-[#FF4B2B]/10 rounded-lg -z-10"
+                          transition={{ type: 'spring', stiffness: 450, damping: 30 }}
+                        />
+                      )}
+                      <span>{item.label}</span>
+                      {active && (
+                        <motion.span
+                          layoutId="desktopNavActiveIndicator"
+                          className="absolute bottom-0 left-2 right-2 h-0.5 bg-[#FF4B2B] rounded-full shadow-[0_0_8px_#FF4B2B]"
+                          transition={{ type: 'spring', stiffness: 450, damping: 30 }}
+                        />
+                      )}
+                    </motion.div>
+                  </Link>
+                );
+              })}
+            </nav>
+          </div>
+
+          {/* Right: Search & Profile Avatar Menu */}
+          <div className="flex items-center gap-2">
+            <motion.button
+              whileTap={{ scale: 0.9 }}
+              transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+              onClick={() => router.push('/search')}
+              aria-label="Search media"
+              className={`p-2 rounded-xl transition-all cursor-pointer ${
+                pathname === '/search'
+                  ? 'text-[#FF4B2B] bg-[#FF4B2B]/10'
+                  : 'text-[#8C857A] hover:text-[#F2EDE4] hover:bg-[#181512]'
               }`}
             >
-              Home
-            </Link>
-            <Link
-              href="/library"
-              className={`text-sm font-medium transition-colors ${
-                isPrimaryActive('/library') ? 'text-[#D4F000]' : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
-              }`}
-            >
-              Library
-            </Link>
-            {user && (
-              <Link
-                href="/profile"
-                className={`text-sm font-medium transition-colors ${
-                  isPrimaryActive('/profile') ? 'text-[#D4F000]' : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
-                }`}
+              <Search size={18} />
+            </motion.button>
+
+            {user ? (
+              <div className="relative">
+                <motion.button
+                  whileTap={{ scale: 0.92 }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                  onClick={() => setShowUserMenu(!showUserMenu)}
+                  className="w-8 h-8 rounded-full bg-[#141210] border border-[#241F1A] flex items-center justify-center text-xs font-bold text-[#FF4B2B] hover:border-[#FF4B2B] transition-colors cursor-pointer overflow-hidden"
+                  title={user.username}
+                >
+                  {user.avatar && (user.avatar.startsWith('http') || user.avatar.startsWith('data:')) ? (
+                    <Image
+                      src={user.avatar}
+                      alt={user.username}
+                      width={32}
+                      height={32}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    user.username.slice(0, 2).toUpperCase()
+                  )}
+                </motion.button>
+
+                <AnimatePresence>
+                  {showUserMenu && (
+                    <motion.div
+                      initial={{ opacity: 0, scale: 0.95, y: -10 }}
+                      animate={{ opacity: 1, scale: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.95, y: -10 }}
+                      transition={{ duration: 0.15 }}
+                      className="absolute right-0 mt-2 w-48 rounded-xl bg-[#141210] border border-[#241F1A] shadow-2xl py-1 z-50 divide-y divide-[#241F1A]"
+                    >
+                      <div className="px-4 py-2.5">
+                        <p className="text-xs font-bold text-[#F4EFEA] truncate">
+                          {user.username}
+                        </p>
+                        {user.role && (
+                          <span className="text-[10px] text-[#FF4B2B] font-mono tracking-wider uppercase">
+                            {user.role}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="py-1">
+                        <Link
+                          href="/profile"
+                          onClick={() => setShowUserMenu(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#9E968B] hover:text-[#F4EFEA] hover:bg-[#1E1B17] transition-colors"
+                        >
+                          <UserIcon size={14} /> Profile & Logbook
+                        </Link>
+                        <Link
+                          href="/settings"
+                          onClick={() => setShowUserMenu(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-[#9E968B] hover:text-[#F4EFEA] hover:bg-[#1E1B17] transition-colors"
+                        >
+                          <Settings size={14} /> Settings
+                        </Link>
+                      </div>
+
+                      <div className="py-1">
+                        <button
+                          onClick={() => {
+                            localStorage.removeItem('cultpop_user');
+                            localStorage.removeItem('cultpop_token');
+                            setUser(null);
+                            setShowUserMenu(false);
+                            window.dispatchEvent(new Event('storage'));
+                            router.push('/');
+                          }}
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-rose-400 hover:text-rose-300 hover:bg-[#1E1B17] transition-colors w-full text-left cursor-pointer"
+                        >
+                          <LogOut size={14} /> Log out
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            ) : (
+              <motion.button
+                whileTap={{ scale: 0.94 }}
+                transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                onClick={() => router.push('/auth')}
+                className="px-3.5 py-1.5 rounded-xl bg-[#FF4B2B] hover:bg-[#e03d1f] text-[#0B0A09] font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer shadow-md"
               >
-                Profile
-              </Link>
+                Sign In
+              </motion.button>
             )}
-          </nav>
+          </div>
         </div>
-
-        {/* Media-Type Tabs (Desktop) */}
-        <div className="hidden lg:flex items-center gap-1 bg-[#141416] p-1 rounded-[12px] border border-[#26262A]">
-          <Link
-            href="/"
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[8px] transition-colors ${
-              isMediaTabActive('movies')
-                ? 'bg-[#0B0B0C] text-[#D4F000] shadow-sm'
-                : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
-            }`}
-          >
-            <Film size={14} /> Movies & TV
-          </Link>
-          <Link
-            href="/music"
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[8px] transition-colors ${
-              isMediaTabActive('music')
-                ? 'bg-[#0B0B0C] text-[#D4F000] shadow-sm'
-                : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
-            }`}
-          >
-            <Music size={14} /> Music
-          </Link>
-          <Link
-            href="/library?tab=books"
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[8px] transition-colors ${
-              isMediaTabActive('books')
-                ? 'bg-[#0B0B0C] text-[#D4F000] shadow-sm'
-                : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
-            }`}
-          >
-            <BookOpen size={14} /> Books
-          </Link>
-          <Link
-            href="/games"
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-[8px] transition-colors ${
-              isMediaTabActive('games')
-                ? 'bg-[#0B0B0C] text-[#D4F000] shadow-sm'
-                : 'text-[#A1A1A6] hover:text-[#F2F2F0]'
-            }`}
-          >
-            <Gamepad2 size={14} /> Games
-          </Link>
-        </div>
-
-        {/* Right Action Icons */}
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => router.push('/search')}
-            aria-label="Search media"
-            className={`p-2 rounded-[8px] transition-colors cursor-pointer ${
-              pathname === '/search' ? 'text-[#D4F000] bg-[#141416]' : 'text-[#A1A1A6] hover:text-[#F2F2F0] hover:bg-[#141416]'
-            }`}
-          >
-            <Search size={18} />
-          </button>
-
-          {user ? (
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => router.push('/settings')}
-                aria-label="Account Settings"
-                className={`p-2 rounded-[8px] transition-colors cursor-pointer ${
-                  pathname === '/settings' ? 'text-[#D4F000] bg-[#141416]' : 'text-[#A1A1A6] hover:text-[#F2F2F0] hover:bg-[#141416]'
-                }`}
-              >
-                <Settings size={18} />
-              </button>
-              <Link
-                href="/profile"
-                className="w-8 h-8 rounded-full bg-[#141416] border border-[#26262A] flex items-center justify-center text-xs font-bold text-[#D4F000] hover:border-[#D4F000] transition-colors"
-                title={user.username}
-              >
-                {user.avatar || user.username[0].toUpperCase()}
-              </Link>
-            </div>
-          ) : (
-            <button
-              onClick={() => router.push('/auth')}
-              className="text-xs font-semibold text-[#0B0B0C] bg-[#D4F000] hover:bg-[#c2dc00] px-4 py-2 rounded-[8px] transition-colors cursor-pointer"
-            >
-              Sign In
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Sub-Header Media Type Tabs (Mobile & Tablet) */}
-      <div className="lg:hidden flex items-center justify-around border-t border-[#26262A] bg-[#141416] px-2 py-2 overflow-x-auto scrollbar-hide">
-        <Link
-          href="/"
-          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[8px] whitespace-nowrap ${
-            isMediaTabActive('movies') ? 'bg-[#0B0B0C] text-[#D4F000]' : 'text-[#A1A1A6]'
-          }`}
-        >
-          <Film size={13} /> Movies & TV
-        </Link>
-        <Link
-          href="/music"
-          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[8px] whitespace-nowrap ${
-            isMediaTabActive('music') ? 'bg-[#0B0B0C] text-[#D4F000]' : 'text-[#A1A1A6]'
-          }`}
-        >
-          <Music size={13} /> Music
-        </Link>
-        <Link
-          href="/library?tab=books"
-          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[8px] whitespace-nowrap ${
-            isMediaTabActive('books') ? 'bg-[#0B0B0C] text-[#D4F000]' : 'text-[#A1A1A6]'
-          }`}
-        >
-          <BookOpen size={13} /> Books
-        </Link>
-        <Link
-          href="/games"
-          className={`flex items-center gap-1.5 px-3 py-1 text-xs font-medium rounded-[8px] whitespace-nowrap ${
-            isMediaTabActive('games') ? 'bg-[#0B0B0C] text-[#D4F000]' : 'text-[#A1A1A6]'
-          }`}
-        >
-          <Gamepad2 size={13} /> Games
-        </Link>
       </div>
     </header>
   );

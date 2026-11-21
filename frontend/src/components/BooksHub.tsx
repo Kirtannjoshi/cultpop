@@ -2,467 +2,484 @@
 
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { Search, BookOpen, Check, Bookmark, Sparkles, Feather, ArrowRight, X, ExternalLink } from 'lucide-react';
+import {
+  Search,
+  BookOpen,
+  Check,
+  Bookmark,
+  Sparkles,
+  Star,
+  ArrowRight,
+  X,
+  ExternalLink,
+  Flame,
+  Film,
+  Layers,
+  Plus,
+  Award
+} from 'lucide-react';
 import toast from 'react-hot-toast';
-
-interface Book {
-  id: string;
-  title: string;
-  author: string;
-  coverUrl: string | null;
-  firstPublishYear: string;
-  subjects: string[];
-  description?: string;
-  pageCount?: number;
-}
+import { BookItem } from '@/lib/booksUtil';
+import { MediaChartsView } from './MediaChartsView';
 
 export function BooksHub() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [searchResults, setSearchResults] = useState<Book[]>([]);
-  const [categoryBooks, setCategoryBooks] = useState<Record<string, Book[]>>({});
-  const [loading, setLoading] = useState(false);
+  const [searchResults, setSearchResults] = useState<BookItem[]>([]);
+  const [loading, setLoading] = useState(true);
   const [searching, setSearching] = useState(false);
   const [watchedBooks, setWatchedBooks] = useState<string[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string>('all');
-  const [activeBookModal, setActiveBookModal] = useState<Book | null>(null);
+  const [selectedShelf, setSelectedShelf] = useState<'all' | 'charts' | 'bestsellers' | 'screenplays' | 'comics' | 'theory'>('all');
+
+  const [bestsellers, setBestsellers] = useState<BookItem[]>([]);
+  const [screenplays, setScreenplays] = useState<BookItem[]>([]);
+  const [comics, setComics] = useState<BookItem[]>([]);
+  const [theory, setTheory] = useState<BookItem[]>([]);
 
   useEffect(() => {
-    // Load local read books list
-    const stored = localStorage.getItem('watched_books');
-    if (stored) {
-      try {
-        setWatchedBooks(JSON.parse(stored));
-      } catch {}
-    }
-
-    fetchCategories();
-  }, []);
-
-  const fetchCategories = async () => {
-    setLoading(true);
+    // Load local reading log
     try {
-      const apiKey = process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
-      const categories = {
-        screenplays: 'screenplay cinema film script',
-        history: 'film history criticism theory',
-        directors: 'filmmaker director autobiography biography',
-        craft: 'cinematography directing screenwriting masterclass'
-      };
+      const stored = localStorage.getItem('watched_books');
+      if (stored) {
+        setWatchedBooks(JSON.parse(stored));
+      }
+    } catch {}
 
-      const results: Record<string, Book[]> = {};
-      let quotaErrorShowed = false;
-
-      for (const [key, q] of Object.entries(categories)) {
-        const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=12${apiKey ? `&key=${apiKey}` : ''}`;
-        const res = await fetch(url);
-        if (res.status === 429 && !quotaErrorShowed) {
-          quotaErrorShowed = true;
-          toast.error("Google Books API quota notice. Showing cached curated library.", { id: 'books-hub-quota', duration: 5000 });
-        }
+    async function fetchBooksCatalog() {
+      setLoading(true);
+      try {
+        const res = await fetch('/api/books/discover');
         if (res.ok) {
           const data = await res.json();
-          results[key] = (data.items || []).map((item: any) => {
-            const info = item.volumeInfo || {};
-            const rawCover = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
-            const coverUrl = rawCover ? rawCover.replace('http:', 'https:') : null;
-            return {
-              id: item.id,
-              title: info.title || 'Untitled Book',
-              author: info.authors ? info.authors.join(', ') : 'Various Authors',
-              coverUrl,
-              firstPublishYear: info.publishedDate ? info.publishedDate.split('-')[0] : '',
-              subjects: info.categories ? info.categories.slice(0, 3) : ['Cinema', 'Screenwriting'],
-              description: info.description || 'An essential read for film enthusiasts, detailing behind-the-scenes techniques and cinematic storytelling.',
-              pageCount: info.pageCount || 280
-            };
-          });
+          setBestsellers(data.bestsellers || []);
+          setScreenplays(data.screenplays || []);
+          setComics(data.comics || []);
+          setTheory(data.theory || []);
         }
+      } catch (err) {
+        console.warn('Failed to load books catalog:', err);
+      } finally {
+        setLoading(false);
       }
-      setCategoryBooks(results);
-    } catch (e) {
-      console.error('Failed to load category books:', e);
-    } finally {
-      setLoading(false);
     }
-  };
+
+    fetchBooksCatalog();
+  }, []);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
     setSearching(true);
     try {
-      const apiKey = process.env.NEXT_PUBLIC_GOOGLE_BOOKS_API_KEY || process.env.NEXT_PUBLIC_YOUTUBE_API_KEY;
-      const url = `https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(searchQuery)}&maxResults=18${apiKey ? `&key=${apiKey}` : ''}`;
-      const res = await fetch(url);
+      const res = await fetch(`/api/books/search?q=${encodeURIComponent(searchQuery)}`);
       if (res.ok) {
         const data = await res.json();
-        const mapped = (data.items || []).map((item: any) => {
-          const info = item.volumeInfo || {};
-          const rawCover = info.imageLinks?.thumbnail || info.imageLinks?.smallThumbnail || null;
-          return {
-            id: item.id,
-            title: info.title || 'Untitled Book',
-            author: info.authors ? info.authors.join(', ') : 'Unknown Author',
-            coverUrl: rawCover ? rawCover.replace('http:', 'https:') : null,
-            firstPublishYear: info.publishedDate ? info.publishedDate.split('-')[0] : '',
-            subjects: info.categories ? info.categories.slice(0, 3) : [],
-            description: info.description || '',
-            pageCount: info.pageCount || 200
-          };
-        });
+        const mapped = (data.results || []).map((item: any) => ({
+          id: item.id,
+          title: item.title,
+          author: item.author || (item.creators ? item.creators.join(', ') : 'Unknown Author'),
+          coverUrl: item.coverUrl || 'https://covers.openlibrary.org/b/id/10134704-L.jpg',
+          firstPublishYear: item.firstPublishYear || item.year || '',
+          subjects: item.subjects || item.genres || ['Literature'],
+          description: item.overview || 'A prominent cultural text curated for CultPop readers.',
+          pageCount: 320,
+          rating: item.externalRating?.value || 4.5,
+          isComic: item.id?.startsWith('cv-') || item.genres?.some((g: string) => g.toLowerCase().includes('comic')) || false
+        }));
         setSearchResults(mapped);
       }
-    } catch (e) {
-      toast.error('Search failed');
+    } catch {
+      toast.error('Search request failed');
     } finally {
       setSearching(false);
     }
   };
 
-  const toggleRead = (book: Book) => {
+  const clearSearch = () => {
+    setSearchQuery('');
+    setSearchResults([]);
+  };
+
+  const toggleRead = (book: BookItem, e: React.MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+
     const list = JSON.parse(localStorage.getItem('watched_books') || '[]');
-    let updated;
+    let updated: string[];
     if (watchedBooks.includes(book.id)) {
       updated = list.filter((id: string) => id !== book.id);
-      toast.success('Removed book from reading log', { style: { background: '#18181b', color: '#fff' } });
+      toast.success(`Removed "${book.title}" from read list`);
     } else {
       updated = [...list, book.id];
-      toast.success('Marked book as read!', { style: { background: '#18181b', color: '#E8FF00' } });
+      const metaStore = JSON.parse(localStorage.getItem('cultpop_media_metadata') || '{}');
+      metaStore[book.id] = {
+        id: book.id,
+        title: book.title,
+        posterUrl: book.coverUrl,
+        releaseYear: book.firstPublishYear,
+        subtitle: book.author,
+        type: 'book'
+      };
+      localStorage.setItem('cultpop_media_metadata', JSON.stringify(metaStore));
+      toast.success(`Logged "${book.title}" as Read!`);
     }
     localStorage.setItem('watched_books', JSON.stringify(updated));
     setWatchedBooks(updated);
     window.dispatchEvent(new Event('storage'));
   };
 
-  const renderBookGrid = (list: Book[]) => {
-    return (
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-6">
-        {list.map((book) => {
-          const isRead = watchedBooks.includes(book.id);
-          return (
-            <div
-              key={book.id}
-              className="group relative flex flex-col justify-between bg-zinc-900/40 border border-white/5 hover:border-white/20 rounded-2xl p-3 transition-all duration-300 hover:scale-[1.02] hover:bg-zinc-900/80 shadow-lg"
-            >
-              <div className="space-y-3 cursor-pointer" onClick={() => setActiveBookModal(book)}>
-                {/* Book Spine Aspect Ratio Container */}
-                <div className="aspect-[2/3] w-full rounded-xl overflow-hidden bg-zinc-950 relative border border-white/10 shadow-md group-hover:shadow-[#E8FF00]/10 transition-shadow">
-                  {/* Subtle 3D Hardcover Spine Overlay */}
-                  <div className="absolute top-0 left-0 bottom-0 w-2.5 bg-gradient-to-r from-black/60 via-white/10 to-transparent z-10 pointer-events-none" />
-                  
-                  {book.coverUrl ? (
-                    /* eslint-disable-next-line @next/next/no-img-element */
-                    <img
-                      src={book.coverUrl}
-                      alt={book.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-gradient-to-b from-zinc-900 to-zinc-950">
-                      <BookOpen className="w-8 h-8 text-[#E8FF00]/60 mb-2" />
-                      <span className="text-[10px] font-bold text-zinc-300 uppercase line-clamp-3 leading-snug">{book.title}</span>
-                    </div>
-                  )}
+  const spotlightBook = bestsellers[0] || {
+    id: 'dune-frank-herbert',
+    title: 'Dune',
+    author: 'Frank Herbert',
+    coverUrl: 'https://covers.openlibrary.org/b/isbn/9780441172719-L.jpg',
+    firstPublishYear: '1965',
+    subjects: ['Science Fiction', 'Hugo & Nebula Winner'],
+    description: 'Set on the desert planet Arrakis, Dune is the story of Paul Atreides—who will become the mysterious man known as Muad’Dib—as he pledges to avenge the traitorous plot against his noble family.',
+    pageCount: 688,
+    rating: 4.8
+  };
 
-                  {/* Read Badge Indicator */}
-                  {isRead && (
-                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-[#E8FF00] text-zinc-950 text-[9px] font-black uppercase tracking-wider shadow-md">
-                      Read
-                    </span>
-                  )}
-                </div>
+  const renderBookGrid = (books: BookItem[]) => (
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5">
+      {books.map((book) => {
+        const isRead = watchedBooks.includes(book.id);
+        return (
+          <div
+            key={book.id}
+            className="group relative flex flex-col justify-between bg-[#141210] border border-[#241F1A] hover:border-[#FF8000]/60 rounded-2xl p-3 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl shadow-md cursor-pointer"
+          >
+            <Link href={`/book/${book.id}`} className="block focus:outline-none space-y-3">
+              {/* 3D Book Spine Cover */}
+              <div className="aspect-[2/3] w-full rounded-xl overflow-hidden bg-[#0A0908] relative border border-[#241F1A] shadow-md">
+                {/* Book Spine Highlight Overlay */}
+                <div className="absolute top-0 left-0 bottom-0 w-2.5 bg-gradient-to-r from-black/80 via-white/10 to-transparent z-10 pointer-events-none" />
 
-                {/* Metadata */}
-                <div>
-                  <h4 className="font-bold text-white text-xs line-clamp-1 group-hover:text-[#E8FF00] transition-colors" title={book.title}>
-                    {book.title}
-                  </h4>
-                  <p className="text-[10px] text-zinc-400 line-clamp-1 mt-0.5" title={book.author}>
-                    {book.author}
-                  </p>
-                  {book.firstPublishYear && (
-                    <span className="text-[9px] font-bold text-zinc-500 block mt-1">
-                      {book.firstPublishYear}
+                {book.coverUrl ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={book.coverUrl}
+                    alt={book.title}
+                    loading="lazy"
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-104"
+                  />
+                ) : (
+                  <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-[#141210]">
+                    <BookOpen className="w-8 h-8 text-[#FF8000]/60 mb-2" />
+                    <span className="text-[10px] font-bold text-[#F4EFEA] uppercase line-clamp-3 leading-snug">
+                      {book.title}
                     </span>
-                  )}
-                </div>
+                  </div>
+                )}
+
+                {/* Rating Badge */}
+                {book.rating && (
+                  <span className="absolute top-2 right-2 z-20 bg-black/90 text-amber-400 text-[10px] font-bold px-1.5 py-0.5 rounded-md border border-white/10 flex items-center gap-0.5 shadow-sm">
+                    <Star size={9} fill="currentColor" /> {book.rating.toFixed(1)}
+                  </span>
+                )}
+
+                {/* Read Badge */}
+                {isRead && (
+                  <span className="absolute bottom-2 right-2 z-20 px-2 py-0.5 rounded-md bg-[#FF8000] text-black text-[9px] font-black uppercase tracking-wider shadow-md">
+                    Read
+                  </span>
+                )}
+
+                {/* Comic / Graphic Novel Badge */}
+                {book.isComic && (
+                  <span className="absolute top-2 left-2.5 z-20 text-[8px] font-black uppercase tracking-wider text-rose-400 bg-black/90 px-1.5 py-0.5 rounded border border-rose-500/30">
+                    Graphic Novel
+                  </span>
+                )}
               </div>
 
-              {/* Quick Read Toggle Trigger */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  toggleRead(book);
-                }}
-                className={`mt-3 w-full py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                  isRead
-                    ? 'bg-[#E8FF00]/10 border-[#E8FF00]/30 text-[#E8FF00]'
-                    : 'bg-zinc-800/60 border-white/5 text-zinc-400 hover:text-white hover:bg-zinc-800'
-                }`}
-              >
-                {isRead ? (
-                  <>
-                    <Check size={12} /> Finished Reading
-                  </>
-                ) : (
-                  <>
-                    <Bookmark size={12} /> Add to Read Log
-                  </>
+              {/* Metadata */}
+              <div>
+                <h4 className="font-bold text-[#F4EFEA] text-xs line-clamp-1 group-hover:text-[#FF8000] transition-colors" title={book.title}>
+                  {book.title}
+                </h4>
+                <p className="text-[10px] text-[#9E968B] line-clamp-1 mt-0.5" title={book.author}>
+                  {book.author}
+                </p>
+                {book.firstPublishYear && (
+                  <span className="text-[9px] font-mono text-[#9E968B] block mt-0.5">
+                    {book.firstPublishYear}
+                  </span>
                 )}
-              </button>
-            </div>
-          );
-        })}
-      </div>
-    );
-  };
+              </div>
+            </Link>
 
-  const spotlightBook: Book = {
-    id: '01hXEAAAQBAJ',
-    title: 'American Prometheus: The Triumph and Tragedy of J. Robert Oppenheimer',
-    author: 'Kai Bird & Martin J. Sherwin',
-    coverUrl: 'https://books.google.com/books/content?id=01hXEAAAQBAJ&printsec=frontcover&img=1&zoom=1',
-    firstPublishYear: '2005',
-    subjects: ['Biography', 'History', 'Pulitzer Winner'],
-    description: 'The definitive Pulitzer Prize-winning biography of J. Robert Oppenheimer, father of the atomic bomb, that inspired Christopher Nolan\'s Academy Award-winning film.',
-    pageCount: 720
-  };
+            {/* Quick Action Button */}
+            <button
+              onClick={(e) => toggleRead(book, e)}
+              className={`mt-2.5 w-full py-1.5 rounded-lg border text-[10px] font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 active:scale-95 ${
+                isRead
+                  ? 'bg-[#FF8000]/15 border-[#FF8000]/40 text-[#FF8000]'
+                  : 'bg-[#1E1B17] border-[#241F1A] text-[#9E968B] hover:text-[#F4EFEA] hover:bg-[#26201B]'
+              }`}
+            >
+              {isRead ? (
+                <>
+                  <Check size={11} /> Finished
+                </>
+              ) : selectedShelf === 'charts' ? (
+        <div className="pt-2">
+          <MediaChartsView
+            mediaType="books"
+            title="Literary Bestsellers & Graphic Novel Leaderboard"
+            subtitle="Ranked lists and jacket cover grids from The New York Times, Google Books Fiction, and Comic Vine"
+            chartOptions={[
+              { id: 'bestsellers', label: 'NYT Bestsellers', icon: <Award className="w-3.5 h-3.5" /> },
+              { id: 'trending-books', label: 'Google Books / Fiction', icon: <BookOpen className="w-3.5 h-3.5" /> },
+              { id: 'popular-comics', label: 'Graphic Novels & Comics', icon: <Layers className="w-3.5 h-3.5" /> },
+            ]}
+            defaultChart="bestsellers"
+            regionOptions={[
+              { id: 'us', label: 'United States', flag: '🇺🇸' },
+              { id: 'global', label: 'Global', flag: '🌍' },
+            ]}
+            defaultRegion="us"
+          />
+        </div>
+      ) : (
+                <>
+                  <Bookmark size={11} /> Log Read
+                </>
+              )}
+            </button>
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
-    <div className="max-w-[2000px] mx-auto px-4 sm:px-8 lg:px-16 py-8 space-y-12 animate-fadeIn">
-      {/* Literary Hero Spotlight */}
-      <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-r from-zinc-900 via-zinc-900/90 to-zinc-950 p-6 sm:p-10 shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-64 h-64 rounded-full bg-[#E8FF00]/10 blur-3xl pointer-events-none" />
-        
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center relative z-10">
-          <div className="md:col-span-8 space-y-4">
-            <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-3 py-1 rounded-full border border-[#E8FF00]/20">
-                <Sparkles size={12} /> Screenplay Spotlight
-              </span>
-              <span className="text-[10px] text-zinc-500 font-bold uppercase tracking-wider">Cult Literature Selection</span>
-            </div>
-
-            <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight leading-tight">
-              {spotlightBook.title}
-            </h1>
-            <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed max-w-2xl">
-              {spotlightBook.description}
-            </p>
-
-            <div className="flex flex-wrap items-center gap-4 pt-2">
-              <span className="text-xs font-semibold text-zinc-300">By {spotlightBook.author}</span>
-              <span className="text-zinc-600">•</span>
-              <span className="text-xs text-zinc-400">{spotlightBook.firstPublishYear}</span>
-              <span className="text-zinc-600">•</span>
-              <span className="text-xs text-zinc-400">{spotlightBook.pageCount} Pages</span>
-            </div>
-
-            <div className="flex items-center gap-3 pt-4">
-              <button
-                onClick={() => toggleRead(spotlightBook)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg shadow-[#E8FF00]/20"
-              >
-                {watchedBooks.includes(spotlightBook.id) ? (
-                  <>
-                    <Check size={14} /> Marked as Read
-                  </>
-                ) : (
-                  <>
-                    <Bookmark size={14} /> Mark as Read
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
-
-          <div className="md:col-span-4 flex justify-center md:justify-end">
-            <div className="w-40 sm:w-48 aspect-[2/3] rounded-2xl overflow-hidden border border-white/20 shadow-2xl relative transform rotate-1 hover:rotate-0 transition-transform duration-500 bg-zinc-950">
-              <div className="absolute top-0 left-0 bottom-0 w-3 bg-gradient-to-r from-black/70 via-white/10 to-transparent z-10" />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={spotlightBook.coverUrl!} alt={spotlightBook.title} className="w-full h-full object-cover" />
-            </div>
-          </div>
+    <div className="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-12 animate-fadeIn relative pb-28 text-[#F4EFEA]">
+      
+      {/* Header Banner */}
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#241F1A] pb-5">
+        <div className="space-y-1">
+          <span className="text-[10px] font-mono uppercase tracking-widest text-[#9E968B]">
+            Publications & Graphic Novels
+          </span>
+          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight font-display text-[#F4EFEA]">
+            Books
+          </h1>
         </div>
       </div>
 
-      {/* Search & Filter Header Bar */}
-      <div className="bg-zinc-900/40 border border-white/5 rounded-2xl p-4 sm:p-6 space-y-4">
+      {/* Spotlight Hero Book */}
+      {spotlightBook && !searchQuery && (
+        <div className="relative overflow-hidden rounded-3xl border border-[#241F1A] bg-[#141210] p-6 sm:p-8 shadow-2xl">
+          <div className="grid grid-cols-1 md:grid-cols-12 gap-8 items-center relative z-10">
+            <div className="md:col-span-8 space-y-4">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-mono uppercase tracking-widest text-[#FF8000]">
+                  Spotlight
+                </span>
+              </div>
+
+              <h2 className="text-2xl sm:text-4xl font-extrabold text-[#F4EFEA] font-display tracking-tight leading-tight">
+                {spotlightBook.title}
+              </h2>
+
+              <p className="text-sm text-[#FF8000] font-semibold">
+                By {spotlightBook.author}
+              </p>
+
+              <p className="text-xs sm:text-sm text-[#9E968B] leading-relaxed max-w-2xl line-clamp-3">
+                {spotlightBook.description}
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  href={`/book/${spotlightBook.id}`}
+                  className="px-5 py-2.5 rounded-xl bg-[#FF8000] hover:bg-[#ff9020] text-black font-extrabold text-xs uppercase tracking-wider transition-all shadow-md active:scale-95 flex items-center gap-2"
+                >
+                  <BookOpen size={14} /> View Reader Details
+                </Link>
+
+                <button
+                  onClick={(e) => toggleRead(spotlightBook, e)}
+                  className={`px-4 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider transition-all cursor-pointer flex items-center gap-1.5 active:scale-95 ${
+                    watchedBooks.includes(spotlightBook.id)
+                      ? 'bg-[#FF8000]/15 border-[#FF8000]/40 text-[#FF8000]'
+                      : 'bg-[#1E1B17] border-[#241F1A] text-[#F4EFEA] hover:bg-[#26201B]'
+                  }`}
+                >
+                  <Bookmark size={14} /> {watchedBooks.includes(spotlightBook.id) ? 'Logged as Read' : 'Log Book'}
+                </button>
+              </div>
+            </div>
+
+            {/* Book Poster Preview */}
+            <div className="md:col-span-4 flex justify-center md:justify-end">
+              <Link href={`/book/${spotlightBook.id}`} className="group block focus:outline-none">
+                <div className="w-40 sm:w-48 aspect-[2/3] rounded-2xl overflow-hidden bg-[#0A0908] border border-[#241F1A] shadow-2xl relative group-hover:scale-104 transition-transform duration-500">
+                  <div className="absolute top-0 left-0 bottom-0 w-3 bg-gradient-to-r from-black/80 via-white/10 to-transparent z-10 pointer-events-none" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={spotlightBook.coverUrl}
+                    alt={spotlightBook.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════ */}
+      {/* 📚 SEARCH & SHELF NAVIGATION                           */}
+      {/* ═══════════════════════════════════════════════════════ */}
+      <div className="space-y-4">
+        {/* Search Bar */}
         <form onSubmit={handleSearch} className="relative w-full">
           <input
             type="text"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search books, authors, film literature, or ISBN..."
-            className="w-full bg-zinc-950 border border-white/10 focus:border-[#E8FF00] rounded-xl pl-11 pr-28 py-3 text-xs text-white placeholder-zinc-500 outline-none transition-colors"
+            placeholder="Search books, authors, screenplays, graphic novels..."
+            className="w-full bg-[#141210] border border-[#241F1A] focus:border-[#FF8000] rounded-2xl pl-11 pr-24 py-3 text-xs sm:text-sm text-[#F4EFEA] placeholder-[#9E968B] outline-none transition-colors"
           />
-          <Search size={16} className="absolute left-4 top-3.5 text-zinc-500" />
+          <Search size={16} className="absolute left-4 top-3.5 text-[#9E968B]" />
+
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={clearSearch}
+              className="absolute right-16 top-3 text-[#9E968B] hover:text-[#F4EFEA] p-1 text-xs"
+            >
+              <X size={14} />
+            </button>
+          )}
+
           <button
             type="submit"
             disabled={searching}
-            className="absolute right-2 top-2 bottom-2 px-4 rounded-lg bg-[#E8FF00] hover:bg-yellow-400 text-zinc-950 text-xs font-bold uppercase tracking-wider transition-colors cursor-pointer disabled:opacity-50"
+            className="absolute right-2.5 top-2 px-3.5 py-1.5 bg-[#FF8000] hover:bg-[#ff9020] text-black font-bold text-xs uppercase tracking-wider rounded-xl transition-all cursor-pointer disabled:opacity-50"
           >
-            {searching ? 'Finding...' : 'Search'}
+            {searching ? '...' : 'Search'}
           </button>
         </form>
 
-        {/* Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide pt-2">
-          {[
-            { id: 'all', label: 'All Books' },
-            { id: 'screenplays', label: 'Film & Media Books' },
-            { id: 'history', label: 'Cinema History & Theory' },
-            { id: 'directors', label: 'Biographies & Memoirs' },
-            { id: 'craft', label: 'Literature & Craft' }
-          ].map((cat) => (
-            <button
-              key={cat.id}
-              onClick={() => setSelectedCategory(cat.id)}
-              className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer whitespace-nowrap ${
-                selectedCategory === cat.id
-                  ? 'bg-white text-zinc-950 font-bold'
-                  : 'bg-zinc-900/60 text-zinc-400 hover:text-white border border-white/5'
-              }`}
-            >
-              {cat.label}
-            </button>
-          ))}
-        </div>
+        {/* Shelf Tabs */}
+        {!searchQuery && (
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-1">
+            {[
+              { id: 'all', label: 'All Curated Works' },
+              { id: 'charts', label: '📊 NYT & Literary Charts' },
+              { id: 'bestsellers', label: '★ Fiction Masterworks' },
+              { id: 'screenplays', label: '🎬 Screenplays & Cinema' },
+              { id: 'comics', label: '💥 Graphic Novels & Comics' },
+              { id: 'theory', label: '👁 Cultural Theory & Non-Fiction' },
+            ].map((shelf) => (
+              <button
+                key={shelf.id}
+                onClick={() => setSelectedShelf(shelf.id as any)}
+                className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${
+                  selectedShelf === shelf.id
+                    ? 'bg-[#FF8000] text-black shadow-sm'
+                    : 'bg-[#141210] text-[#9E968B] hover:text-[#F4EFEA] border border-[#241F1A]'
+                }`}
+              >
+                {shelf.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {/* Search Results */}
-      {searchResults.length > 0 && (
-        <div className="space-y-6 animate-fadeIn">
-          <div className="flex items-center justify-between">
-            <h3 className="text-xs font-black uppercase tracking-widest text-white border-l-4 border-[#E8FF00] pl-3">
-              Search Results ({searchResults.length})
-            </h3>
+      {/* ═══════════════════════════════════════════════════════ */}
+      {/* 📚 SEARCH RESULTS OR CURATED SHELVES                   */}
+      {/* ═══════════════════════════════════════════════════════ */}
+      {searchResults.length > 0 ? (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between border-b border-[#241F1A] pb-2">
+            <span className="text-xs font-bold uppercase tracking-wider text-[#9E968B]">
+              Search Results for "{searchQuery}" ({searchResults.length})
+            </span>
             <button
-              onClick={() => setSearchResults([])}
-              className="text-xs text-zinc-500 hover:text-white transition-colors cursor-pointer"
+              onClick={clearSearch}
+              className="text-xs text-[#FF8000] hover:underline cursor-pointer font-bold"
             >
-              Clear Results
+              Clear Search
             </button>
           </div>
           {renderBookGrid(searchResults)}
         </div>
-      )}
-
-      {loading && Object.keys(categoryBooks).length === 0 && (
-        <div className="py-16 flex flex-col items-center justify-center gap-4 animate-pulse">
-          <div className="w-10 h-10 rounded-full border-2 border-t-[#E8FF00] border-zinc-800 animate-spin" />
-          <span className="text-[10px] uppercase tracking-widest text-zinc-500 font-bold">Fetching Film Literature & Scripts</span>
+      ) : searching ? (
+        <div className="py-20 text-center text-xs text-[#9E968B] space-y-2">
+          <div className="w-8 h-8 rounded-full border-2 border-t-[#FF8000] border-[#241F1A] animate-spin mx-auto" />
+          <span>Searching Google Books & Comic Vine...</span>
         </div>
-      )}
-
-      {/* Curated Categories */}
-      <div className="space-y-12">
-        {(selectedCategory === 'all' || selectedCategory === 'screenplays') && categoryBooks.screenplays?.length > 0 && (
-          <div className="space-y-6">
-            <h3 className="text-xs font-black uppercase tracking-widest text-white border-l-4 border-[#E8FF00] pl-3">
-              Screenplays & Shooting Scripts
-            </h3>
-            {renderBookGrid(categoryBooks.screenplays)}
-          </div>
-        )}
-
-        {(selectedCategory === 'all' || selectedCategory === 'history') && categoryBooks.history?.length > 0 && (
-          <div className="space-y-6">
-            <h3 className="text-xs font-black uppercase tracking-widest text-white border-l-4 border-[#E8FF00] pl-3">
-              Cinema History & Cultural Theory
-            </h3>
-            {renderBookGrid(categoryBooks.history)}
-          </div>
-        )}
-
-        {(selectedCategory === 'all' || selectedCategory === 'directors') && categoryBooks.directors?.length > 0 && (
-          <div className="space-y-6">
-            <h3 className="text-xs font-black uppercase tracking-widest text-white border-l-4 border-[#E8FF00] pl-3">
-              Director Biographies & Interviews
-            </h3>
-            {renderBookGrid(categoryBooks.directors)}
-          </div>
-        )}
-
-        {(selectedCategory === 'all' || selectedCategory === 'craft') && categoryBooks.craft?.length > 0 && (
-          <div className="space-y-6">
-            <h3 className="text-xs font-black uppercase tracking-widest text-white border-l-4 border-[#E8FF00] pl-3">
-              Filmmaking Craft & Cinematography
-            </h3>
-            {renderBookGrid(categoryBooks.craft)}
-          </div>
-        )}
-      </div>
-
-      {/* Interactive Detail Modal */}
-      {activeBookModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm animate-fadeIn">
-          <div className="relative w-full max-w-xl bg-zinc-900 border border-white/10 rounded-2xl p-6 sm:p-8 shadow-2xl space-y-6">
-            <button
-              onClick={() => setActiveBookModal(null)}
-              className="absolute top-4 right-4 p-2 text-zinc-400 hover:text-white cursor-pointer rounded-full hover:bg-white/5"
-            >
-              <X size={18} />
-            </button>
-
-            <div className="flex flex-col sm:flex-row gap-6">
-              <div className="w-32 aspect-[2/3] shrink-0 rounded-xl overflow-hidden border border-white/10 shadow-xl bg-zinc-950 mx-auto sm:mx-0">
-                {activeBookModal.coverUrl ? (
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  <img src={activeBookModal.coverUrl} alt={activeBookModal.title} className="w-full h-full object-cover" />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-zinc-600">
-                    <BookOpen size={32} />
-                  </div>
-                )}
-              </div>
-
-              <div className="space-y-3 min-w-0 flex-1">
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] bg-[#E8FF00]/10 px-2.5 py-0.5 rounded">
-                  Film Literature
+      ) : selectedShelf === 'charts' ? (
+        <div className="pt-2">
+          <MediaChartsView
+            mediaType="books"
+            title="Literary Bestsellers & Graphic Novel Leaderboard"
+            subtitle="Ranked lists and jacket cover grids from The New York Times, Google Books Fiction, and Comic Vine"
+            chartOptions={[
+              { id: 'bestsellers', label: 'NYT Bestsellers', icon: <Award className="w-3.5 h-3.5" /> },
+              { id: 'trending-books', label: 'Google Books / Fiction', icon: <BookOpen className="w-3.5 h-3.5" /> },
+              { id: 'popular-comics', label: 'Graphic Novels & Comics', icon: <Layers className="w-3.5 h-3.5" /> },
+            ]}
+            defaultChart="bestsellers"
+            regionOptions={[
+              { id: 'us', label: 'United States', flag: '🇺🇸' },
+              { id: 'global', label: 'Global', flag: '🌍' },
+            ]}
+            defaultRegion="us"
+          />
+        </div>
+      ) : (
+        <div className="space-y-12">
+          {(selectedShelf === 'all' || selectedShelf === 'bestsellers') && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-[#241F1A] pb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#9E968B]">
+                  Fiction & Sci-Fi Masterworks
                 </span>
-                <h3 className="text-lg font-black text-white leading-tight">{activeBookModal.title}</h3>
-                <p className="text-xs text-zinc-400 font-medium">Author: {activeBookModal.author}</p>
-                {activeBookModal.firstPublishYear && (
-                  <p className="text-xs text-zinc-500">First Published: {activeBookModal.firstPublishYear}</p>
-                )}
-
-                <div className="pt-2">
-                  <p className="text-xs text-zinc-300 leading-relaxed line-clamp-4">
-                    {activeBookModal.description}
-                  </p>
-                </div>
               </div>
+              {renderBookGrid(bestsellers)}
             </div>
+          )}
 
-            <div className="flex items-center gap-3 pt-4 border-t border-white/5">
-              <button
-                onClick={() => {
-                  toggleRead(activeBookModal);
-                  setActiveBookModal(null);
-                }}
-                className={`flex-1 py-2.5 rounded-xl font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-2 ${
-                  watchedBooks.includes(activeBookModal.id)
-                    ? 'bg-[#E8FF00]/20 text-[#E8FF00] border border-[#E8FF00]/30'
-                    : 'bg-[#E8FF00] text-zinc-950 hover:bg-yellow-400'
-                }`}
-              >
-                {watchedBooks.includes(activeBookModal.id) ? 'Remove from Read Log' : 'Mark as Read'}
-              </button>
-
-              <a
-                href={`https://www.google.com/search?q=${encodeURIComponent(activeBookModal.title + ' book ' + activeBookModal.author)}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-4 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer flex items-center gap-1.5"
-              >
-                Google Books <ExternalLink size={14} />
-              </a>
+          {(selectedShelf === 'all' || selectedShelf === 'comics') && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-[#241F1A] pb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#9E968B]">
+                  Graphic Novels & Sequential Art (Comic Vine Verified)
+                </span>
+              </div>
+              {renderBookGrid(comics)}
             </div>
-          </div>
+          )}
+
+          {(selectedShelf === 'all' || selectedShelf === 'screenplays') && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-[#241F1A] pb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#9E968B]">
+                  Screenplays, Cinema History & Directing Craft
+                </span>
+              </div>
+              {renderBookGrid(screenplays)}
+            </div>
+          )}
+
+          {(selectedShelf === 'all' || selectedShelf === 'theory') && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between border-b border-[#241F1A] pb-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-[#9E968B]">
+                  Cultural Theory, Philosophy & Aesthetics
+                </span>
+              </div>
+              {renderBookGrid(theory)}
+            </div>
+          )}
         </div>
       )}
     </div>
   );
 }
-

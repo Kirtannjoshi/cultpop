@@ -32,6 +32,8 @@ export async function GET(request: NextRequest) {
       newAlbums: payload.newAlbums,
       newSoundtracks: payload.newSoundtracks,
       indianReleases: payload.indianReleases,
+      youtubeCharts: payload.youtubeCharts,
+      spotifyCharts: payload.spotifyCharts,
       trending: payload.trending,
       featuredArtists: payload.featuredArtists,
       diagnostics: payload.diagnostics,

@@ -50,7 +50,7 @@ export default function SutraFeed({ movie }: SutraFeedProps) {
             {/* Header & Filters */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/5 pb-4">
                 <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#E8FF00] flex items-center justify-center shadow-lg relative overflow-hidden">
+                    <div className="w-8 h-8 rounded-full bg-[#FF4B2B] flex items-center justify-center shadow-lg relative overflow-hidden">
                         <Globe className="w-4 h-4 text-black relative z-10" />
                     </div>
                     <div>

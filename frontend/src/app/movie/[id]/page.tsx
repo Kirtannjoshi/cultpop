@@ -23,16 +23,50 @@ const mockMovies: Record<number, Movie> = {
   872585: { id: 872585, title: "Oppenheimer", poster_path: "/8Gxv8gSFCU0XGDykEGv7zR1n2ua.jpg", backdrop_path: "/fm6KqXpkh7ysa0GnmYs76XFT4vW.jpg", vote_average: 8.1, release_date: "2023-07-19", overview: "The story of J. Robert Oppenheimer's role in the development of the atomic bomb during World War II.", runtime: 181 },
 };
 
+const TMDB_API_KEY = process.env.TMDB_API_KEY || '13bcc74d628998142ed24057c461d6a8';
+const TMDB_TOKEN = process.env.TMDB_TOKEN;
+
 async function getMovie(id: string): Promise<Movie | null> {
+  // 1. Try backend/Next.js API endpoint
   try {
     const res = await fetch(`${API_URL}/api/movies/${id}`, {
       cache: 'no-store'
     });
-    if (!res.ok) return null;
-    return res.json();
-  } catch {
-    return null;
+    if (res.ok) {
+      const data = await res.json();
+      if (data && data.title) return data;
+    }
+  } catch {}
+
+  // 2. Direct TMDB fallback
+  const numId = parseInt(id, 10);
+  if (!isNaN(numId)) {
+    try {
+      const headers: Record<string, string> = { accept: 'application/json' };
+      if (TMDB_TOKEN) headers['Authorization'] = `Bearer ${TMDB_TOKEN}`;
+      const url = TMDB_TOKEN
+        ? `https://api.themoviedb.org/3/movie/${numId}?append_to_response=credits,videos,images,release_dates`
+        : `https://api.themoviedb.org/3/movie/${numId}?api_key=${TMDB_API_KEY}&append_to_response=credits,videos,images,release_dates`;
+
+      const tmdbRes = await fetch(url, { headers, cache: 'no-store' });
+      if (tmdbRes.ok) {
+        const tmdbData = await tmdbRes.json();
+        return {
+          id: tmdbData.id,
+          title: tmdbData.title || tmdbData.original_title,
+          poster_path: tmdbData.poster_path,
+          backdrop_path: tmdbData.backdrop_path,
+          vote_average: tmdbData.vote_average,
+          release_date: tmdbData.release_date,
+          overview: tmdbData.overview,
+          runtime: tmdbData.runtime,
+          genres: tmdbData.genres,
+        };
+      }
+    } catch {}
   }
+
+  return null;
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ id: string }> }): Promise<Metadata> {

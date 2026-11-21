@@ -48,6 +48,8 @@ const DiarySchema = new mongoose.Schema({
 
 // Enforce unique log entry per user per movie
 DiarySchema.index({ userId: 1, movieId: 1 }, { unique: true });
+DiarySchema.index({ userId: 1, watchedAt: -1 });
+DiarySchema.index({ watchedAt: -1 });
 
 module.exports = mongoose.model('Diary', DiarySchema);
 

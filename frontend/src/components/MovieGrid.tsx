@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef } from 'react';
-import { MovieCard, SkeletonMovieCard } from './MovieCard';
+import { UnifiedMediaCard, SkeletonUnifiedMediaCard } from './UnifiedMediaCard';
 import { API_URL } from '@/lib/config';
 
 interface Movie {
@@ -131,7 +131,17 @@ export function MovieGrid({
 
       <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 sm:gap-8 lg:gap-8">
         {movies.map((movie) => (
-          <MovieCard key={movie.id} movie={movie} />
+          <UnifiedMediaCard
+            key={movie.id}
+            item={{
+              id: movie.id,
+              title: movie.title,
+              type: 'movie',
+              posterUrl: movie.poster_path,
+              releaseYear: movie.release_date ? movie.release_date.split('-')[0] : null,
+              rating: movie.vote_average,
+            }}
+          />
         ))}
       </div>
 
@@ -141,7 +151,7 @@ export function MovieGrid({
           {loading ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 sm:gap-8 lg:gap-8 mt-6">
               {[1, 2, 3, 4, 5, 6].map((i) => (
-                <SkeletonMovieCard key={i} />
+                <SkeletonUnifiedMediaCard key={i} />
               ))}
             </div>
           ) : (

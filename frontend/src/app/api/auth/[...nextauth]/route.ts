@@ -11,7 +11,7 @@ const SPOTIFY_SCOPES = [
   'user-library-read',
 ].join(' ');
 
-export const authOptions: AuthOptions = {
+const authOptions: AuthOptions = {
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID!,
@@ -48,19 +48,34 @@ export const authOptions: AuthOptions = {
         token.provider = account.provider;
         token.expiresAt = account.expires_at;
       }
+
+      // Check admin status server-side
+      const adminEmails = [
+        process.env.ADMIN_EMAIL?.toLowerCase(),
+        'kirtanjoshi2004@gmail.com',
+        'admin@cultpop.com',
+      ].filter(Boolean);
+
+      if (token.email && adminEmails.includes(token.email.toLowerCase())) {
+        token.role = 'admin';
+      }
+
       return token;
     },
 
     async session({ session, token }) {
-      // Expose tokens to the client session so components can call APIs
+      // Expose tokens and role to the client session
       session.accessToken = token.accessToken as string;
       session.provider = token.provider as string;
+      if (session.user) {
+        (session.user as any).role = token.role || 'user';
+      }
       return session;
     },
   },
 
   pages: {
-    signIn: '/auth',
+    signIn: '/login',
   },
 };
 

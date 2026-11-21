@@ -1,0 +1,79 @@
+services:
+  # ─── Redis In-Memory Cache (Sub-10ms API Speedup) ───────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: cultpop-redis
+    restart: always
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── MongoDB Persistence ───────────────────────────────────────────────────
+  mongo:
+    image: mongo:6-jammy
+    container_name: cultpop-mongo
+    restart: always
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: cultpop
+    volumes:
+      - mongo_data:/data/db
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ─── Express Backend API ────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: cultpop-backend
+    restart: always
+    ports:
+      - "${BACKEND_PORT:-5001}:5000"
+    environment:
+      PORT: 5000
+      NODE_ENV: production
+      MONGO_URI: mongodb://mongo:27017/cultpop
+      REDIS_URL: redis://redis:6379
+      TMDB_API_KEY: ${TMDB_API_KEY:-13bcc74d628998142ed24057c461d6a8}
+      TMDB_TOKEN: ${TMDB_TOKEN:-}
+      OMDB_API_KEY: ${OMDB_API_KEY:-4d2dd959}
+      COMIC_VINE_API_KEY: ${COMIC_VINE_API_KEY:-c9c17599f7f13bb9b9311191d5faef5ad225184b}
+    depends_on:
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  # ─── Next.js 15 Standalone Frontend ─────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: cultpop-frontend
+    restart: always
+    ports:
+      - "3000:3000"
+    environment:
+      PORT: 3000
+      NODE_ENV: production
+      BACKEND_URL: http://backend:5000
+      INTERNAL_API_URL: http://backend:5000
+      NEXT_PUBLIC_API_URL: /backend
+    depends_on:
+      - backend
+
+volumes:
+  mongo_data:
+  redis_data:
+

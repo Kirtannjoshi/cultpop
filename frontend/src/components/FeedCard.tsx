@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import { ExternalLink, Share2, Bookmark, Film, Newspaper, Globe, MessageCircle } from 'lucide-react';
 import { SutraPost } from '@/types/sutra';
 
@@ -37,8 +38,14 @@ function BrandAvatar({ source }: { source: string }) {
       );
     default:
       return (
-        <div className={`${base} bg-[#E8FF00]/10 border border-[#E8FF00]/20`}>
-          <Globe className="w-4 h-4 text-[#E8FF00]" />
+        <div className={`${base} bg-[#0B0A09] border border-[#3A332B]`}>
+          <Image
+            src="/brand/logo/mark-pop-dot-on-dark.svg"
+            alt="CultPop"
+            width={20}
+            height={20}
+            className="w-5 h-5 object-contain"
+          />
         </div>
       );
   }
@@ -75,8 +82,6 @@ export function FeedCard({ post }: { post: SutraPost }) {
   const [bookmarked, setBookmarked] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  // Compute DOOM Score for post (70-98%)
-  const doomScore = Math.min(99, Math.max(72, (post.content.length * 7 + (post.author ? post.author.length * 13 : 42)) % 28 + 72));
 
   const handleLikeToggle = () => {
     if (liked) {
@@ -110,42 +115,49 @@ export function FeedCard({ post }: { post: SutraPost }) {
   const entity = (post as any).entityTag;
 
   return (
-    <article className="group relative overflow-hidden rounded-2xl border border-white/10 bg-[#090a0f]/95 backdrop-blur-xl p-4 sm:p-5 transition-all duration-300 hover:border-white/20 hover:shadow-[0_16px_50px_rgba(0,0,0,0.85)] my-3">
+    <article className="group relative overflow-hidden rounded-2xl border border-[#3A332B] bg-[#181512]/90 p-4 sm:p-5 transition-all duration-300 hover:border-[#FF4B2B]/40 hover:shadow-[0_16px_50px_rgba(0,0,0,0.85)] my-3">
       {/* Top Header Row: Source Avatar, Author Handle, Timestamp, DOOM Score */}
       <div className="flex items-center justify-between gap-3 mb-3">
         <div className="flex items-center gap-3 min-w-0">
           <BrandAvatar source={post.source} />
           <div className="flex flex-col min-w-0">
             <div className="flex items-center gap-2">
-              <span className="font-black text-sm text-white truncate">{label}</span>
+              <span className="font-black text-sm text-[#F2EDE4] truncate">{label}</span>
               {entity && (
-                <span className="bg-[#E8FF00]/15 text-[#E8FF00] text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border border-[#E8FF00]/30 shrink-0">
+                <span className="bg-[#FF4B2B]/15 text-[#FF4B2B] text-[9px] font-black uppercase tracking-widest px-2 py-0.5 rounded-full border border-[#FF4B2B]/30 shrink-0">
                   {entity}
                 </span>
               )}
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] text-zinc-400 font-medium truncate">
-              {post.author && <span className="font-semibold text-zinc-300">@{post.author}</span>}
-              {post.author && <span className="text-zinc-600">•</span>}
-              <span className="font-mono text-zinc-400">{timeAgo(post.timestamp)}</span>
-              {post.domain && <span className="text-zinc-600">•</span>}
-              {post.domain && <span className="truncate max-w-[8rem] text-zinc-500">{post.domain}</span>}
+            <div className="flex items-center gap-1.5 text-[11px] text-[#8C857A] font-medium truncate">
+              {post.author && (
+                <span className="font-semibold text-[#F2EDE4] flex items-center gap-1">
+                  @{post.author}
+                  <Image
+                    src="/brand/badges/static/badge-verified.svg"
+                    alt="Verified"
+                    width={14}
+                    height={14}
+                    className="w-3.5 h-3.5 inline-block shrink-0"
+                    title="Verified Creator"
+                  />
+                </span>
+              )}
+              {post.author && <span className="text-[#8C857A]/60">•</span>}
+              <span className="font-mono text-[#8C857A]">{timeAgo(post.timestamp)}</span>
+              {post.domain && <span className="text-[#8C857A]/60">•</span>}
+              {post.domain && <span className="truncate max-w-[8rem] text-[#8C857A]/80">{post.domain}</span>}
             </div>
           </div>
         </div>
 
-        {/* DOOM Score Pill + External Link */}
+        {/* External Link */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center gap-1 bg-red-500/10 border border-red-500/25 px-2.5 py-1 rounded-full text-[10px] font-black text-red-400 shadow-sm" title="CultPop DOOM Score Index">
-            <span>💀</span>
-            <span>{doomScore}% DOOM</span>
-          </div>
-
           <a
             href={post.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="p-2 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-400 hover:text-white transition-all"
+            className="p-2 rounded-full bg-white/5 hover:bg-white/10 border border-[#3A332B] text-[#8C857A] hover:text-[#F2EDE4] transition-all"
             title="Open original link"
           >
             <ExternalLink className="w-3.5 h-3.5" />
@@ -158,14 +170,14 @@ export function FeedCard({ post }: { post: SutraPost }) {
         href={post.url}
         target="_blank"
         rel="noopener noreferrer"
-        className="block text-sm sm:text-base leading-relaxed text-zinc-200 hover:text-white transition-colors mb-4 font-normal tracking-wide"
+        className="block text-sm sm:text-base leading-relaxed text-[#F2EDE4]/90 hover:text-[#F2EDE4] transition-colors mb-4 font-normal tracking-wide"
       >
         {post.content}
       </a>
 
       {/* YouTube Video Embed */}
       {post.source === 'youtube' && (
-        <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/10 mb-4 bg-black shadow-2xl">
+        <div className="relative aspect-video w-full rounded-2xl overflow-hidden border border-[#3A332B] mb-4 bg-black shadow-2xl">
           {post.videoId ? (
             <iframe
               src={`https://www.youtube.com/embed/${post.videoId}?autoplay=0&rel=0`}
@@ -191,7 +203,7 @@ export function FeedCard({ post }: { post: SutraPost }) {
       {/* DeviantArt Image Embed */}
       {post.source === 'deviantart' && (
         <div
-          className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/10 mb-4 bg-black/60 cursor-pointer group/img shadow-2xl"
+          className="relative aspect-video w-full rounded-2xl overflow-hidden border border-[#3A332B] mb-4 bg-black/60 cursor-pointer group/img shadow-2xl"
           onClick={() => window.open(post.url, '_blank')}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -207,7 +219,7 @@ export function FeedCard({ post }: { post: SutraPost }) {
       {/* Dynamic Image Preview */}
       {post.source !== 'youtube' && post.source !== 'deviantart' && post.image && (
         <div
-          className="relative aspect-video w-full rounded-2xl overflow-hidden border border-white/10 mb-4 bg-zinc-950/60 cursor-pointer group/img shadow-2xl"
+          className="relative aspect-video w-full rounded-2xl overflow-hidden border border-[#3A332B] mb-4 bg-zinc-950/60 cursor-pointer group/img shadow-2xl"
           onClick={() => window.open(post.url, '_blank')}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -226,7 +238,7 @@ export function FeedCard({ post }: { post: SutraPost }) {
           {post.tags.map((tag) => (
             <span
               key={tag}
-              className="px-2.5 py-0.5 rounded-full bg-zinc-900 border border-white/10 text-[10px] font-extrabold text-zinc-400 hover:text-[#E8FF00] hover:border-[#E8FF00]/30 transition-colors cursor-default"
+              className="px-2.5 py-0.5 rounded-full bg-[#0B0A09] border border-[#3A332B] text-[10px] font-extrabold text-[#8C857A] hover:text-[#FF4B2B] hover:border-[#FF4B2B]/40 transition-colors cursor-default"
             >
               #{tag}
             </span>
@@ -235,14 +247,14 @@ export function FeedCard({ post }: { post: SutraPost }) {
       )}
 
       {/* Action Bar (Twitter/X + Letterboxd hybrid) */}
-      <div className="flex items-center justify-between border-t border-white/10 pt-3 text-xs text-zinc-400 font-semibold">
+      <div className="flex items-center justify-between border-t border-[#3A332B] pt-3 text-xs text-[#8C857A] font-semibold">
         <div className="flex items-center gap-5 sm:gap-6">
           {/* Reply / Comment */}
           <a
             href={post.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-zinc-400 hover:text-sky-400 transition-colors cursor-pointer group"
+            className="flex items-center gap-1.5 text-[#8C857A] hover:text-[#FF4B2B] transition-colors cursor-pointer group"
           >
             <MessageCircle className="w-4 h-4 group-hover:scale-110 transition-transform" />
             <span className="text-[11px] font-bold">12</span>
@@ -265,7 +277,7 @@ export function FeedCard({ post }: { post: SutraPost }) {
           <button
             onClick={handleLikeToggle}
             className={`flex items-center gap-1.5 transition-colors cursor-pointer group ${
-              liked ? 'text-pink-500' : 'hover:text-pink-400'
+              liked ? 'text-[#FF4B2B]' : 'hover:text-[#FF4B2B]'
             }`}
           >
             <span className={`text-sm ${liked ? 'scale-125' : 'group-hover:scale-110'} transition-transform`}>
@@ -278,7 +290,7 @@ export function FeedCard({ post }: { post: SutraPost }) {
           <button
             onClick={() => setBookmarked(!bookmarked)}
             className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
-              bookmarked ? 'text-[#E8FF00]' : 'hover:text-[#E8FF00]'
+              bookmarked ? 'text-[#FF4B2B]' : 'hover:text-[#FF4B2B]'
             }`}
           >
             <Bookmark className={`w-4 h-4 ${bookmarked ? 'fill-current' : ''}`} strokeWidth={bookmarked ? 0 : 1.75} />
@@ -288,7 +300,7 @@ export function FeedCard({ post }: { post: SutraPost }) {
         {/* Share Link */}
         <button
           onClick={handleShare}
-          className="flex items-center gap-1.5 text-zinc-400 hover:text-white transition-colors cursor-pointer"
+          className="flex items-center gap-1.5 text-[#8C857A] hover:text-[#F2EDE4] transition-colors cursor-pointer"
         >
           <Share2 className="w-4 h-4" />
           <span className="text-[11px] font-bold">{copied ? 'Copied!' : 'Share'}</span>

@@ -293,11 +293,11 @@ export function FranchiseEcosystem({
     <section className="w-full space-y-5 pt-8 border-t border-white/10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-[#E8FF00]/10 border border-[#E8FF00]/20 text-[#E8FF00]">
+          <div className="p-2.5 rounded-xl bg-[#FF4B2B]/10 border border-[#FF4B2B]/20 text-[#FF4B2B]">
             <Layers size={20} />
           </div>
           <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#E8FF00] flex items-center gap-1">
+            <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] flex items-center gap-1">
               <Sparkles size={11} /> Cross-Media Franchise Ecosystem
             </span>
             <h3 className="text-lg sm:text-xl font-extrabold text-white">Related Adaptations & Universes</h3>
@@ -306,7 +306,7 @@ export function FranchiseEcosystem({
 
         <Link
           href={`/search?q=${encodeURIComponent(title.split(':')[0])}`}
-          className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#E8FF00] transition-colors"
+          className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#FF4B2B] transition-colors"
         >
           Explore All Media <ArrowRight size={12} />
         </Link>

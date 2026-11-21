@@ -90,7 +90,7 @@ export function VideoPlayer({ src, title, onClose, onChangeSource }: VideoPlayer
         <div className="flex items-center gap-2">
           <button
             onClick={onChangeSource}
-            className="text-xs text-white/40 hover:text-[#E8FF00] transition-colors px-2 py-1 border border-white/10 hover:border-[#E8FF00]/40"
+            className="text-xs text-white/40 hover:text-[#FF4B2B] transition-colors px-2 py-1 border border-white/10 hover:border-[#FF4B2B]/40"
           >
             Change Source
           </button>
@@ -109,7 +109,7 @@ export function VideoPlayer({ src, title, onClose, onChangeSource }: VideoPlayer
       <div className="relative w-full aspect-video bg-black">
         {loading && !error && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 z-10">
-            <div className="w-8 h-8 border-2 border-[#E8FF00]/30 border-t-[#E8FF00] rounded-full animate-spin" />
+            <div className="w-8 h-8 border-2 border-[#FF4B2B]/30 border-t-[#FF4B2B] rounded-full animate-spin" />
             <span className="text-white/30 text-xs">Loading stream…</span>
           </div>
         )}
@@ -125,7 +125,7 @@ export function VideoPlayer({ src, title, onClose, onChangeSource }: VideoPlayer
             </div>
             <button
               onClick={onChangeSource}
-              className="px-4 py-2 border border-[#E8FF00]/40 text-[#E8FF00] text-sm hover:bg-[#E8FF00]/10 transition-colors"
+              className="px-4 py-2 border border-[#FF4B2B]/40 text-[#FF4B2B] text-sm hover:bg-[#FF4B2B]/10 transition-colors"
             >
               Try Different Source
             </button>

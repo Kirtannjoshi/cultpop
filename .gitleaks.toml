@@ -1,0 +1,22 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Ignore build output, temporary archives, local certificates, and environment files"
+paths = [
+    '''node_modules''',
+    '''\.next''',
+    '''src-tauri/target''',
+    '''target''',
+    '''temp_hive''',
+    '''temp_sutra''',
+    '''frontend/certificates''',
+    '''client_secret_.*\.json''',
+    '''\.env(\..*)?$''',
+    '''gitleaks-report\.json''',
+]
+stopwords = [
+    "37i9dQZEVXbMDoHDwVN2tF",
+    "37i9dQZEVXbLZ52XmnySJg",
+    "37i9dQZEVXbLiRSasKsNU9",
+]

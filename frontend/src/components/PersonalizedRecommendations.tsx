@@ -165,8 +165,8 @@ export function PersonalizedRecommendations() {
   if (!hasFeeds) {
     return (
       <div className="max-w-6xl mx-auto px-6 lg:px-12 py-8 animate-fadeIn">
-        <div className="bg-gradient-to-r from-[#E8FF00]/5 to-transparent border border-white/5 rounded-xl p-8 text-center space-y-3">
-          <span className="text-[10px] font-bold text-[#E8FF00] uppercase tracking-widest block">Curate your feeds</span>
+        <div className="bg-gradient-to-r from-[#FF4B2B]/5 to-transparent border border-white/5 rounded-xl p-8 text-center space-y-3">
+          <span className="text-[10px] font-bold text-[#FF4B2B] uppercase tracking-widest block">Curate your feeds</span>
           <h3 className="text-lg font-bold text-white">Your Feed is Empty</h3>
           <p className="text-sm text-gray-400 max-w-md mx-auto leading-normal">
             Start watchlisting movies, logging watch diaries, and following actors to generate dynamic recommendations.
@@ -182,9 +182,9 @@ export function PersonalizedRecommendations() {
       {genreRecommendations.length > 0 && (
         <div className="max-w-6xl mx-auto px-6 lg:px-12 py-4 space-y-4 animate-fadeIn">
           <div className="flex flex-col gap-0.5 border-b border-white/5 pb-2">
-            <span className="text-[9px] font-black text-[#E8FF00] uppercase tracking-widest">Matched Genre Feed</span>
+            <span className="text-[9px] font-black text-[#FF4B2B] uppercase tracking-widest">Matched Genre Feed</span>
             <h2 className="text-lg font-bold text-white">
-              🌿 More <span className="text-[#E8FF00] font-black">{genreName}</span> Cinema <span className="text-white/40 font-medium">like {baseMovieTitle}</span>
+              🌿 More <span className="text-[#FF4B2B] font-black">{genreName}</span> Cinema <span className="text-white/40 font-medium">like {baseMovieTitle}</span>
             </h2>
           </div>
 
@@ -210,7 +210,7 @@ export function PersonalizedRecommendations() {
                   )}
                 </div>
                 <div className="space-y-0.5 px-0.5">
-                  <h3 className="text-xs font-bold text-white group-hover:text-[#E8FF00] transition-colors leading-tight line-clamp-1">{movie.title}</h3>
+                  <h3 className="text-xs font-bold text-white group-hover:text-[#FF4B2B] transition-colors leading-tight line-clamp-1">{movie.title}</h3>
                   {movie.vote_average !== undefined && (
                     <span className="text-[9px] text-gray-500 font-semibold">★ {movie.vote_average.toFixed(1)}</span>
                   )}
@@ -225,9 +225,9 @@ export function PersonalizedRecommendations() {
       {actorFeeds.map((feed) => (
         <div key={feed.actorName} className="max-w-6xl mx-auto px-6 lg:px-12 py-4 space-y-4 animate-fadeIn">
           <div className="flex flex-col gap-0.5 border-b border-white/5 pb-2">
-            <span className="text-[9px] font-black text-[#E8FF00] uppercase tracking-widest">Followed Creator Shelf</span>
+            <span className="text-[9px] font-black text-[#FF4B2B] uppercase tracking-widest">Followed Creator Shelf</span>
             <h2 className="text-lg font-bold text-white">
-              ⭐ Starring <span className="text-[#E8FF00] font-black">{feed.actorName}</span>
+              ⭐ Starring <span className="text-[#FF4B2B] font-black">{feed.actorName}</span>
             </h2>
           </div>
 
@@ -253,7 +253,7 @@ export function PersonalizedRecommendations() {
                   )}
                 </div>
                 <div className="space-y-0.5 px-0.5">
-                  <h3 className="text-xs font-bold text-white group-hover:text-[#E8FF00] transition-colors leading-tight line-clamp-1">{movie.title}</h3>
+                  <h3 className="text-xs font-bold text-white group-hover:text-[#FF4B2B] transition-colors leading-tight line-clamp-1">{movie.title}</h3>
                   {movie.character && (
                     <span className="text-[9px] text-gray-500 block truncate">as {movie.character}</span>
                   )}

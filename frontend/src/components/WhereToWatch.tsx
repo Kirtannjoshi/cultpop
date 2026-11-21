@@ -60,7 +60,7 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, releas
                             if (fallback) fallback.classList.remove('hidden');
                         }}
                     />
-                    <div className="absolute inset-0 hidden flex items-center justify-center font-black text-[10px] text-[#E8FF00] uppercase bg-black/40 rounded">
+                    <div className="absolute inset-0 hidden flex items-center justify-center font-black text-[10px] text-[#FF4B2B] uppercase bg-black/40 rounded">
                         {name.slice(0, 3)}
                     </div>
                 </div>
@@ -161,14 +161,14 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, releas
         <div className="bg-[#181818] rounded-xl p-4 sm:p-5 border border-white/5 space-y-5 shadow-xl relative overflow-hidden group">
             <div className="flex flex-wrap items-center justify-between gap-2 relative z-10">
                 <h3 className="text-sm font-bold text-white flex items-center gap-1.5 flex-shrink-0">
-                    <MonitorPlay className="w-4 h-4 text-[#E8FF00]" />
+                    <MonitorPlay className="w-4 h-4 text-[#FF4B2B]" />
                     <span>Where to Watch</span>
                 </h3>
                 <div className="relative flex-shrink-0">
                     <select
                         value={country}
                         onChange={(e) => setCountry(e.target.value)}
-                        className="bg-[#222222] border border-white/10 rounded-md px-2.5 py-1 text-xs font-medium text-gray-200 outline-none cursor-pointer hover:border-[#E8FF00]/50 transition-colors appearance-none pr-7 max-w-[130px] truncate"
+                        className="bg-[#222222] border border-white/10 rounded-md px-2.5 py-1 text-xs font-medium text-gray-200 outline-none cursor-pointer hover:border-[#FF4B2B]/50 transition-colors appearance-none pr-7 max-w-[130px] truncate"
                     >
                         {countries.map((c) => (
                             <option key={c.code} value={c.code} className="bg-[#181818] text-white">
@@ -208,7 +208,7 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, releas
                     </div>
                 ) : isActiveInTheaters ? (
                     <div className="bg-yellow-500/5 border border-yellow-500/10 rounded-lg p-3.5 text-center space-y-2.5">
-                        <span className="text-[10px] font-bold text-[#E8FF00] uppercase tracking-wider block">
+                        <span className="text-[10px] font-bold text-[#FF4B2B] uppercase tracking-wider block">
                             🎟️ Currently In Theaters (India)
                         </span>
                         <p className="text-[10px] text-gray-400 leading-normal">
@@ -295,12 +295,12 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, releas
                     ) : (
                         <div className="text-center text-gray-500 text-[11px] py-4">
                             <p>No {activeTab} options found.</p>
-                            <a href={justWatchUrl} target="_blank" className="text-[#E8FF00] hover:underline mt-1">Check JustWatch</a>
+                            <a href={justWatchUrl} target="_blank" className="text-[#FF4B2B] hover:underline mt-1">Check JustWatch</a>
                         </div>
                     )
                 ) : (
                     <div className="bg-yellow-500/5 border border-yellow-500/10 rounded-lg p-3.5 text-center space-y-2.5">
-                        <span className="text-[10px] font-bold text-[#E8FF00] uppercase tracking-wider block">
+                        <span className="text-[10px] font-bold text-[#FF4B2B] uppercase tracking-wider block">
                             {isTv
                                 ? '📺 Not Available Here'
                                 : isRecentRelease
@@ -366,7 +366,7 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, releas
                                     }
                                     target="_blank"
                                     rel="noopener noreferrer"
-                                    className="w-full justify-center inline-flex items-center gap-1.5 py-2.5 px-3 bg-[#E8FF00] text-black font-black text-xs uppercase rounded-md hover:bg-[#E8FF00]/90 transition-all shadow-md font-sans tracking-wider cursor-pointer"
+                                    className="w-full justify-center inline-flex items-center gap-1.5 py-2.5 px-3 bg-[#FF4B2B] text-black font-black text-xs uppercase rounded-md hover:bg-[#FF4B2B]/90 transition-all shadow-md font-sans tracking-wider cursor-pointer"
                                 >
                                     {country === 'US' ? 'Buy Tickets on Fandango ↗' : 'Find Local Movie Tickets ↗'}
                                 </a>
@@ -435,7 +435,7 @@ export default function WhereToWatch({ title, year, imdbId, isTv = false, releas
                 href={justWatchUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="w-full bg-[#E8FF00] text-black hover:bg-[#E8FF00]/90 font-bold flex items-center justify-center gap-2 rounded py-2.5 text-xs transition-transform hover:scale-[1.01] relative z-10 uppercase tracking-wider"
+                className="w-full bg-[#FF4B2B] text-black hover:bg-[#FF4B2B]/90 font-bold flex items-center justify-center gap-2 rounded py-2.5 text-xs transition-transform hover:scale-[1.01] relative z-10 uppercase tracking-wider"
             >
                 <Search className="w-3.5 h-3.5" />
                 Check Availability

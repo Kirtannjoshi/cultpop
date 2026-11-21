@@ -154,7 +154,7 @@ export default function PersonPage() {
     return (
       <div className="min-h-screen bg-[#111111] flex flex-col items-center justify-center text-center space-y-4">
         <p className="text-gray-400">Failed to load artist information.</p>
-        <Link href="/" className="text-sm text-[#E8FF00] hover:underline">Go Home</Link>
+        <Link href="/" className="text-sm text-[#FF4B2B] hover:underline">Go Home</Link>
       </div>
     );
   }
@@ -357,7 +357,7 @@ export default function PersonPage() {
                     )}
                   </div>
                   <div className="space-y-1 px-0.5">
-                    <h3 className="text-xs font-bold text-white leading-tight line-clamp-1 group-hover:text-[#E8FF00] transition-colors">{m.title}</h3>
+                    <h3 className="text-xs font-bold text-white leading-tight line-clamp-1 group-hover:text-[#FF4B2B] transition-colors">{m.title}</h3>
                     {m.character && (
                       <span className="text-[10px] text-gray-500 line-clamp-1">as {m.character}</span>
                     )}

@@ -1,22 +1,29 @@
-<svg viewBox="0 0 120 120" width="120" height="120" xmlns="http://www.w3.org/2000/svg">
-  <!-- Rounded square bg -->
-  <rect width="120" height="120" rx="26" fill="#111111"/>
-  <!-- Outer circle -->
-  <circle cx="60" cy="60" r="50" fill="none" stroke="#E8FF00" stroke-width="4"/>
-  <!-- Film notches top -->
-  <rect x="38" y="10" width="10" height="7" rx="2" fill="#111111" stroke="#E8FF00" stroke-width="2"/>
-  <rect x="72" y="10" width="10" height="7" rx="2" fill="#111111" stroke="#E8FF00" stroke-width="2"/>
-  <!-- Film notches bottom -->
-  <rect x="38" y="103" width="10" height="7" rx="2" fill="#111111" stroke="#E8FF00" stroke-width="2"/>
-  <rect x="72" y="103" width="10" height="7" rx="2" fill="#111111" stroke="#E8FF00" stroke-width="2"/>
-  <!-- Popcorn puffs -->
-  <circle cx="60" cy="46" r="13" fill="#E8FF00"/>
-  <circle cx="44" cy="57" r="11" fill="#E8FF00"/>
-  <circle cx="76" cy="57" r="11" fill="#E8FF00"/>
-  <!-- Box -->
-  <path d="M35 66 L39 92 L81 92 L85 66 Z" fill="#E8FF00"/>
-  <!-- Box stripes -->
-  <line x1="50" y1="66" x2="48" y2="92" stroke="#111111" stroke-width="3.5"/>
-  <line x1="60" y1="66" x2="60" y2="92" stroke="#111111" stroke-width="3.5"/>
-  <line x1="70" y1="66" x2="72" y2="92" stroke="#111111" stroke-width="3.5"/>
+<svg viewBox="0 0 120 120" width="120" height="120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Rounded Squircle Background -->
+  <rect width="120" height="120" rx="28" fill="#0E0D12" />
+  <rect width="118" height="118" x="1" y="1" rx="27" stroke="#221F2D" stroke-width="2" />
+  
+  <!-- Outer C-Ring (groove) -->
+  <path
+    d="M 85 36 A 37 37 0 1 0 85 84"
+    stroke="#FFD23F"
+    stroke-width="13"
+    stroke-linecap="round"
+  />
+  <!-- Spindle / Center vinyl ring -->
+  <circle
+    cx="60"
+    cy="60"
+    r="10"
+    stroke="#FFD23F"
+    stroke-width="4"
+    stroke-opacity="0.35"
+  />
+  <!-- Solid Log Dot in the gap -->
+  <circle
+    cx="87"
+    cy="60"
+    r="8.5"
+    fill="#FFD23F"
+  />
 </svg>
