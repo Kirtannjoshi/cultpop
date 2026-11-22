@@ -1363,7 +1363,11 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         {activeDetailTab === 'feed' ? (
           <SutraFeed movie={movie} />
         ) : (
-          <MovieSoundtrack movieTitle={movie.title} />
+          <MovieSoundtrack
+            movieId={movie.id}
+            movieTitle={movie.title}
+            releaseYear={movie.release_date ? movie.release_date.slice(0, 4) : undefined}
+          />
         )}
 
         {/* Cross-Media Ecosystem & Adaptations */}

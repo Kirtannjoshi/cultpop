@@ -1,157 +1,192 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import AlbumDetailView from './AlbumDetailView';
-import { VideoPlayer } from './VideoPlayer';
-import { Video, ExternalLink, Play, Disc } from 'lucide-react';
+import Image from 'next/image';
+import { Disc, ExternalLink, Music2 } from 'lucide-react';
 
 interface SoundtrackPayload {
-  collectionId: number;
-  albumName: string;
-  artistName: string;
-  artworkUrl: string;
-  collectionViewUrl: string;
-  spotifyUrl: string;
-  spotifyUri: string | null;
-  youtubeVideoId: string | null;
-  youtubeTitle: string | null;
-  youtubeSearchUrl: string;
-  tracks: any[];
+  found: boolean;
+  soundtrack: {
+    albumName: string;
+    artistName: string;
+    coverUrl: string | null;
+    source: 'spotify' | 'itunes';
+    spotifyUrl?: string | null;
+    itunesUrl?: string | null;
+    embedUrl?: string | null;
+    releaseDate?: string | null;
+  } | null;
 }
 
-export default function MovieSoundtrack({ movieTitle }: { movieTitle: string }) {
-  const [collectionId, setCollectionId] = useState<number | null>(null);
-  const [soundtrackData, setSoundtrackData] = useState<SoundtrackPayload | null>(null);
+interface MovieSoundtrackProps {
+  movieId?: number | string;
+  movieTitle: string;
+  releaseYear?: number | string | null;
+}
+
+export function MovieSoundtrack({ movieId, movieTitle, releaseYear }: MovieSoundtrackProps) {
+  const [data, setData] = useState<SoundtrackPayload | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [showVideoPlayer, setShowVideoPlayer] = useState(false);
+  const [coverError, setCoverError] = useState(false);
+  const [showEmbed, setShowEmbed] = useState(true);
 
   useEffect(() => {
-    async function fetchSoundtrack() {
+    let isCancelled = false;
+
+    async function loadSoundtrack() {
+      if (!movieTitle && !movieId) {
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
-      setError(null);
       try {
-        const res = await fetch(`/api/movies/${encodeURIComponent(movieTitle)}/soundtrack`);
+        const idParam = movieId ? String(movieId) : encodeURIComponent(movieTitle);
+        const queryParams = new URLSearchParams();
+        if (movieTitle) queryParams.set('title', movieTitle);
+        if (releaseYear) queryParams.set('year', String(releaseYear));
+
+        const res = await fetch(`/api/movies/${idParam}/soundtrack?${queryParams.toString()}`);
         if (res.ok) {
-          const json = await res.json();
-          if (json.collectionId) {
-            setCollectionId(json.collectionId);
-            setSoundtrackData(json);
-          } else {
-            setError('No soundtrack information found.');
+          const json: SoundtrackPayload = await res.json();
+          if (!isCancelled) {
+            setData(json);
           }
         } else {
-          setError('No soundtrack information found.');
+          if (!isCancelled) setData({ found: false, soundtrack: null });
         }
-      } catch (err) {
-        setError('Failed to load soundtrack.');
+      } catch {
+        if (!isCancelled) setData({ found: false, soundtrack: null });
       } finally {
-        setLoading(false);
+        if (!isCancelled) setLoading(false);
       }
     }
-    if (movieTitle) {
-      fetchSoundtrack();
-    }
-  }, [movieTitle]);
 
+    loadSoundtrack();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [movieId, movieTitle, releaseYear]);
+
+  // While loading, display a subtle minimal skeleton
   if (loading) {
     return (
-      <div className="w-full max-w-4xl p-6 bg-zinc-900/40 border border-white/5 rounded-2xl animate-pulse space-y-4">
-        <div className="h-4 bg-white/10 rounded w-1/3" />
-        <div className="flex gap-4">
-          <div className="w-32 h-32 bg-white/10 rounded-xl" />
-          <div className="flex-1 space-y-2">
-            <div className="h-6 bg-white/10 rounded w-2/3" />
-            <div className="h-4 bg-white/10 rounded w-1/2" />
-          </div>
+      <div className="w-full max-w-2xl p-4 bg-white/5 border border-white/10 rounded-2xl animate-pulse flex items-center gap-4 my-6">
+        <div className="w-16 h-16 bg-white/10 rounded-xl shrink-0" />
+        <div className="flex-1 space-y-2">
+          <div className="h-4 bg-white/10 rounded w-1/3" />
+          <div className="h-3 bg-white/5 rounded w-1/4" />
         </div>
       </div>
     );
   }
 
-  if (error || !collectionId) {
-    return (
-      <div className="p-8 text-center space-y-4 bg-zinc-900/20 border border-white/5 rounded-2xl">
-        <p className="text-sm text-zinc-400">{error || 'No soundtrack available.'}</p>
-        <div className="flex flex-wrap items-center justify-center gap-3">
-          <a
-            href={`https://open.spotify.com/search/${encodeURIComponent(movieTitle + ' soundtrack')}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs text-white border border-white/10 transition-colors"
-          >
-            Search on Spotify <ExternalLink size={12} />
-          </a>
-          <a
-            href={`https://www.youtube.com/results?search_query=${encodeURIComponent(movieTitle + ' soundtrack official audio')}`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-xs text-white border border-white/10 transition-colors"
-          >
-            Search on YouTube <ExternalLink size={12} />
-          </a>
-        </div>
-      </div>
-    );
+  // If title similarity or release year check failed, show nothing!
+  if (!data || !data.found || !data.soundtrack) {
+    return null;
   }
+
+  const ost = data.soundtrack;
+  const isSpotify = ost.source === 'spotify';
+  const outLink = ost.spotifyUrl || ost.itunesUrl;
+  const releaseYearDisplay = ost.releaseDate ? ost.releaseDate.slice(0, 4) : null;
 
   return (
-    <div className="space-y-6">
-      {/* Multi-Source Header Toolbar */}
-      {soundtrackData && (
-        <div className="bg-zinc-900/50 border border-white/10 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-[#FF4B2B]/10 border border-[#FF4B2B]/20 text-[#FF4B2B]">
-              <Disc size={20} />
-            </div>
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B]">Multi-Source Soundtrack Fusion</span>
-              <h4 className="text-sm font-bold text-white mt-0.5">{soundtrackData.albumName}</h4>
-              <p className="text-xs text-zinc-400">{soundtrackData.artistName}</p>
-            </div>
+    <section className="w-full max-w-2xl my-6 space-y-3">
+      {/* Small Section Header */}
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-2">
+          <div className="p-1 rounded-lg bg-[#FF4B2B]/15 text-[#FF4B2B]">
+            <Disc size={14} />
+          </div>
+          <h3 className="text-xs font-black uppercase tracking-wider text-[#F2EDE4]">
+            Official Soundtrack
+          </h3>
+          {releaseYearDisplay && (
+            <span className="text-[10px] text-[#8C857A] font-mono">({releaseYearDisplay})</span>
+          )}
+        </div>
+
+        {isSpotify && (
+          <span className="text-[10px] font-bold text-[#1ED760] bg-[#1ED760]/10 px-2 py-0.5 rounded-full border border-[#1ED760]/20">
+            Spotify
+          </span>
+        )}
+        {!isSpotify && (
+          <span className="text-[10px] font-bold text-[#FA2D48] bg-[#FA2D48]/10 px-2 py-0.5 rounded-full border border-[#FA2D48]/20">
+            Apple Music
+          </span>
+        )}
+      </div>
+
+      {/* Small Soundtrack Card */}
+      <div className="bg-white/5 border border-white/10 rounded-2xl p-3.5 sm:p-4 backdrop-blur-xl shadow-lg flex flex-col gap-3">
+        <div className="flex items-center gap-3.5">
+          {/* Cover Art with Error Fallback */}
+          <div className="relative w-14 h-14 sm:w-16 sm:h-16 rounded-xl overflow-hidden bg-[#181512] border border-white/10 shrink-0 shadow-sm">
+            {ost.coverUrl && !coverError ? (
+              <Image
+                src={ost.coverUrl}
+                alt={ost.albumName}
+                width={80}
+                height={80}
+                className="w-full h-full object-cover"
+                onError={() => setCoverError(true)}
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-[#1E1B17] to-[#0B0A09] text-[#8C857A]">
+                <Music2 size={20} />
+              </div>
+            )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {soundtrackData.youtubeVideoId && (
-              <button
-                onClick={() => setShowVideoPlayer(!showVideoPlayer)}
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-red-600/20 hover:bg-red-600/30 text-red-400 border border-red-500/30 text-xs font-bold transition-all cursor-pointer"
-              >
-                <Video size={14} />
-                {showVideoPlayer ? 'Close OST Video' : 'Watch OST Video'}
-              </button>
-            )}
-
-            {soundtrackData.spotifyUrl && (
-              <a
-                href={soundtrackData.spotifyUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#1DB954]/10 hover:bg-[#1DB954]/20 text-[#1DB954] border border-[#1DB954]/30 text-xs font-bold transition-all cursor-pointer"
-              >
-                Spotify <ExternalLink size={12} />
-              </a>
-            )}
+          {/* Title & Artist */}
+          <div className="min-w-0 flex-1">
+            <h4 className="text-xs sm:text-sm font-bold text-[#F2EDE4] truncate" title={ost.albumName}>
+              {ost.albumName}
+            </h4>
+            <p className="text-[11px] text-[#8C857A] truncate mt-0.5" title={ost.artistName}>
+              {ost.artistName}
+            </p>
           </div>
-        </div>
-      )}
 
-      {/* Embedded Video Player */}
-      {showVideoPlayer && soundtrackData?.youtubeVideoId && (
-        <div className="rounded-2xl overflow-hidden shadow-2xl border border-white/10 animate-fadeIn">
-          <VideoPlayer
-            src={`https://www.youtube.com/watch?v=${soundtrackData.youtubeVideoId}`}
-            title={soundtrackData.youtubeTitle || `${movieTitle} Soundtrack`}
-            onClose={() => setShowVideoPlayer(false)}
-            onChangeSource={() => {
-              window.open(soundtrackData.youtubeSearchUrl, '_blank');
-            }}
-          />
+          {/* External Link Out Button */}
+          {outLink && (
+            <a
+              href={outLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer ${
+                isSpotify
+                  ? 'bg-[#1ED760]/15 hover:bg-[#1ED760]/25 text-[#1ED760] border border-[#1ED760]/30'
+                  : 'bg-[#FA2D48]/15 hover:bg-[#FA2D48]/25 text-[#FA2D48] border border-[#FA2D48]/30'
+              }`}
+            >
+              <span>{isSpotify ? 'Spotify' : 'Apple Music'}</span>
+              <ExternalLink size={12} />
+            </a>
+          )}
         </div>
-      )}
 
-      <AlbumDetailView albumId={collectionId.toString()} isEmbed={true} />
-    </div>
+        {/* Compact Embed Widget if available (No Playback SDK) */}
+        {ost.embedUrl && showEmbed && (
+          <div className="mt-1 pt-3 border-t border-white/5">
+            <iframe
+              src={ost.embedUrl}
+              width="100%"
+              height="80"
+              frameBorder="0"
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+              className="rounded-xl overflow-hidden bg-black/40"
+              title={`${ost.albumName} Player`}
+            />
+          </div>
+        )}
+      </div>
+    </section>
   );
 }
 
+export default MovieSoundtrack;
