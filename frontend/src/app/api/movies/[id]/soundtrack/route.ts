@@ -33,7 +33,7 @@ function normalizeTitle(raw: string): string {
     .trim();
 }
 
-export function isTitleMatch(movieTitle: string, albumTitle: string): boolean {
+function isTitleMatch(movieTitle: string, albumTitle: string): boolean {
   const normMovie = normalizeTitle(movieTitle);
   const normAlbum = normalizeTitle(albumTitle);
 
@@ -56,7 +56,7 @@ export function isTitleMatch(movieTitle: string, albumTitle: string): boolean {
   return ratio >= 0.75;
 }
 
-export function isYearMatch(
+function isYearMatch(
   movieYear?: number | string | null,
   albumDate?: string | null
 ): boolean {

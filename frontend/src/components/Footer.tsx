@@ -21,26 +21,27 @@ export function Footer() {
   };
 
   return (
-    <footer className="w-full bg-transparent border-t border-white/5 text-[#8C857A] mt-auto">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 pb-20 md:pb-5">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-[11px]">
+    <footer className="w-full bg-transparent border-t border-[var(--border-subtle)] text-[var(--text-muted)] mt-auto">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-20 md:pb-6">
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-1.5">
             <span>© {new Date().getFullYear()} CultPop</span>
             <button
+              type="button"
               onClick={handleSecretAdminTrigger}
-              className="text-[#8C857A]/20 hover:text-[#FF4B2B] transition-colors cursor-default select-none"
+              className="text-[var(--text-muted)]/30 hover:text-[var(--accent)] transition-colors duration-150 cursor-default select-none"
               aria-label="Emblem"
             >
               ·
             </button>
           </div>
 
-          <div className="flex items-center gap-3 text-[11px] text-[#8C857A]/60">
-            <Link href="/terms" className="hover:text-[#F2EDE4]/80 transition-colors">
+          <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+            <Link href="/terms" className="hover:text-[var(--text-primary)] transition-colors duration-150">
               Terms
             </Link>
-            <span className="text-[#3A332B]">·</span>
-            <Link href="/privacy" className="hover:text-[#F2EDE4]/80 transition-colors">
+            <span className="text-[var(--border)]">·</span>
+            <Link href="/privacy" className="hover:text-[var(--text-primary)] transition-colors duration-150">
               Privacy
             </Link>
           </div>

@@ -27,7 +27,7 @@ export interface CategoryTab {
 }
 
 export const CATEGORY_TABS: CategoryTab[] = [
-  { id: 'movies', label: 'Movies', href: '/movies', icon: Film, color: '#FF4B2B' },
+  { id: 'movies', label: 'Movies', href: '/', icon: Film, color: '#FF4B2B' },
   { id: 'music', label: 'Music', href: '/music', icon: Disc, color: '#1ED760' },
   { id: 'books', label: 'Books', href: '/books', icon: BookOpen, color: '#FB923C' },
   { id: 'games', label: 'Games', href: '/games', icon: Gamepad2, color: '#A855F7' },

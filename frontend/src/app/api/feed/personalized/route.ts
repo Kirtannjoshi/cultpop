@@ -19,8 +19,15 @@ export async function GET(req: NextRequest) {
     // We will attempt to fetch user preferences if token is provided.
     if (authHeader) {
       try {
-        // We'll mock the extraction here for speed, or we can use the backend `/api/auth/me`
-        const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
+        const isAbsolute = (url?: string) => !!(url && (url.startsWith('http://') || url.startsWith('https://')));
+        const apiUrl = isAbsolute(process.env.INTERNAL_API_URL)
+          ? process.env.INTERNAL_API_URL!
+          : isAbsolute(process.env.BACKEND_URL)
+          ? process.env.BACKEND_URL!
+          : isAbsolute(process.env.NEXT_PUBLIC_API_URL)
+          ? process.env.NEXT_PUBLIC_API_URL!
+          : 'http://localhost:5000';
+
         const meRes = await fetch(`${apiUrl}/api/auth/me`, {
           headers: { 'Authorization': authHeader }
         });

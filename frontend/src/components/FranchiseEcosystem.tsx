@@ -290,25 +290,26 @@ export function FranchiseEcosystem({
   if (ecosystemItems.length === 0) return null;
 
   return (
-    <section className="w-full space-y-5 pt-8 border-t border-white/10">
+    <section className="w-full space-y-5 pt-8 border-t border-[var(--border-subtle)]">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 rounded-xl bg-[#FF4B2B]/10 border border-[#FF4B2B]/20 text-[#FF4B2B]">
-            <Layers size={20} />
+          <div className="p-2.5 rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)]">
+            <Layers size={18} strokeWidth={1.5} />
           </div>
           <div>
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] flex items-center gap-1">
-              <Sparkles size={11} /> Cross-Media Franchise Ecosystem
+            <span className="text-xs font-medium text-[var(--text-muted)] block">
+              Cross-media franchise
             </span>
-            <h3 className="text-lg sm:text-xl font-extrabold text-white">Related Adaptations & Universes</h3>
+            <h3 className="text-lg sm:text-xl font-medium text-[var(--text-primary)] font-display">Related adaptations & universes</h3>
           </div>
         </div>
 
         <Link
           href={`/search?q=${encodeURIComponent(title.split(':')[0])}`}
-          className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-zinc-400 hover:text-[#FF4B2B] transition-colors"
+          className="flex items-center gap-1.5 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] transition-colors duration-150"
         >
-          Explore All Media <ArrowRight size={12} />
+          <span>Explore all media</span>
+          <ArrowRight size={14} strokeWidth={1.5} />
         </Link>
       </div>
 

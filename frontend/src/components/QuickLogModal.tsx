@@ -178,47 +178,48 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
       {/* Centering and scroll wrapper: bottom sheet drawer on mobile (<sm), centered modal on desktop (sm+) */}
       <div className="flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4 text-center">
         <div
-          className="relative w-full max-w-lg transform rounded-t-3xl sm:rounded-2xl bg-[#141210] border-t sm:border border-[#241F1A] p-5 sm:p-7 text-left shadow-2xl transition-all space-y-5 animate-slideUp sm:animate-fadeIn max-h-[90vh] overflow-y-auto"
+          className="relative w-full max-w-lg transform rounded-t-[20px] sm:rounded-[16px] bg-[var(--surface)] border-t sm:border border-[var(--border)] p-5 sm:p-7 text-left shadow-xl space-y-5 animate-slideUp sm:animate-fadeIn max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
-          {/* Mobile Sheet Handle (Ten Ten / Snapchat / Instagram drawer style) */}
-          <div className="w-10 h-1 bg-white/20 rounded-full mx-auto -mt-1 mb-2 sm:hidden" />
+          {/* Mobile Sheet Handle */}
+          <div className="w-10 h-1 bg-[var(--border)] rounded-full mx-auto -mt-1 mb-2 sm:hidden" />
           {/* Header / Media Snapshot */}
-          <div className="flex items-start justify-between gap-4 border-b border-[#241F1A] pb-4">
+          <div className="flex items-start justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
             <div className="flex items-center gap-3.5">
-              <div className="w-14 h-20 sm:w-16 sm:h-24 rounded-lg overflow-hidden bg-[#0B0A09] border border-[#241F1A] shrink-0 relative">
+              <div className="w-14 h-20 sm:w-16 sm:h-24 rounded-[8px] overflow-hidden bg-[var(--surface-deepest)] border border-[var(--border-subtle)] shrink-0 relative">
                 {item.posterUrl ? (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img src={item.posterUrl} alt={item.title} className="w-full h-full object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-[#FF4B2B]">
-                    <TypeIcon size={24} />
+                  <div className="w-full h-full flex items-center justify-center text-[var(--accent)]">
+                    <TypeIcon size={20} strokeWidth={1.5} />
                   </div>
                 )}
               </div>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#FF4B2B] bg-[#FF4B2B]/10 px-2 py-0.5 rounded border border-[#FF4B2B]/20">
+                  <span className="text-xs font-medium text-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 rounded-[4px]">
                     {typeLabel}
                   </span>
                   {item.releaseYear && (
-                    <span className="text-xs text-[#9E968B] font-mono">{item.releaseYear}</span>
+                    <span className="text-xs text-[var(--text-muted)] font-mono tabular-nums">{item.releaseYear}</span>
                   )}
                 </div>
-                <h3 className="text-base sm:text-lg font-bold text-[#F4EFEA] font-display mt-1 line-clamp-2 leading-tight">
+                <h3 className="text-base sm:text-lg font-medium text-[var(--text-primary)] font-display mt-1 line-clamp-2 leading-tight">
                   {item.title}
                 </h3>
                 {item.subtitle && (
-                  <p className="text-xs text-[#9E968B] line-clamp-1 mt-0.5">{item.subtitle}</p>
+                  <p className="text-xs text-[var(--text-secondary)] line-clamp-1 mt-0.5">{item.subtitle}</p>
                 )}
               </div>
             </div>
             <button
+              type="button"
               onClick={onClose}
-              className="p-1.5 rounded-lg text-[#9E968B] hover:text-[#F4EFEA] hover:bg-white/5 transition-colors cursor-pointer shrink-0"
+              className="p-1.5 rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors duration-150 cursor-pointer shrink-0"
               aria-label="Close"
             >
-              <X size={18} />
+              <X size={18} strokeWidth={1.5} />
             </button>
           </div>
 
@@ -230,13 +231,13 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
                 setIsLogged(!isLogged);
                 if (!isLogged && inBacklog) setInBacklog(false);
               }}
-              className={`py-2 px-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all border cursor-pointer ${
+              className={`h-9 px-2.5 rounded-[8px] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 border cursor-pointer ${
                 isLogged
-                  ? 'bg-[#FF4B2B] text-[#0B0A09] border-[#FF4B2B] font-bold shadow-md shadow-[#FF4B2B]/20'
-                  : 'bg-[#0B0A09] text-[#9E968B] border-[#241F1A] hover:text-[#F4EFEA] hover:border-white/20'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]'
+                  : 'bg-[var(--background)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Check size={13} className={isLogged ? 'stroke-[3]' : ''} />
+              <Check size={14} strokeWidth={1.5} />
               {completedLabel}
             </button>
 
@@ -246,26 +247,26 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
                 setInBacklog(!inBacklog);
                 if (!inBacklog && isLogged) setIsLogged(false);
               }}
-              className={`py-2 px-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all border cursor-pointer ${
+              className={`h-9 px-2.5 rounded-[8px] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 border cursor-pointer ${
                 inBacklog
-                  ? 'bg-[#FF4B2B] text-[#0B0A09] border-[#FF4B2B] font-bold shadow-md shadow-[#FF4B2B]/20'
-                  : 'bg-[#0B0A09] text-[#9E968B] border-[#241F1A] hover:text-[#F4EFEA] hover:border-white/20'
+                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]'
+                  : 'bg-[var(--background)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Plus size={13} className={inBacklog ? 'stroke-[3]' : ''} />
+              <Plus size={14} strokeWidth={1.5} />
               {backlogLabel}
             </button>
 
             <button
               type="button"
               onClick={() => setIsLiked(!isLiked)}
-              className={`py-2 px-2.5 rounded-xl text-xs font-semibold uppercase tracking-wider flex items-center justify-center gap-1.5 transition-all border cursor-pointer ${
+              className={`h-9 px-2.5 rounded-[8px] text-xs font-medium flex items-center justify-center gap-1.5 transition-colors duration-150 border cursor-pointer ${
                 isLiked
-                  ? 'bg-[#FF4B2B]/15 text-[#FF4B2B] border-[#FF4B2B]/40 font-bold'
-                  : 'bg-[#0B0A09] text-[#9E968B] border-[#241F1A] hover:text-[#F4EFEA] hover:border-white/20'
+                  ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40'
+                  : 'bg-[var(--background)] text-[var(--text-secondary)] border-[var(--border)] hover:text-[var(--text-primary)]'
               }`}
             >
-              <Heart size={13} className={isLiked ? 'fill-[#FF4B2B] text-[#FF4B2B]' : ''} />
+              <Heart size={14} strokeWidth={1.5} className={isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : ''} />
               Favorite
             </button>
           </div>
@@ -273,10 +274,10 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
           {/* Rating Stars (1 to 5) */}
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider font-semibold text-[#9E968B]">Rating</span>
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Rating</span>
               {rating > 0 && (
-                <span className="text-xs font-bold text-[#FF4B2B] font-mono">
-                  {rating} / 5 Stars
+                <span className="text-xs font-medium text-[var(--rating)] font-mono tabular-nums">
+                  {rating} / 5 stars
                 </span>
               )}
             </div>
@@ -293,11 +294,12 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
                       setRating(rating === star ? 0 : star);
                       if (!isLogged) setIsLogged(true);
                     }}
-                    className="p-1 transition-transform hover:scale-110 cursor-pointer text-[#241F1A] hover:text-[#FF4B2B]"
+                    className="p-1 transition-colors duration-150 cursor-pointer text-[var(--border)] hover:text-[var(--rating)]"
                   >
                     <Star
-                      size={26}
-                      className={active ? 'fill-[#FF4B2B] text-[#FF4B2B]' : 'text-[#241F1A]'}
+                      size={24}
+                      strokeWidth={1.5}
+                      className={active ? 'fill-[var(--rating)] text-[var(--rating)]' : 'text-[var(--text-muted)]/40'}
                     />
                   </button>
                 );
@@ -306,7 +308,7 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
                 <button
                   type="button"
                   onClick={() => setRating(0)}
-                  className="text-[10px] text-[#9E968B] hover:text-[#F4EFEA] ml-2 underline cursor-pointer"
+                  className="text-xs text-[var(--text-muted)] hover:text-[var(--text-primary)] ml-2 underline cursor-pointer"
                 >
                   Clear
                 </button>
@@ -316,8 +318,8 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
 
           {/* Journal Review / Thoughts */}
           <div className="space-y-1.5">
-            <label className="text-xs uppercase tracking-wider font-semibold text-[#9E968B]">
-              Log Notes & Review
+            <label className="text-xs font-medium text-[var(--text-secondary)] block">
+              Log notes & review
             </label>
             <textarea
               rows={3}
@@ -327,22 +329,22 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
                 if (!isLogged && e.target.value.trim()) setIsLogged(true);
               }}
               placeholder="Record your thoughts, review, or impressions..."
-              className="w-full bg-[#0B0A09] border border-[#241F1A] focus:border-[#FF4B2B] rounded-xl p-3 text-xs text-[#F4EFEA] placeholder-[#9E968B] outline-none transition-colors resize-none"
+              className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] p-3 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition-colors duration-150 resize-none"
             />
           </div>
 
           {/* Add to Shelf */}
-          <div className="space-y-1.5 border-t border-[#241F1A] pt-3.5">
+          <div className="space-y-2 border-t border-[var(--border-subtle)] pt-3.5">
             <div className="flex items-center justify-between">
-              <span className="text-xs uppercase tracking-wider font-semibold text-[#9E968B] flex items-center gap-1.5">
-                <Bookmark size={12} /> Curated Shelf
+              <span className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
+                <Bookmark size={14} strokeWidth={1.5} /> Curated shelf
               </span>
               <button
                 type="button"
                 onClick={() => setShowCreateCol(!showCreateCol)}
-                className="text-[11px] font-semibold text-[#FF4B2B] hover:underline cursor-pointer"
+                className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
               >
-                + New Shelf
+                + New shelf
               </button>
             </div>
 
@@ -350,15 +352,15 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
               <div className="flex gap-2">
                 <input
                   type="text"
-                  placeholder="Shelf name (e.g. Cyberpunk Noir)..."
+                  placeholder="Shelf name..."
                   value={newColName}
                   onChange={(e) => setNewColName(e.target.value)}
-                  className="flex-1 bg-[#0B0A09] border border-[#241F1A] focus:border-[#FF4B2B] rounded-xl px-3 py-1.5 text-xs text-[#F4EFEA] outline-none"
+                  className="flex-1 h-9 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3 text-xs text-[var(--text-primary)] outline-none"
                 />
                 <button
                   type="button"
                   onClick={handleCreateShelf}
-                  className="px-3.5 py-1.5 bg-[#FF4B2B] text-[#0B0A09] font-bold text-xs rounded-xl cursor-pointer"
+                  className="h-9 px-3.5 bg-[var(--accent)] text-[var(--accent-foreground)] font-medium text-xs rounded-[8px] cursor-pointer"
                 >
                   Create
                 </button>
@@ -367,9 +369,9 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
               <select
                 value={selectedColId}
                 onChange={(e) => setSelectedColId(e.target.value)}
-                className="w-full bg-[#0B0A09] border border-[#241F1A] focus:border-[#FF4B2B] rounded-xl p-2.5 text-xs text-[#F4EFEA] outline-none cursor-pointer"
+                className="w-full h-9 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3 text-xs text-[var(--text-primary)] outline-none cursor-pointer"
               >
-                <option value="">(None - Don't add to shelf)</option>
+                <option value="">None</option>
                 {collections.map((col) => (
                   <option key={col._id} value={col._id}>
                     {col.name} ({col.items?.length || 0} items)
@@ -384,7 +386,7 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 text-xs font-semibold text-[#9E968B] hover:text-[#F4EFEA] transition-colors cursor-pointer"
+              className="h-9 px-4 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer"
             >
               Cancel
             </button>
@@ -392,9 +394,9 @@ export function QuickLogModal({ isOpen, onClose, item }: QuickLogModalProps) {
               type="button"
               disabled={saving}
               onClick={handleSave}
-              className="px-5 py-2 bg-[#FF4B2B] hover:bg-[#ff6245] text-[#0B0A09] font-bold text-xs uppercase tracking-wider rounded-xl transition-colors shadow-md shadow-[#FF4B2B]/20 cursor-pointer disabled:opacity-50"
+              className="h-9 px-5 bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-xs rounded-[8px] transition-colors duration-150 cursor-pointer disabled:opacity-50"
             >
-              {saving ? 'Saving...' : 'Save Entry'}
+              {saving ? 'Saving...' : 'Save entry'}
             </button>
           </div>
         </div>

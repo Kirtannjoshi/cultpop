@@ -3,13 +3,13 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Film, Tv, Gamepad2, BookOpen, Disc3, User, Star, Plus, Check, Eye } from 'lucide-react';
+import { Film, Tv, Gamepad2, BookOpen, Disc3, User, Star, Plus, Eye } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { API_URL } from '@/lib/config';
 
 import { MediaItem, MediaType } from '@/types/media';
 import { trackingService } from '@/lib/services/trackingService';
 import { QuickLogModal } from '@/components/QuickLogModal';
+import { getSafePosterUrl } from '@/lib/utils/movieImage';
 
 export interface UnifiedMediaItem {
   id: string | number;
@@ -23,7 +23,7 @@ export interface UnifiedMediaItem {
   isLogged?: boolean;
 }
 
-export function UnifiedMediaCard({ item, size }: { item: MediaItem | UnifiedMediaItem; size?: 'sm' | 'md' | 'lg' }) {
+export function UnifiedMediaCard({ item }: { item: MediaItem | UnifiedMediaItem; size?: 'sm' | 'md' | 'lg' }) {
   // Normalize MediaItem to UnifiedMediaItem properties
   const normalizedItem: UnifiedMediaItem = 'coverUrl' in item || 'creators' in item
     ? {
@@ -61,15 +61,8 @@ export function UnifiedMediaCard({ item, size }: { item: MediaItem | UnifiedMedi
     };
   }, [normalizedItem.id, mappedType]);
 
-  // Compute image URL
-  let imageUrl: string | null = null;
-  if (normalizedItem.posterUrl) {
-    if (normalizedItem.posterUrl.startsWith('/')) {
-      imageUrl = `https://image.tmdb.org/t/p/w500${normalizedItem.posterUrl}`;
-    } else {
-      imageUrl = normalizedItem.posterUrl;
-    }
-  }
+  // Compute safe image URL
+  const imageUrl = getSafePosterUrl(normalizedItem.posterUrl);
 
   // Navigation href
   let href = `/movie/${normalizedItem.id}`;
@@ -98,7 +91,11 @@ export function UnifiedMediaCard({ item, size }: { item: MediaItem | UnifiedMedi
     artist: User,
   }[normalizedItem.type] || Film;
 
-  const displayRating = normalizedItem.rating ? (typeof normalizedItem.rating === 'number' ? normalizedItem.rating.toFixed(1) : normalizedItem.rating) : null;
+  const displayRating = normalizedItem.rating
+    ? typeof normalizedItem.rating === 'number'
+      ? normalizedItem.rating.toFixed(1)
+      : normalizedItem.rating
+    : null;
 
   const handleOpenModal = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -123,19 +120,20 @@ export function UnifiedMediaCard({ item, size }: { item: MediaItem | UnifiedMedi
 
   return (
     <>
-      <div className="group relative flex flex-col w-full hover-lift">
-        <Link href={href} className="block w-full focus:outline-none">
+      <div className="group relative flex flex-col w-full">
+        <Link href={href} className="block w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)] rounded-[12px]">
           {/* Poster Image Container */}
           <div
-            className={`relative w-full rounded-[12px] border border-[#26262A] bg-[#141416] overflow-hidden ${aspectRatioClass}`}
+            className={`relative w-full rounded-[12px] border border-[var(--border-subtle)] group-hover:border-[var(--border)] bg-[var(--surface)] overflow-hidden transition-[border-color] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] ${aspectRatioClass}`}
           >
-            {/* Poster Image - Artwork ONLY, NO text overlay */}
+            {/* Poster Image */}
             {imageUrl && !imageError ? (
               normalizedItem.posterUrl?.startsWith('/') ? (
                 <Image
                   src={imageUrl}
                   alt={normalizedItem.title}
                   fill
+                  unoptimized
                   sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 20vw"
                   className="object-cover"
                   priority={false}
@@ -152,62 +150,69 @@ export function UnifiedMediaCard({ item, size }: { item: MediaItem | UnifiedMedi
               )
             ) : (
               /* Fallback tile when artwork is missing or fails to load */
-              <div className="flex h-full w-full flex-col items-center justify-center p-3 text-center bg-gradient-to-br from-[#1C1814] via-[#141416] to-[#0E0C0A]">
-                <CategoryIcon size={26} className="text-[#FF4B2B] opacity-80 mb-2" />
-                <span className="text-xs font-semibold text-[#F2F2F0] line-clamp-2 px-1">{normalizedItem.title}</span>
+              <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center bg-[var(--surface-elevated)]">
+                <CategoryIcon size={20} strokeWidth={1.5} className="text-[var(--text-muted)] mb-2" />
+                <span className="text-xs font-medium text-[var(--text-primary)] line-clamp-2">{normalizedItem.title}</span>
                 {normalizedItem.releaseYear && (
-                  <span className="text-[10px] text-[#A1A1A6] font-mono mt-1 opacity-70">
+                  <span className="text-xs text-[var(--text-muted)] tabular-nums mt-1">
                     {normalizedItem.releaseYear}
                   </span>
                 )}
               </div>
             )}
 
-            {/* Logged Status Dot */}
+            {/* Signature detail: 6px ember-red Logged Status Dot */}
             {isLoggedState && (
-              <div className="absolute top-2.5 right-2.5 z-10 w-2.5 h-2.5 rounded-full bg-[#FF4B2B] border-2 border-[#0B0B0C] shadow-sm" title="Logged" />
+              <div
+                className="absolute top-2.5 right-2.5 z-10 w-2 h-2 rounded-full bg-[var(--accent)] ring-2 ring-[var(--surface)]"
+                title="Logged"
+              />
             )}
 
-            {/* Dark scrim overlay for contrast */}
-            <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/80 to-transparent pointer-events-none z-10" />
-
             {/* Quick Actions Hover Overlay */}
-            <div className="absolute inset-0 bg-[#0B0B0C]/90 opacity-0 group-hover:opacity-100 transition-opacity duration-150 p-3 flex flex-col items-center justify-center gap-2 z-20">
+            <div className="absolute inset-0 bg-black/75 opacity-0 group-hover:opacity-100 transition-opacity duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] p-3 flex flex-col items-center justify-end gap-2 z-20">
               <button
+                type="button"
                 onClick={handleOpenModal}
-                className="w-full py-1.5 px-3 bg-[#FF4B2B] text-white font-semibold text-xs rounded-[8px] hover:bg-[#FF6245] transition-colors flex items-center justify-center gap-1.5 cursor-pointer shadow-sm"
+                className="w-full h-8 px-3 bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-white font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Eye size={13} /> {isLoggedState ? 'Logged' : 'Log'}
+                <Eye size={14} strokeWidth={1.5} />
+                <span>{isLoggedState ? 'Logged' : 'Log'}</span>
               </button>
               <button
+                type="button"
                 onClick={handleOpenModal}
-                className="w-full py-1.5 px-3 bg-[#141416] text-[#F2F2F0] border border-[#26262A] font-medium text-xs rounded-[8px] hover:border-[#FF4B2B] transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full h-8 px-3 bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] font-medium text-xs rounded-[8px] hover:bg-[var(--surface-elevated)] transition-colors duration-150 flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Star size={13} className="text-[#FFB800]" fill="#FFB800" /> Rate
+                <Star size={14} strokeWidth={1.5} className="text-[var(--rating)]" fill="currentColor" />
+                <span>Rate</span>
               </button>
               <button
+                type="button"
                 onClick={handleQuickWatchlist}
-                className={`w-full py-1.5 px-3 border font-medium text-xs rounded-[8px] transition-colors flex items-center justify-center gap-1.5 cursor-pointer ${
+                className={`w-full h-8 px-3 border font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center justify-center gap-1.5 cursor-pointer ${
                   inWatchlist
-                    ? 'bg-[#FF4B2B]/20 text-[#FF4B2B] border-[#FF4B2B]'
-                    : 'bg-[#141416] text-[#A1A1A6] hover:text-[#F2F2F0] border-[#26262A]'
+                    ? 'bg-[var(--accent)]/15 text-[var(--accent)] border-[var(--accent)]/40'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border)]'
                 }`}
               >
-                <Plus size={13} /> {inWatchlist ? 'In Backlog' : 'Backlog'}
+                <Plus size={14} strokeWidth={1.5} />
+                <span>{inWatchlist ? 'In backlog' : 'Backlog'}</span>
               </button>
             </div>
           </div>
 
           {/* Title & Subtitle Below Poster Container */}
           <div className="mt-2 flex flex-col">
-            <h3 className="text-xs sm:text-sm font-semibold text-[#F2F2F0] line-clamp-1 group-hover:text-[#FF4B2B] transition-colors">
+            <h3 className="text-sm font-medium text-[var(--text-primary)] line-clamp-1 group-hover:text-[var(--accent)] transition-colors duration-150">
               {normalizedItem.title}
             </h3>
-            <div className="flex items-center justify-between text-xs text-[#A1A1A6] mt-0.5">
-              <span>{normalizedItem.subtitle || normalizedItem.releaseYear || ''}</span>
+            <div className="flex items-center justify-between text-xs text-[var(--text-muted)] mt-0.5 gap-2">
+              <span className="truncate">{normalizedItem.subtitle || normalizedItem.releaseYear || ''}</span>
               {displayRating && (
-                <span className="flex items-center gap-1 text-[11px]">
-                  <Star size={11} className="text-[#FFB800]" fill="#FFB800" /> {displayRating}
+                <span className="flex items-center gap-1 text-xs tabular-nums text-[var(--text-secondary)] shrink-0">
+                  <Star size={12} strokeWidth={1.5} className="text-[var(--rating)]" fill="currentColor" />
+                  <span>{displayRating}</span>
                 </span>
               )}
             </div>
@@ -233,14 +238,14 @@ export function UnifiedMediaCard({ item, size }: { item: MediaItem | UnifiedMedi
 
 export function SkeletonUnifiedMediaCard({ isSquare = false }: { isSquare?: boolean }) {
   return (
-    <div className="flex flex-col w-full animate-pulse">
+    <div className="flex flex-col w-full">
       <div
-        className={`w-full rounded-[12px] border border-[#26262A] bg-[#141416] ${
+        className={`w-full rounded-[12px] border border-[var(--border-subtle)] bg-[var(--surface)] ${
           isSquare ? 'aspect-square' : 'aspect-[2/3]'
         }`}
       />
-      <div className="h-3 w-3/4 bg-[#141416] rounded mt-2" />
-      <div className="h-2.5 w-1/2 bg-[#141416] rounded mt-1" />
+      <div className="h-3.5 w-3/4 bg-[var(--surface)] rounded-[4px] mt-2" />
+      <div className="h-3 w-1/2 bg-[var(--surface)] rounded-[4px] mt-1.5" />
     </div>
   );
 }

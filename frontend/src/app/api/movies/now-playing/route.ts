@@ -1,0 +1,56 @@
+import { NextRequest, NextResponse } from 'next/server';
+
+const API_BASE_URL = process.env.INTERNAL_API_URL || process.env.BACKEND_URL || 'http://localhost:5000';
+const TMDB_API_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || '13bcc74d628998142ed24057c461d6a8';
+const TMDB_TOKEN = process.env.TMDB_TOKEN;
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(request: NextRequest) {
+  try {
+    // 1. Try backend server first
+    try {
+      const res = await fetch(`${API_BASE_URL}/api/movies/now-playing`, {
+        headers: { Accept: 'application/json' },
+        next: { revalidate: 1800 },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.results) && data.results.length > 0) {
+          return NextResponse.json(data);
+        }
+      }
+    } catch {}
+
+    // 2. Direct TMDB fallback
+    const headers: Record<string, string> = { Accept: 'application/json' };
+    if (TMDB_TOKEN) {
+      headers['Authorization'] = `Bearer ${TMDB_TOKEN}`;
+    }
+
+    const tmdbUrl = TMDB_TOKEN
+      ? `https://api.themoviedb.org/3/movie/now_playing`
+      : `https://api.themoviedb.org/3/movie/now_playing?api_key=${TMDB_API_KEY}`;
+
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3500);
+
+    const res = await fetch(tmdbUrl, {
+      headers,
+      signal: controller.signal,
+      next: { revalidate: 1800 },
+    }).catch(() => null);
+
+    clearTimeout(timeout);
+
+    if (res && res.ok) {
+      const data = await res.json();
+      return NextResponse.json(data);
+    }
+
+    return NextResponse.json({ results: [] });
+  } catch (err: any) {
+    return NextResponse.json({ results: [] }, { status: 500 });
+  }
+}
+

@@ -157,13 +157,15 @@ export function MovieSoundtrack({ movieId, movieTitle, releaseYear }: MovieSound
               href={outLink}
               target="_blank"
               rel="noopener noreferrer"
+              aria-label={isSpotify ? 'Listen to soundtrack on Spotify' : 'Listen to soundtrack on Apple Music'}
+              title={isSpotify ? 'Listen on Spotify' : 'Listen on Apple Music'}
               className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold transition-all shadow-sm active:scale-95 cursor-pointer ${
                 isSpotify
                   ? 'bg-[#1ED760]/15 hover:bg-[#1ED760]/25 text-[#1ED760] border border-[#1ED760]/30'
                   : 'bg-[#FA2D48]/15 hover:bg-[#FA2D48]/25 text-[#FA2D48] border border-[#FA2D48]/30'
               }`}
             >
-              <span>{isSpotify ? 'Spotify' : 'Apple Music'}</span>
+              <span>{isSpotify ? 'Listen on Spotify' : 'Listen on Apple Music'}</span>
               <ExternalLink size={12} />
             </a>
           )}

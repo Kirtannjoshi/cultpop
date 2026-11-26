@@ -4,6 +4,13 @@ import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { API_URL } from '../../../lib/config';
+import { getSafePosterUrl } from '@/lib/utils/movieImage';
+import {
+  getLocalFollowedArtists,
+  syncFollowedArtistsFromBackend,
+  toggleFollowArtist,
+  FOLLOWED_ARTISTS_EVENT,
+} from '@/lib/services/followedArtistsService';
 import toast from 'react-hot-toast';
 
 // --- Inline SVG Social Icons (no external image deps) ---
@@ -41,7 +48,7 @@ const RedditIcon = () => (
 );
 
 const WikipediaIcon = () => (
-  <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-white/70" xmlns="http://www.w3.org/2000/svg">
+  <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-[var(--text-secondary)]" xmlns="http://www.w3.org/2000/svg">
     <path d="M12.09 13.119c-.936 1.932-2.217 4.548-2.853 5.728-.616 1.074-1.127.931-1.532.029-1.406-3.321-4.293-9.144-5.651-12.409-.251-.601-.441-.987-.619-1.139-.182-.16-.619-.22-1.303-.22H.01v-.507l.125-.02c1.873-.319 3.391-1.569 4.887-5.094l1.33.23c-1.325 2.445-2.981 4.763-2.981 4.763.313 1.288 5.352 11.788 5.843 12.887.496 1.101.703.886 1.1.232 1.311-2.168 5.697-9.918 5.697-9.918-.629-.996-1.186-1.677-1.547-2.195-.361-.519-.5-.851-.5-1.211 0-.695.561-1.256 1.256-1.256.432 0 .836.217 1.094.574.251.35.39.851.39 1.461 0 .5-.107.978-.258 1.334L12.09 13.119zm11.979-1.188c-.619 0-1.072.172-1.364.507-.28.33-.42.851-.42 1.555 0 1.274.5 2.52 1.5 3.73 1.001 1.209 2.108 1.813 3.324 1.813.628 0 1.148-.173 1.555-.519.405-.346.608-.843.608-1.489 0-1.148-.5-2.226-1.5-3.231-1.001-1.004-2.128-1.366-3.703-2.366zm.047 1.029c.87 0 1.624.391 2.258 1.174.636.783.953 1.636.953 2.559 0 .393-.093.716-.283.973-.191.255-.44.383-.748.383-.519 0-1.022-.27-1.508-.81-.487-.54-.869-1.147-1.148-1.82-.279-.675-.419-1.295-.419-1.862 0-.374.074-.658.219-.853.147-.196.367-.294.676-.294v.55z"/>
   </svg>
 );
@@ -53,25 +60,18 @@ export default function PersonPage() {
   const [actorDetails, setActorDetails] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [starredArtists, setStarredArtists] = useState<string[]>([]);
-  const [starredArtistCards, setStarredArtistCards] = useState<Array<{ id: string; name: string; avatar?: string; type?: string }>>([]);
+  const [creditTab, setCreditTab] = useState<'all' | 'acting' | 'directing' | 'crew' | 'tv'>('all');
 
   useEffect(() => {
-    const saved = localStorage.getItem('followed_creators');
-    if (saved) {
-      try {
-        setStarredArtists(JSON.parse(saved));
-      } catch {
-        setStarredArtists([]);
-      }
-    }
-    const savedCards = localStorage.getItem('followed_creators_data');
-    if (savedCards) {
-      try {
-        setStarredArtistCards(JSON.parse(savedCards));
-      } catch {
-        setStarredArtistCards([]);
-      }
-    }
+    setStarredArtists(getLocalFollowedArtists().map((a) => a.id));
+    syncFollowedArtistsFromBackend().then((list) => {
+      setStarredArtists(list.map((a) => a.id));
+    });
+    const onUpdate = () => {
+      setStarredArtists(getLocalFollowedArtists().map((a) => a.id));
+    };
+    window.addEventListener(FOLLOWED_ARTISTS_EVENT, onUpdate);
+    return () => window.removeEventListener(FOLLOWED_ARTISTS_EVENT, onUpdate);
   }, []);
 
   useEffect(() => {
@@ -79,8 +79,16 @@ export default function PersonPage() {
     async function fetchActor() {
       setLoading(true);
       try {
-        const res = await fetch(`${API_URL}/api/person/${id}`);
-        if (res.ok) {
+        let res = await fetch(`/api/person/${id}`).catch(() => null);
+        if (!res || !res.ok) {
+          res = await fetch(`${API_URL}/api/person/${id}`).catch(() => null);
+        }
+        if (!res || !res.ok) {
+          res = await fetch(
+            `https://api.themoviedb.org/3/person/${id}?api_key=13bcc74d628998142ed24057c461d6a8&append_to_response=combined_credits,external_ids`
+          ).catch(() => null);
+        }
+        if (res && res.ok) {
           const data = await res.json();
           setActorDetails(data);
         }
@@ -93,56 +101,42 @@ export default function PersonPage() {
     fetchActor();
   }, [id]);
 
-  const handleFollowActor = () => {
+  const handleFollowActor = async () => {
     if (!actorDetails) return;
-    const actorIdStr = String(actorDetails.id);
-    let updated: string[];
-    let updatedCards: Array<{ id: string; name: string; avatar?: string; type?: string }>;
-    
-    if (starredArtists.includes(actorIdStr)) {
-      updated = starredArtists.filter(item => item !== actorIdStr);
-      updatedCards = starredArtistCards.filter(item => item.id !== actorIdStr);
-      toast.success(`Removed ${actorDetails.name} from starred artists`, { style: { background: '#18181b', color: '#fff' } });
-    } else {
-      updated = [...starredArtists, actorIdStr];
-      updatedCards = [
-        ...starredArtistCards.filter(item => item.id !== actorIdStr),
-        { 
-          id: actorIdStr, 
-          name: actorDetails.name, 
-          avatar: actorDetails.profile_path ? `https://image.tmdb.org/t/p/w185${actorDetails.profile_path}` : undefined,
-          type: 'person'
-        }
-      ];
-      toast.success(`Starred ${actorDetails.name}`, { style: { background: '#18181b', color: '#fff' } });
-    }
-    setStarredArtists(updated);
-    setStarredArtistCards(updatedCards);
-    localStorage.setItem('followed_creators', JSON.stringify(updated));
-    localStorage.setItem('followed_creators_data', JSON.stringify(updatedCards));
-    window.dispatchEvent(new Event('storage'));
+    const { followed, list } = await toggleFollowArtist({
+      id: String(actorDetails.id),
+      name: actorDetails.name,
+      role: actorDetails.known_for_department || 'Artist',
+      profile_path: actorDetails.profile_path || '',
+    });
+    setStarredArtists(list.map((a) => a.id));
+    toast.success(
+      followed
+        ? `Following ${actorDetails.name}`
+        : `Unfollowed ${actorDetails.name}`
+    );
   };
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-[#111111] text-white pb-20">
-        <div className="w-full bg-[#181818] border-b border-white/5 py-12 px-6 lg:px-12">
+      <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-20">
+        <div className="w-full bg-[var(--surface)] border-b border-[var(--border-subtle)] py-12 px-6 lg:px-12">
           <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-10 items-start">
-            <div className="w-44 h-64 bg-white/5 border border-white/10 rounded-xl animate-pulse flex-shrink-0 mx-auto md:mx-0" />
+            <div className="w-44 h-64 bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl flex-shrink-0 mx-auto md:mx-0" />
             <div className="flex-grow space-y-4 w-full">
-              <div className="h-8 w-1/3 bg-white/5 rounded animate-pulse" />
-              <div className="h-4 w-1/4 bg-white/5 rounded animate-pulse" />
+              <div className="h-8 w-1/3 bg-[var(--surface-elevated)] rounded" />
+              <div className="h-4 w-1/4 bg-[var(--surface-elevated)] rounded" />
               <div className="space-y-2">
-                <div className="h-3 w-full bg-white/5 rounded animate-pulse" />
-                <div className="h-3 w-5/6 bg-white/5 rounded animate-pulse" />
+                <div className="h-3 w-full bg-[var(--surface-elevated)] rounded" />
+                <div className="h-3 w-5/6 bg-[var(--surface-elevated)] rounded" />
               </div>
             </div>
           </div>
         </div>
         <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12">
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 sm:gap-8 lg:gap-8">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6 sm:gap-8">
             {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="relative aspect-[2/3] w-full overflow-hidden bg-white/5 border border-white/10 rounded-sm animate-pulse" />
+              <div key={i} className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] rounded-xl" />
             ))}
           </div>
         </div>
@@ -152,9 +146,9 @@ export default function PersonPage() {
 
   if (!actorDetails) {
     return (
-      <div className="min-h-screen bg-[#111111] flex flex-col items-center justify-center text-center space-y-4">
-        <p className="text-gray-400">Failed to load artist information.</p>
-        <Link href="/" className="text-sm text-[#FF4B2B] hover:underline">Go Home</Link>
+      <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center text-center space-y-4">
+        <p className="text-[var(--text-secondary)]">Failed to load artist information.</p>
+        <Link href="/" className="text-sm text-[var(--accent)] hover:underline">Go Home</Link>
       </div>
     );
   }
@@ -163,25 +157,25 @@ export default function PersonPage() {
   const ext = actorDetails.external_ids || {};
 
   return (
-    <div className="min-h-screen bg-[#111111] text-white pb-20 animate-fadeIn">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-20 animate-fadeIn">
       {/* Back navigation */}
-      <div className="w-full px-6 lg:px-12 pt-6">
+      <div className="w-full max-w-6xl mx-auto px-6 lg:px-12 pt-6 pb-4">
         <button
           onClick={() => router.back()}
-          className="flex items-center gap-2 text-sm text-white/40 hover:text-white transition-colors group cursor-pointer"
+          className="inline-flex items-center gap-2 h-8 px-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer"
         >
-          <svg viewBox="0 0 24 24" className="w-4 h-4 fill-none stroke-current stroke-2 group-hover:-translate-x-1 transition-transform">
+          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-none stroke-current stroke-[1.75]">
             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
-          <span className="font-semibold">Back</span>
+          <span>Back</span>
         </button>
       </div>
 
       {/* Actor Header Section */}
-      <div className="w-full bg-[#181818] border-b border-white/5 py-12 px-6 lg:px-12">
-        <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-10 items-start">
+      <div className="w-full bg-[var(--surface)] border-y border-[var(--border-subtle)] py-10 px-6 lg:px-12">
+        <div className="max-w-6xl mx-auto flex flex-col md:flex-row gap-8 items-start">
           {/* Photo — w500 for crisp quality, object-top to keep face in frame */}
-          <div className="w-44 h-64 bg-white/5 border border-white/10 rounded-xl overflow-hidden flex-shrink-0 shadow-2xl mx-auto md:mx-0">
+          <div className="w-44 h-64 bg-[var(--surface-elevated)] border border-[var(--border)] rounded-[12px] overflow-hidden flex-shrink-0 mx-auto md:mx-0">
             {actorDetails.profile_path ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img
@@ -190,7 +184,7 @@ export default function PersonPage() {
                 className="w-full h-full object-cover object-top"
               />
             ) : (
-              <div className="w-full h-full flex items-center justify-center text-6xl font-bold text-white/20">
+              <div className="w-full h-full flex items-center justify-center text-4xl font-medium text-[var(--text-muted)]">
                 {actorDetails.name ? actorDetails.name[0] : 'A'}
               </div>
             )}
@@ -199,45 +193,45 @@ export default function PersonPage() {
           {/* Info details */}
           <div className="flex-grow space-y-4 text-center md:text-left">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <h1 className="text-3xl sm:text-4xl font-black tracking-tight">{actorDetails.name}</h1>
+              <h1 className="text-3xl sm:text-4xl font-medium tracking-tight text-[var(--text-primary)] font-display">{actorDetails.name}</h1>
 
               {/* Star follow button */}
               <button
                 onClick={handleFollowActor}
                 title={isFollowing ? 'Unstar Artist' : 'Star Artist'}
-                className={`group flex items-center gap-2 px-5 py-2.5 rounded-lg text-sm font-bold uppercase tracking-wider transition-all cursor-pointer border ${
+                className={`inline-flex items-center justify-center gap-2 h-9 px-4 rounded-[8px] text-xs font-medium transition-colors duration-150 cursor-pointer border ${
                   isFollowing
-                    ? 'bg-yellow-400/10 border-yellow-400/30 text-yellow-400 hover:bg-red-500/10 hover:border-red-500/30 hover:text-red-400'
-                    : 'bg-white/5 border-white/10 text-white/50 hover:bg-yellow-400/10 hover:border-yellow-400/30 hover:text-yellow-400'
+                    ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
+                    : 'bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className="text-lg leading-none">
+                <span className="text-sm leading-none">
                   {isFollowing ? '★' : '☆'}
                 </span>
-                <span>{isFollowing ? 'Starred' : 'Star Artist'}</span>
+                <span>{isFollowing ? 'Starred' : 'Star artist'}</span>
               </button>
             </div>
 
             {/* Quick Metadata */}
-            <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-6 gap-y-2 text-xs text-gray-400 font-semibold uppercase tracking-wider">
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-x-6 gap-y-2 text-xs text-[var(--text-secondary)]">
               {actorDetails.known_for_department && (
-                <span>Role: <strong className="text-white">{actorDetails.known_for_department}</strong></span>
+                <span>Role: <strong className="font-medium text-[var(--text-primary)]">{actorDetails.known_for_department}</strong></span>
               )}
               {actorDetails.birthday && (
-                <span>Born: <strong className="text-white">{actorDetails.birthday}</strong></span>
+                <span>Born: <strong className="font-medium text-[var(--text-primary)] tabular-nums">{actorDetails.birthday}</strong></span>
               )}
               {actorDetails.place_of_birth && (
-                <span>From: <strong className="text-white">{actorDetails.place_of_birth}</strong></span>
+                <span>From: <strong className="font-medium text-[var(--text-primary)]">{actorDetails.place_of_birth}</strong></span>
               )}
             </div>
 
             {/* Biography */}
-            <div className="space-y-2 text-left max-w-4xl">
-              <h3 className="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Biography</h3>
+            <div className="space-y-1.5 text-left max-w-4xl">
+              <h3 className="text-xs font-medium text-[var(--text-muted)]">Biography</h3>
               {actorDetails.biography ? (
-                <p className="text-sm text-gray-300 leading-relaxed">{actorDetails.biography}</p>
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{actorDetails.biography}</p>
               ) : (
-                <p className="text-xs text-gray-500 italic">No biography available for this artist.</p>
+                <p className="text-xs text-[var(--text-muted)]">No biography available for this artist.</p>
               )}
             </div>
 
@@ -322,56 +316,160 @@ export default function PersonPage() {
 
       {/* Filmography Section */}
       <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12 space-y-6">
-        <div className="border-b border-white/5 pb-3">
-          <h2 className="text-xl font-bold text-white uppercase tracking-wider">Complete Filmography</h2>
-          <p className="text-xs text-gray-500 mt-1">Explore all movies and credits associated with this creator</p>
-        </div>
+        {(() => {
+          const creditsSource = actorDetails.combined_credits || actorDetails.movie_credits || {};
+          const rawCast = (creditsSource.cast || []).map((c: any) => ({
+            ...c,
+            displayRole: c.character ? `as ${c.character}` : 'Actor',
+          }));
+          const rawCrew = (creditsSource.crew || []).map((c: any) => ({
+            ...c,
+            displayRole: c.job || c.department || 'Crew',
+          }));
 
-        {actorDetails.movie_credits?.cast && actorDetails.movie_credits.cast.length > 0 ? (
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-5">
-            {actorDetails.movie_credits.cast.map((m: any) => {
-              const href = m.isTv ? `/tv/${m.id}` : `/movie/${m.id}`;
-              return (
-                <Link
-                  key={`${m.isTv ? 'tv' : 'mv'}-${m.id}`}
-                  href={href}
-                  className="group flex flex-col gap-2 bg-[#181818] border border-white/5 rounded-lg overflow-hidden p-2 hover:border-white/20 transition-all shadow-lg"
-                >
-                  <div className="aspect-[2/3] w-full rounded overflow-hidden bg-black/20 relative">
-                    {m.poster_path ? (
-                      /* eslint-disable-next-line @next/next/no-img-element */
-                      <img
-                        src={`https://image.tmdb.org/t/p/w342${m.poster_path}`}
-                        alt={m.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                      />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/20 uppercase text-center p-3">
-                        {m.title}
-                      </div>
-                    )}
-                    {m.isTv && (
-                      <div className="absolute top-1.5 left-1.5 text-[8px] font-black uppercase tracking-widest px-1.5 py-0.5 bg-blue-500/80 text-white rounded-sm">
-                        TV
-                      </div>
-                    )}
+          const dedupeCredits = (list: any[]) => {
+            const map = new Map<string, any>();
+            for (const item of list) {
+              if (!item.id) continue;
+              const isTvItem = item.media_type === 'tv' || !!item.first_air_date;
+              const key = `${isTvItem ? 'tv' : 'mv'}-${item.id}`;
+              const existing = map.get(key);
+              if (existing) {
+                if (item.displayRole && !existing.displayRole.includes(item.displayRole)) {
+                  existing.displayRole = `${existing.displayRole}, ${item.displayRole}`;
+                }
+              } else {
+                map.set(key, { ...item, isTvItem });
+              }
+            }
+            return Array.from(map.values()).sort((a: any, b: any) => {
+              const popA = a.vote_count || a.popularity || 0;
+              const popB = b.vote_count || b.popularity || 0;
+              return popB - popA;
+            });
+          };
+
+          const allCredits = dedupeCredits([...rawCast, ...rawCrew]);
+          const actingCredits = dedupeCredits(rawCast);
+          const directingCredits = dedupeCredits(rawCrew.filter((c: any) => c.job === 'Director'));
+          const crewCredits = dedupeCredits(rawCrew.filter((c: any) => c.job !== 'Director'));
+          const tvCredits = allCredits.filter((c: any) => c.isTvItem);
+
+          const tabDefs = [
+            { id: 'all' as const, label: 'All credits', count: allCredits.length },
+            { id: 'acting' as const, label: 'Acting', count: actingCredits.length },
+            { id: 'directing' as const, label: 'Directing', count: directingCredits.length },
+            { id: 'crew' as const, label: 'Production & crew', count: crewCredits.length },
+            { id: 'tv' as const, label: 'TV appearances', count: tvCredits.length },
+          ].filter((t) => t.id === 'all' || t.count > 0);
+
+          const activeList =
+            creditTab === 'acting'
+              ? actingCredits
+              : creditTab === 'directing'
+              ? directingCredits
+              : creditTab === 'crew'
+              ? crewCredits
+              : creditTab === 'tv'
+              ? tvCredits
+              : allCredits;
+
+          return (
+            <>
+              <div className="border-b border-[var(--border-subtle)] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+                <div>
+                  <h2 className="text-xl font-medium text-[var(--text-primary)] font-display">Complete filmography</h2>
+                  <p className="text-xs text-[var(--text-secondary)] mt-1">
+                    Explore acting, directing, production, and TV credits for {actorDetails.name}
+                  </p>
+                </div>
+
+                {tabDefs.length > 1 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {tabDefs.map((tab) => {
+                      const active = creditTab === tab.id;
+                      return (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setCreditTab(tab.id)}
+                          className={`px-3 py-1.5 rounded-full text-xs font-medium border transition-colors cursor-pointer ${
+                            active
+                              ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
+                              : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--border)]'
+                          }`}
+                        >
+                          {tab.label} ({tab.count})
+                        </button>
+                      );
+                    })}
                   </div>
-                  <div className="space-y-1 px-0.5">
-                    <h3 className="text-xs font-bold text-white leading-tight line-clamp-1 group-hover:text-[#FF4B2B] transition-colors">{m.title}</h3>
-                    {m.character && (
-                      <span className="text-[10px] text-gray-500 line-clamp-1">as {m.character}</span>
-                    )}
-                    {m.release_date && (
-                      <span className="text-[9px] text-gray-600 block">{m.release_date.split('-')[0]}</span>
-                    )}
-                  </div>
-                </Link>
-              );
-            })}
-          </div>
-        ) : (
-          <p className="text-sm text-gray-500 italic">No filmography credits available.</p>
-        )}
+                )}
+              </div>
+
+              {activeList.length === 0 ? (
+                <p className="text-sm text-[var(--text-muted)] italic">No filmography credits available.</p>
+              ) : (
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 sm:gap-5">
+                  {activeList.map((m: any) => {
+                    const title = m.title || m.name || 'Untitled';
+                    const releaseYear = (m.release_date || m.first_air_date || '').slice(0, 4);
+                    const isTv = m.media_type === 'tv' || !!m.first_air_date;
+                    const href = isTv ? `/tv/${m.id}` : `/movie/${m.id}`;
+                    const posterUrl = getSafePosterUrl(m.poster_path);
+
+                    return (
+                      <Link
+                        key={`${isTv ? 'tv' : 'mv'}-${m.id}`}
+                        href={href}
+                        className="group flex flex-col gap-2 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-xl overflow-hidden p-2 hover:border-[var(--accent)] transition-colors"
+                      >
+                        <div className="aspect-[2/3] w-full rounded-lg overflow-hidden bg-[var(--surface-elevated)] relative">
+                          {posterUrl ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img
+                              src={posterUrl}
+                              alt={title}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                            />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[var(--text-muted)] text-center p-3">
+                              {title}
+                            </div>
+                          )}
+                          {m.vote_average > 0 && (
+                            <div className="absolute top-1.5 right-1.5 text-[11px] font-medium px-1.5 py-0.5 bg-black/75 text-[var(--rating)] rounded tabular-nums">
+                              ★ {m.vote_average.toFixed(1)}
+                            </div>
+                          )}
+                          {isTv && (
+                            <div className="absolute top-1.5 left-1.5 text-[10px] font-medium px-1.5 py-0.5 bg-black/75 text-white rounded">
+                              TV
+                            </div>
+                          )}
+                        </div>
+                        <div className="space-y-0.5 px-0.5">
+                          <h3 className="text-xs font-medium text-[var(--text-primary)] leading-tight line-clamp-1 group-hover:text-[var(--accent)] transition-colors">
+                            {title}
+                          </h3>
+                          {m.displayRole && (
+                            <span className="text-[11px] text-[var(--text-secondary)] line-clamp-1 block">
+                              {m.displayRole}
+                            </span>
+                          )}
+                          {releaseYear && (
+                            <span className="text-[11px] text-[var(--text-muted)] block tabular-nums">{releaseYear}</span>
+                          )}
+                        </div>
+                      </Link>
+                    );
+                  })}
+                </div>
+              )}
+            </>
+          );
+        })()}
       </div>
     </div>
   );

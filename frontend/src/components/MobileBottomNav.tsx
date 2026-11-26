@@ -2,31 +2,25 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, Film, User, Disc, BookOpen, Gamepad2 } from 'lucide-react';
+import { Home, User, Disc, BookOpen, Gamepad2, Coffee } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { isCategoryEnabled } from '@/config/features';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
 
-  // Hide on auth / login pages
-  if (pathname === '/auth' || pathname === '/login') {
+  // Hide on auth / login / signup pages
+  if (pathname === '/auth' || pathname === '/login' || pathname === '/signup') {
     return null;
   }
 
-  // Base navigation items: Home, active categories, 🍵 Tea, Profile (Max 5-6 items, no sub-tabs)
+  // Unified navigation items: Home, Tea, Profile (plus optional categories)
   const navItems = [
     {
       label: 'Home',
       href: '/',
       icon: Home,
-      isActive: pathname === '/',
-    },
-    {
-      label: 'Movies',
-      href: '/movies',
-      icon: Film,
-      isActive: pathname.startsWith('/movies') || pathname.startsWith('/movie'),
+      isActive: pathname === '/' || pathname.startsWith('/movie') || pathname.startsWith('/movies'),
     },
     ...(isCategoryEnabled('music')
       ? [
@@ -59,10 +53,9 @@ export function MobileBottomNav() {
         ]
       : []),
     {
-      label: '🍵 Tea',
+      label: 'Tea',
       href: '/tea',
-      // Tea emoji as custom visual or icon
-      icon: () => <span className="text-base leading-none select-none">🍵</span>,
+      icon: Coffee,
       isActive: pathname.startsWith('/tea') || pathname.startsWith('/feed'),
     },
     {
@@ -74,7 +67,9 @@ export function MobileBottomNav() {
   ];
 
   const gridColsClass =
-    navItems.length === 4
+    navItems.length === 3
+      ? 'grid-cols-3'
+      : navItems.length === 4
       ? 'grid-cols-4'
       : navItems.length === 5
       ? 'grid-cols-5'
@@ -83,9 +78,9 @@ export function MobileBottomNav() {
   return (
     <nav
       aria-label="Mobile Navigation"
-      className="md:hidden fixed bottom-2.5 left-2.5 right-2.5 z-50 max-w-md mx-auto backdrop-blur-xl bg-[#0B0A09]/80 bg-white/5 border border-white/10 rounded-2xl shadow-2xl safe-area-pb"
+      className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[var(--surface-deepest)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] safe-area-pb"
     >
-      <div className={`grid ${gridColsClass} h-[56px] items-center px-1`}>
+      <div className={`grid ${gridColsClass} h-14 items-center px-2 max-w-lg mx-auto`}>
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = item.isActive;
@@ -94,53 +89,33 @@ export function MobileBottomNav() {
             <Link
               key={item.label}
               href={item.href}
-              className="relative flex flex-col items-center justify-center min-h-[44px] min-w-[44px] py-1 select-none"
+              className="relative flex flex-col items-center justify-center h-11 rounded-[8px] select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
             >
-              <motion.div
-                className="relative flex flex-col items-center justify-center w-full h-full py-1"
-                whileTap={{ scale: 0.9 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 20 }}
-              >
-                {/* Active Sliding Tab Indicator via layoutId */}
-                {active && (
-                  <motion.div
-                    layoutId="mobileActiveTabIndicator"
-                    className="absolute inset-0 bg-[#FF4B2B]/12 rounded-xl border border-[#FF4B2B]/25"
-                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                  />
-                )}
-
-                {/* Subtle Icon Morph / Bounce on selection */}
+              {active && (
                 <motion.div
-                  className="relative z-10 flex items-center justify-center"
-                  animate={active ? { scale: 1.15, y: -2 } : { scale: 1, y: 0 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 14 }}
-                >
-                  <Icon
-                    size={20}
-                    className={`transition-colors ${
-                      active ? 'text-[#FF4B2B] stroke-[2.5]' : 'text-[#8C857A] hover:text-[#F2EDE4] stroke-[1.5]'
-                    }`}
-                  />
-                </motion.div>
+                  layoutId="mobileActiveDockPill"
+                  layout="position"
+                  className="absolute inset-x-1 inset-y-0.5 bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-[8px]"
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                />
+              )}
 
+              <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
+                <Icon
+                  size={18}
+                  strokeWidth={1.5}
+                  className={`transition-colors duration-150 ${
+                    active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+                  }`}
+                />
                 <span
-                  className={`relative z-10 text-[10px] tracking-tight mt-0.5 transition-colors ${
-                    active ? 'font-bold text-[#F2EDE4]' : 'font-medium text-[#8C857A]'
+                  className={`text-[11px] font-medium transition-colors duration-150 leading-tight ${
+                    active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                   }`}
                 >
                   {item.label}
                 </span>
-
-                {/* Sliding active pip at bottom */}
-                {active && (
-                  <motion.span
-                    layoutId="mobileActiveTabDot"
-                    className="absolute bottom-1 w-1.5 h-1.5 bg-[#FF4B2B] rounded-full shadow-[0_0_6px_#FF4B2B]"
-                    transition={{ type: 'spring', stiffness: 450, damping: 32 }}
-                  />
-                )}
-              </motion.div>
+              </div>
             </Link>
           );
         })}

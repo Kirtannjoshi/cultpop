@@ -155,6 +155,27 @@ app.get('/api/movies/trending', async (req, res) => {
   }
 });
 
+// Now Playing Movies (Theatrical & Premiere Hits)
+app.get(['/api/movies/now-playing', '/api/movies/now_playing'], async (req, res) => {
+  if (!USE_LIVE_API) {
+    return res.json({ results: MOCK_MOVIES, source: 'mock' });
+  }
+  try {
+    const page = req.query.page || 1;
+    const response = await axios.get(`${TMDB_BASE_URL}/movie/now_playing`, {
+      headers: { Authorization: `Bearer ${process.env.TMDB_TOKEN}`, accept: 'application/json' },
+      params: {
+        page,
+        region: 'IN'
+      }
+    });
+    res.json(response.data);
+  } catch (error) {
+    console.error(`TMDB now_playing error: ${error.message} — falling back to mock data`);
+    res.json({ results: MOCK_MOVIES, source: 'mock' });
+  }
+});
+
 // ─── Poster Genre Affinity Engine ─────────────────────────────────────────────
 
 // Maps TMDB genre IDs to visual archetype keywords that inform poster selection.
@@ -1245,6 +1266,75 @@ app.delete('/api/diary/:movieId', auth, async (req, res) => {
   } catch (error) {
     console.error('Error removing from diary:', error.message);
     res.status(500).json({ error: 'Failed to remove from diary log' });
+  }
+});
+
+// Get followed artists for authenticated user
+app.get('/api/user/followed-artists', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id).select('followedArtists');
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    res.json({ followedArtists: user.followedArtists || [] });
+  } catch (error) {
+    console.error('Error fetching followed artists:', error.message);
+    res.status(500).json({ error: 'Failed to fetch followed artists' });
+  }
+});
+
+// Follow an artist, director, composer, or crew member (idempotent, prevents duplicates)
+app.post('/api/user/follow-artist', auth, async (req, res) => {
+  const { id, name, role, profile_path } = req.body || {};
+  if (!id || !name) {
+    return res.status(400).json({ error: 'Artist id and name are required' });
+  }
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const artistIdStr = String(id);
+    const existingIdx = (user.followedArtists || []).findIndex(
+      (a) => String(a.id) === artistIdStr
+    );
+    if (existingIdx === -1) {
+      user.followedArtists.push({
+        id: artistIdStr,
+        name: String(name).trim(),
+        role: role ? String(role).trim() : 'Artist',
+        profile_path: profile_path ? String(profile_path) : '',
+        followedAt: new Date()
+      });
+    } else {
+      user.followedArtists[existingIdx].name = String(name).trim();
+      if (role) user.followedArtists[existingIdx].role = String(role).trim();
+      if (profile_path) user.followedArtists[existingIdx].profile_path = String(profile_path);
+    }
+    await user.save();
+    res.json({ success: true, followedArtists: user.followedArtists });
+  } catch (error) {
+    console.error('Error following artist:', error.message);
+    res.status(500).json({ error: 'Failed to follow artist' });
+  }
+});
+
+// Unfollow an artist by TMDB person id
+app.delete('/api/user/follow-artist/:artistId', auth, async (req, res) => {
+  const { artistId } = req.params;
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    user.followedArtists = (user.followedArtists || []).filter(
+      (a) => String(a.id) !== String(artistId)
+    );
+    await user.save();
+    res.json({ success: true, followedArtists: user.followedArtists });
+  } catch (error) {
+    console.error('Error unfollowing artist:', error.message);
+    res.status(500).json({ error: 'Failed to unfollow artist' });
   }
 });
 

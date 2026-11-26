@@ -2,8 +2,15 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
-import { Camera, Image as ImageIcon, Sparkles, RefreshCw, Upload, Check, X, User } from 'lucide-react';
+import { RefreshCw, Upload, Check, X } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {
+  PROFILE_BG_PATTERNS,
+  ProfileBgPattern,
+  getProfilePatternDataUri,
+  generateFallbackAvatarSvg,
+} from '@/lib/utils/profilePatterns';
+import { useTheme } from '@/components/ThemeProvider';
 
 interface ProfileEditModalProps {
   user: {
@@ -12,6 +19,8 @@ interface ProfileEditModalProps {
     bio?: string;
     bannerUrl?: string;
     bannerGradient?: string;
+    profileBgPattern?: ProfileBgPattern;
+    profileBgOpacity?: number;
     role?: string;
   };
   isOpen: boolean;
@@ -25,29 +34,40 @@ const DICEBEAR_STYLES = [
   { id: 'bottts', label: 'Robots' },
   { id: 'micah', label: 'Minimalist' },
   { id: 'avataaars', label: 'Classic' },
+  { id: 'thumbs', label: 'Abstract' },
 ];
 
 const BANNER_PRESETS = [
-  { id: 'obsidian', label: 'Obsidian Noir', css: 'bg-gradient-to-r from-[#0B0A09] via-[#141210] to-[#241F1A]' },
-  { id: 'cinema', label: 'Cinematic Amber', css: 'bg-gradient-to-r from-amber-950/60 via-[#141210] to-[#0B0A09]' },
-  { id: 'neon', label: 'Cyber Red', css: 'bg-gradient-to-r from-[#FF4B2B]/25 via-[#8B5CF6]/20 to-[#0B0A09]' },
-  { id: 'emerald', label: 'Soundstage Green', css: 'bg-gradient-to-r from-emerald-950/50 via-[#141210] to-[#0B0A09]' },
-  { id: 'purple', label: 'Midnight Violet', css: 'bg-gradient-to-r from-purple-950/60 via-[#141210] to-[#0B0A09]' },
-  { id: 'slate', label: 'Industrial Slate', css: 'bg-gradient-to-r from-slate-900 via-zinc-900 to-[#0B0A09]' },
+  { id: 'obsidian', label: 'Midnight Auditorium', css: 'bg-gradient-to-r from-[#12110f] via-[#1c1a18] to-[#262421]' },
+  { id: 'cinema', label: 'Golden Hour', css: 'bg-gradient-to-r from-[#451a03] via-[#78350f] to-[#1c1917]' },
+  { id: 'ember', label: 'Ember Horizon', css: 'bg-gradient-to-r from-[#7f1d1d] via-[#9a3412] to-[#1c1a18]' },
+  { id: 'emerald', label: 'Soundstage Emerald', css: 'bg-gradient-to-r from-[#064e3b] via-[#115e59] to-[#0f172a]' },
+  { id: 'indigo', label: 'Indigo Skyline', css: 'bg-gradient-to-r from-[#1e1b4b] via-[#312e81] to-[#0f172a]' },
+  { id: 'crimson', label: 'Velvet Curtain', css: 'bg-gradient-to-r from-[#4c0519] via-[#881337] to-[#1f1215]' },
+  { id: 'dusk', label: 'Twilight Dusk', css: 'bg-gradient-to-r from-[#2e1065] via-[#4c1d95] to-[#14111a]' },
+  { id: 'paper', label: 'Warm Paper', css: 'bg-gradient-to-r from-[#e5dfd3] via-[#f7f4ee] to-[#dcd4c6]' },
 ];
 
 export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditModalProps) {
-  const [activeTab, setActiveTab] = useState<'avatar' | 'banner' | 'info'>('avatar');
+  const { resolvedTheme } = useTheme();
+  const isLight = resolvedTheme === 'light';
+
+  const [activeTab, setActiveTab] = useState<'avatar' | 'banner' | 'background' | 'info'>('avatar');
   const [username, setUsername] = useState(user.username || '');
   const [bio, setBio] = useState(user.bio || '');
   const [avatarUrl, setAvatarUrl] = useState(user.avatar || '');
   const [bannerUrl, setBannerUrl] = useState(user.bannerUrl || '');
   const [bannerGradient, setBannerGradient] = useState(user.bannerGradient || BANNER_PRESETS[0].css);
+  const [bgPattern, setBgPattern] = useState<ProfileBgPattern>(user.profileBgPattern || 'none');
+  const [bgOpacity, setBgOpacity] = useState<number>(
+    typeof user.profileBgOpacity === 'number' ? user.profileBgOpacity : 0.06
+  );
 
   const [selectedStyle, setSelectedStyle] = useState('lorelei');
   const [seedList, setSeedList] = useState<string[]>([
-    'apollo', 'zeus', 'artemis', 'orion', 'athena', 'perseus', 'hermes', 'helios', 'selene', 'cassiopeia'
+    'apollo', 'zeus', 'artemis', 'orion', 'athena', 'perseus', 'hermes', 'helios', 'selene', 'cassiopeia',
   ]);
+  const [failedAvatars, setFailedAvatars] = useState<Record<string, boolean>>({});
 
   const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const bannerInputRef = useRef<HTMLInputElement | null>(null);
@@ -57,7 +77,6 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
     setMounted(true);
   }, []);
 
-  // Lock body scroll and listen for Escape key when modal is open
   useEffect(() => {
     if (isOpen) {
       const originalOverflow = document.body.style.overflow;
@@ -79,9 +98,13 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
 
   const refreshSeeds = () => {
     const randomWords = ['aura', 'pulse', 'echo', 'drift', 'vortex', 'sol', 'luna', 'prism', 'flux', 'zenith'];
-    const shuffled = randomWords.map(w => `${w}-${Math.floor(Math.random() * 1000)}`);
+    const shuffled = randomWords.map((w) => `${w}-${Math.floor(Math.random() * 1000)}`);
     setSeedList(shuffled);
+    setFailedAvatars({});
   };
+
+  const getDiceBearUrl = (style: string, seed: string) =>
+    `https://api.dicebear.com/9.x/${style}/svg?seed=${encodeURIComponent(seed)}&radius=50`;
 
   const handleAvatarFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -177,6 +200,8 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
       avatar: avatarUrl,
       bannerUrl: bannerUrl || undefined,
       bannerGradient: bannerUrl ? undefined : bannerGradient,
+      profileBgPattern: bgPattern,
+      profileBgOpacity: bgOpacity,
     };
 
     localStorage.setItem('cultpop_user', JSON.stringify(updated));
@@ -188,6 +213,8 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
 
   if (!isOpen || !mounted) return null;
 
+  const previewPatternUri = getProfilePatternDataUri(bgPattern, isLight);
+
   return createPortal(
     <div
       className="fixed inset-0 z-[100] overflow-y-auto"
@@ -196,287 +223,393 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
     >
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/85 backdrop-blur-md transition-opacity"
+        className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
         onClick={onClose}
         aria-hidden="true"
       />
 
-      {/* Centering frame: bottom drawer on mobile (<sm), centered dialog on desktop (sm+) */}
+      {/* Centering frame */}
       <div className="flex min-h-full items-end sm:items-center justify-center p-0 sm:p-4 text-center">
         <div
-          className="relative w-full max-w-lg transform rounded-t-3xl sm:rounded-2xl bg-[#141210] border-t sm:border border-[#241F1A] text-left shadow-2xl transition-all overflow-hidden flex flex-col max-h-[90vh] animate-slideUp sm:animate-fadeIn"
+          className="relative w-full max-w-lg transform rounded-t-[20px] sm:rounded-[16px] bg-[var(--surface)] border-t sm:border border-[var(--border)] text-left shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-slideUp sm:animate-fadeIn"
           onClick={(e) => e.stopPropagation()}
         >
           {/* Mobile Sheet Grab Handle */}
-          <div className="w-10 h-1 bg-white/20 rounded-full mx-auto mt-2.5 sm:hidden" />
-        
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#241F1A]">
-          <div>
-            <h2 className="text-base font-bold text-[#F4EFEA]">Customize Profile</h2>
-            <p className="text-xs text-[#9E968B]">Avatars, banner wall, and public details</p>
-          </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg text-[#9E968B] hover:text-[#F4EFEA] hover:bg-white/5 transition-colors"
-          >
-            <X size={18} />
-          </button>
-        </div>
+          <div className="w-10 h-1 bg-[var(--border)] rounded-full mx-auto mt-2.5 sm:hidden" />
 
-        {/* Tab Navigation */}
-        <div className="flex border-b border-[#241F1A] px-6 bg-[#0B0A09]/50">
-          <button
-            onClick={() => setActiveTab('avatar')}
-            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors ${
-              activeTab === 'avatar'
-                ? 'border-[#FF4B2B] text-[#FF4B2B]'
-                : 'border-transparent text-[#9E968B] hover:text-[#F4EFEA]'
-            }`}
-          >
-            Avatar
-          </button>
-          <button
-            onClick={() => setActiveTab('banner')}
-            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors ${
-              activeTab === 'banner'
-                ? 'border-[#FF4B2B] text-[#FF4B2B]'
-                : 'border-transparent text-[#9E968B] hover:text-[#F4EFEA]'
-            }`}
-          >
-            Banner Wall
-          </button>
-          <button
-            onClick={() => setActiveTab('info')}
-            className={`py-2.5 px-4 text-xs font-semibold border-b-2 transition-colors ${
-              activeTab === 'info'
-                ? 'border-[#FF4B2B] text-[#FF4B2B]'
-                : 'border-transparent text-[#9E968B] hover:text-[#F4EFEA]'
-            }`}
-          >
-            Details
-          </button>
-        </div>
-
-        {/* Modal Body */}
-        <div className="p-6 overflow-y-auto space-y-5 flex-1">
-          {/* TAB 1: AVATAR */}
-          {activeTab === 'avatar' && (
-            <div className="space-y-5">
-              {/* Current Preview */}
-              <div className="flex items-center gap-4 p-3 rounded-xl bg-[#0B0A09] border border-[#241F1A]">
-                <div className="w-16 h-16 rounded-full overflow-hidden bg-[#141210] border-2 border-[#FF4B2B] shrink-0">
-                  {avatarUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={avatarUrl} alt="Preview" className="w-full h-full object-cover" />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-lg font-bold text-[#FF4B2B]">
-                      {username[0]?.toUpperCase() || 'U'}
-                    </div>
-                  )}
-                </div>
-                <div className="min-w-0">
-                  <h4 className="text-xs font-bold text-[#F4EFEA]">Selected Avatar</h4>
-                  <p className="text-[11px] text-[#9E968B] truncate">
-                    Pick a free illustrated avatar or upload your photo
-                  </p>
-                  <button
-                    onClick={() => avatarInputRef.current?.click()}
-                    className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[#FF4B2B] hover:underline font-semibold"
-                  >
-                    <Upload size={12} /> Upload Photo
-                  </button>
-                  <input
-                    ref={avatarInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handleAvatarFileUpload}
-                    className="hidden"
-                  />
-                </div>
-              </div>
-
-              {/* Style Switcher */}
-              <div className="space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-semibold text-[#9E968B] uppercase tracking-wider">
-                    Free Avatar Styles
-                  </span>
-                  <button
-                    onClick={refreshSeeds}
-                    className="flex items-center gap-1 text-[11px] text-[#FF4B2B] hover:underline"
-                  >
-                    <RefreshCw size={11} /> New Options
-                  </button>
-                </div>
-                <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
-                  {DICEBEAR_STYLES.map((style) => (
-                    <button
-                      key={style.id}
-                      onClick={() => setSelectedStyle(style.id)}
-                      className={`px-3 py-1 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
-                        selectedStyle === style.id
-                          ? 'bg-[#FF4B2B] text-[#0B0A09] font-bold'
-                          : 'bg-[#0B0A09] text-[#9E968B] hover:text-[#F4EFEA] border border-[#241F1A]'
-                      }`}
-                    >
-                      {style.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Avatar Grid (DiceBear API) */}
-              <div className="grid grid-cols-5 gap-2.5">
-                {seedList.map((seed) => {
-                  const url = `https://api.dicebear.com/7.x/${selectedStyle}/svg?seed=${seed}&backgroundColor=0b0a09,141210`;
-                  const isSelected = avatarUrl === url;
-                  return (
-                    <button
-                      key={seed}
-                      onClick={() => setAvatarUrl(url)}
-                      className={`group relative aspect-square rounded-xl overflow-hidden p-1.5 transition-all ${
-                        isSelected
-                          ? 'border-2 border-[#FF4B2B] bg-[#FF4B2B]/10 scale-105'
-                          : 'border border-[#241F1A] bg-[#0B0A09] hover:border-[#FF4B2B]/50'
-                      }`}
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt={seed} className="w-full h-full object-contain" />
-                      {isSelected && (
-                        <div className="absolute top-1 right-1 w-3.5 h-3.5 rounded-full bg-[#FF4B2B] flex items-center justify-center">
-                          <Check size={9} className="text-black stroke-[3]" />
-                        </div>
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
+          {/* Header */}
+          <div className="flex items-center justify-between px-5 sm:px-6 py-4 border-b border-[var(--border-subtle)]">
+            <div>
+              <h2 className="text-base font-medium text-[var(--text-primary)] font-display">Customize profile</h2>
+              <p className="text-xs text-[var(--text-secondary)]">Avatar, banner wall, background, and details</p>
             </div>
-          )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1.5 rounded-[8px] text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors duration-150 cursor-pointer"
+              aria-label="Close"
+            >
+              <X size={18} strokeWidth={1.5} />
+            </button>
+          </div>
 
-          {/* TAB 2: BANNER WALL */}
-          {activeTab === 'banner' && (
-            <div className="space-y-5">
-              {/* Banner Preview */}
-              <div className="space-y-1.5">
-                <span className="text-xs font-semibold text-[#9E968B]">Live Banner Preview</span>
-                <div
-                  className={`w-full h-24 rounded-xl overflow-hidden border border-[#241F1A] relative flex items-center justify-center ${
-                    !bannerUrl ? bannerGradient : ''
-                  }`}
-                >
-                  {bannerUrl && (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={bannerUrl} alt="Banner Preview" className="w-full h-full object-cover" />
-                  )}
-                  <span className="text-[11px] font-mono text-white/50 backdrop-blur-sm px-2 py-0.5 rounded bg-black/40">
-                    {bannerUrl ? 'Custom Image' : 'Preset Gradient'}
-                  </span>
+          {/* Tab Navigation */}
+          <div className="flex border-b border-[var(--border-subtle)] px-4 sm:px-6 bg-[var(--background)] overflow-x-auto scrollbar-hide">
+            {[
+              { id: 'avatar', label: 'Avatar' },
+              { id: 'banner', label: 'Banner' },
+              { id: 'background', label: 'Background' },
+              { id: 'info', label: 'Details' },
+            ].map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as any)}
+                className={`py-2.5 px-3.5 text-xs font-medium border-b-2 transition-colors duration-150 whitespace-nowrap cursor-pointer ${
+                  activeTab === tab.id
+                    ? 'border-[var(--accent)] text-[var(--accent)]'
+                    : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+
+          {/* Modal Body */}
+          <div className="p-5 sm:p-6 overflow-y-auto space-y-5 flex-1">
+            {/* TAB 1: AVATAR */}
+            {activeTab === 'avatar' && (
+              <div className="space-y-5">
+                {/* Current Preview */}
+                <div className="flex items-center gap-4 p-3.5 rounded-[12px] bg-[var(--background)] border border-[var(--border-subtle)]">
+                  <div className="w-16 h-16 rounded-full overflow-hidden bg-[var(--surface-elevated)] border-2 border-[var(--accent)] shrink-0">
+                    {avatarUrl && (avatarUrl.startsWith('http') || avatarUrl.startsWith('data:')) ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatarUrl}
+                        alt="Avatar preview"
+                        className="w-full h-full object-cover"
+                        onError={() => setAvatarUrl(generateFallbackAvatarSvg(username || 'C'))}
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-lg font-medium text-[var(--accent)]">
+                        {username[0]?.toUpperCase() || 'U'}
+                      </div>
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="text-xs font-medium text-[var(--text-primary)]">Selected avatar</h4>
+                    <p className="text-xs text-[var(--text-secondary)] truncate">
+                      Pick an illustrated avatar or upload your own photo
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => avatarInputRef.current?.click()}
+                      className="mt-1.5 inline-flex items-center gap-1.5 text-xs text-[var(--accent)] hover:underline font-medium cursor-pointer"
+                    >
+                      <Upload size={12} strokeWidth={1.5} />
+                      <span>Upload photo</span>
+                    </button>
+                    <input
+                      ref={avatarInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleAvatarFileUpload}
+                      className="hidden"
+                    />
+                  </div>
                 </div>
-              </div>
 
-              {/* Upload Custom Banner */}
-              <div className="p-3.5 rounded-xl bg-[#0B0A09] border border-[#241F1A] flex items-center justify-between">
-                <div>
-                  <h4 className="text-xs font-bold text-[#F4EFEA]">Custom Wall Photo</h4>
-                  <p className="text-[11px] text-[#9E968B]">Upload your personal banner wallpaper</p>
-                </div>
-                <button
-                  onClick={() => bannerInputRef.current?.click()}
-                  className="px-3 py-1.5 rounded-lg bg-[#141210] hover:bg-[#1E1B17] text-xs font-semibold text-[#F4EFEA] border border-[#241F1A] flex items-center gap-1.5 transition-colors"
-                >
-                  <Upload size={13} /> Upload Image
-                </button>
-                <input
-                  ref={bannerInputRef}
-                  type="file"
-                  accept="image/*"
-                  onChange={handleBannerFileUpload}
-                  className="hidden"
-                />
-              </div>
-
-              {/* Presets */}
-              <div className="space-y-2">
-                <span className="text-xs font-semibold text-[#9E968B] uppercase tracking-wider">
-                  Or Pick An Obsidian Theme Wall
-                </span>
-                <div className="grid grid-cols-2 gap-2.5">
-                  {BANNER_PRESETS.map((preset) => {
-                    const isSelected = !bannerUrl && bannerGradient === preset.css;
-                    return (
+                {/* Style Switcher */}
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-medium text-[var(--text-secondary)]">
+                      Avatar styles
+                    </span>
+                    <button
+                      type="button"
+                      onClick={refreshSeeds}
+                      className="flex items-center gap-1 text-xs text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      <RefreshCw size={12} strokeWidth={1.5} />
+                      <span>New options</span>
+                    </button>
+                  </div>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+                    {DICEBEAR_STYLES.map((style) => (
                       <button
-                        key={preset.id}
-                        onClick={() => {
-                          setBannerUrl('');
-                          setBannerGradient(preset.css);
-                        }}
-                        className={`h-16 rounded-xl border p-3 flex items-end transition-all text-left ${preset.css} ${
-                          isSelected
-                            ? 'border-[#FF4B2B] ring-1 ring-[#FF4B2B]'
-                            : 'border-[#241F1A] hover:border-white/30'
+                        key={style.id}
+                        type="button"
+                        onClick={() => setSelectedStyle(style.id)}
+                        className={`h-8 px-3 rounded-[8px] text-xs font-medium whitespace-nowrap transition-colors duration-150 cursor-pointer ${
+                          selectedStyle === style.id
+                            ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                            : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border-subtle)]'
                         }`}
                       >
-                        <span className="text-xs font-bold text-white drop-shadow-md">
-                          {preset.label}
-                        </span>
+                        {style.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Avatar Grid (Open Avatar API with reliable fallback) */}
+                <div className="grid grid-cols-5 gap-2.5">
+                  {seedList.map((seed) => {
+                    const primaryUrl = getDiceBearUrl(selectedStyle, seed);
+                    const fallbackUrl = generateFallbackAvatarSvg(`${selectedStyle}-${seed}`);
+                    const key = `${selectedStyle}-${seed}`;
+                    const displayUrl = failedAvatars[key] ? fallbackUrl : primaryUrl;
+                    const isSelected = avatarUrl === displayUrl || avatarUrl === primaryUrl;
+
+                    return (
+                      <button
+                        key={seed}
+                        type="button"
+                        onClick={() => setAvatarUrl(displayUrl)}
+                        className={`group relative aspect-square rounded-[10px] overflow-hidden p-1.5 transition-[border-color,background-color] duration-150 cursor-pointer ${
+                          isSelected
+                            ? 'border-2 border-[var(--accent)] bg-[var(--accent-soft)]'
+                            : 'border border-[var(--border-subtle)] bg-[var(--background)] hover:border-[var(--border)]'
+                        }`}
+                      >
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={displayUrl}
+                          alt={seed}
+                          loading="lazy"
+                          onError={() => {
+                            if (!failedAvatars[key]) {
+                              setFailedAvatars((prev) => ({ ...prev, [key]: true }));
+                            }
+                          }}
+                          className="w-full h-full object-contain rounded-full"
+                        />
+                        {isSelected && (
+                          <div className="absolute top-1 right-1 w-4 h-4 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center">
+                            <Check size={10} strokeWidth={2.5} />
+                          </div>
+                        )}
                       </button>
                     );
                   })}
                 </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* TAB 3: DETAILS */}
-          {activeTab === 'info' && (
-            <div className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#9E968B]">Username</label>
-                <input
-                  type="text"
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value)}
-                  className="w-full bg-[#0B0A09] border border-[#241F1A] focus:border-[#FF4B2B] rounded-xl px-3.5 py-2 text-xs text-[#F4EFEA] outline-none"
-                  placeholder="Your handle"
-                />
+            {/* TAB 2: BANNER WALL */}
+            {activeTab === 'banner' && (
+              <div className="space-y-5">
+                {/* Banner Preview */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-medium text-[var(--text-secondary)] block">Live banner preview</span>
+                  <div
+                    className={`w-full h-24 rounded-[12px] overflow-hidden border border-[var(--border-subtle)] relative flex items-center justify-center ${
+                      !bannerUrl ? bannerGradient : ''
+                    }`}
+                  >
+                    {bannerUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={bannerUrl} alt="Banner Preview" className="w-full h-full object-cover" />
+                    )}
+                    <span className="text-xs font-medium text-white px-2.5 py-1 rounded-[6px] bg-black/50 backdrop-blur-sm">
+                      {bannerUrl ? 'Custom image' : 'Preset banner'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Upload Custom Banner */}
+                <div className="p-3.5 rounded-[12px] bg-[var(--background)] border border-[var(--border-subtle)] flex items-center justify-between gap-3">
+                  <div>
+                    <h4 className="text-xs font-medium text-[var(--text-primary)]">Custom banner image</h4>
+                    <p className="text-xs text-[var(--text-muted)]">Upload a landscape image (max 3MB)</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => bannerInputRef.current?.click()}
+                    className="h-8 px-3 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--surface)] text-xs font-medium text-[var(--text-primary)] border border-[var(--border)] flex items-center gap-1.5 transition-colors duration-150 cursor-pointer shrink-0"
+                  >
+                    <Upload size={14} strokeWidth={1.5} />
+                    <span>Upload</span>
+                  </button>
+                  <input
+                    ref={bannerInputRef}
+                    type="file"
+                    accept="image/*"
+                    onChange={handleBannerFileUpload}
+                    className="hidden"
+                  />
+                </div>
+
+                {/* Presets */}
+                <div className="space-y-2">
+                  <span className="text-xs font-medium text-[var(--text-secondary)] block">
+                    Curated banners
+                  </span>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {BANNER_PRESETS.map((preset) => {
+                      const isSelected = !bannerUrl && bannerGradient === preset.css;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setBannerUrl('');
+                            setBannerGradient(preset.css);
+                          }}
+                          className={`h-14 rounded-[10px] border p-2.5 flex items-end transition-[border-color] duration-150 text-left cursor-pointer ${preset.css} ${
+                            isSelected
+                              ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]'
+                              : 'border-[var(--border-subtle)] hover:border-[var(--border)]'
+                          }`}
+                        >
+                          <span className={`text-xs font-medium ${preset.id === 'paper' ? 'text-[#1f1b16]' : 'text-white'}`}>
+                            {preset.label}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
+            )}
 
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#9E968B]">Bio</label>
-                <textarea
-                  rows={3}
-                  value={bio}
-                  onChange={(e) => setBio(e.target.value)}
-                  className="w-full bg-[#0B0A09] border border-[#241F1A] focus:border-[#FF4B2B] rounded-xl px-3.5 py-2 text-xs text-[#F4EFEA] outline-none resize-none"
-                  placeholder="Tell others what you love watching, listening, or playing..."
-                />
+            {/* TAB 3: BACKGROUND PATTERNS (WhatsApp-style) */}
+            {activeTab === 'background' && (
+              <div className="space-y-5">
+                {/* Live Background Preview */}
+                <div className="space-y-1.5">
+                  <span className="text-xs font-medium text-[var(--text-secondary)] block">
+                    Profile background preview
+                  </span>
+                  <div className="relative h-28 rounded-[12px] bg-[var(--background)] border border-[var(--border-subtle)] overflow-hidden p-4 flex items-center justify-center">
+                    {previewPatternUri && (
+                      <div
+                        className="absolute inset-0 pointer-events-none"
+                        style={{
+                          backgroundImage: previewPatternUri,
+                          opacity: bgOpacity,
+                        }}
+                      />
+                    )}
+                    <div className="relative z-10 px-4 py-2 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]">
+                      Sample profile card stays crisp and readable
+                    </div>
+                  </div>
+                </div>
+
+                {/* Pattern Picker */}
+                <div className="space-y-2">
+                  <span className="text-xs font-medium text-[var(--text-secondary)] block">
+                    Pattern style
+                  </span>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                    {PROFILE_BG_PATTERNS.map((pat) => {
+                      const isSelected = bgPattern === pat.id;
+                      const thumbUri = getProfilePatternDataUri(pat.id, isLight);
+                      return (
+                        <button
+                          key={pat.id}
+                          type="button"
+                          onClick={() => setBgPattern(pat.id)}
+                          className={`relative p-3 rounded-[10px] border text-left transition-[border-color,background-color] duration-150 cursor-pointer overflow-hidden ${
+                            isSelected
+                              ? 'bg-[var(--surface-elevated)] border-[var(--accent)]'
+                              : 'bg-[var(--background)] border-[var(--border-subtle)] hover:border-[var(--border)]'
+                          }`}
+                        >
+                          {thumbUri && (
+                            <div
+                              className="absolute inset-0 pointer-events-none"
+                              style={{ backgroundImage: thumbUri, opacity: 0.12 }}
+                            />
+                          )}
+                          <div className="relative z-10">
+                            <span className="text-xs font-medium text-[var(--text-primary)] block">
+                              {pat.label}
+                            </span>
+                            <span className="text-[11px] text-[var(--text-muted)] block mt-0.5">
+                              {pat.desc}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Opacity Slider */}
+                {bgPattern !== 'none' && (
+                  <div className="p-3.5 rounded-[12px] bg-[var(--background)] border border-[var(--border-subtle)] space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-medium text-[var(--text-primary)]">Pattern opacity</span>
+                      <span className="font-mono tabular-nums text-[var(--text-secondary)]">
+                        {Math.round(bgOpacity * 100)}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0.03}
+                      max={0.18}
+                      step={0.01}
+                      value={bgOpacity}
+                      onChange={(e) => setBgOpacity(parseFloat(e.target.value))}
+                      className="w-full accent-[var(--accent)] cursor-pointer"
+                    />
+                  </div>
+                )}
               </div>
-            </div>
-          )}
-        </div>
+            )}
 
-        {/* Footer Actions */}
-        <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-[#241F1A] bg-[#0B0A09]">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 rounded-xl text-xs font-semibold text-[#9E968B] hover:text-[#F4EFEA] transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            className="px-5 py-2 rounded-xl text-xs font-bold text-[#0B0A09] bg-[#FF4B2B] hover:bg-[#ff6245] transition-colors shadow-md"
-          >
-            Save Changes
-          </button>
-        </div>
+            {/* TAB 4: DETAILS */}
+            {activeTab === 'info' && (
+              <div className="space-y-4">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[var(--text-secondary)] block">Username</label>
+                  <input
+                    type="text"
+                    value={username}
+                    onChange={(e) => setUsername(e.target.value)}
+                    className="w-full h-10 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3.5 text-sm text-[var(--text-primary)] outline-none"
+                    placeholder="Your handle"
+                  />
+                </div>
 
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-[var(--text-secondary)] block">Bio</label>
+                  <textarea
+                    rows={3}
+                    value={bio}
+                    onChange={(e) => setBio(e.target.value)}
+                    className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] p-3 text-sm text-[var(--text-primary)] outline-none resize-none"
+                    placeholder="Tell others what you love watching, listening, or playing..."
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Footer Actions */}
+          <div className="flex items-center justify-end gap-2.5 px-5 sm:px-6 py-4 border-t border-[var(--border-subtle)] bg-[var(--background)]">
+            <button
+              type="button"
+              onClick={onClose}
+              className="h-9 px-4 rounded-[8px] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={handleSave}
+              className="h-9 px-5 rounded-[8px] text-xs font-medium text-[var(--accent-foreground)] bg-[var(--accent)] hover:bg-[var(--primary-hover)] transition-colors duration-150 cursor-pointer"
+            >
+              Save changes
+            </button>
+          </div>
+        </div>
       </div>
-    </div>
-  </div>,
-  document.body
-);
+    </div>,
+    document.body
+  );
 }
-

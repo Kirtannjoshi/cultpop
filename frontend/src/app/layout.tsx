@@ -10,12 +10,13 @@ import { Providers } from "./providers";
 const inter = Inter({
   variable: "--font-inter",
   subsets: ["latin"],
+  weight: ["400", "500", "600"],
 });
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
   subsets: ["latin"],
-  weight: ["600", "700", "800"],
+  weight: ["400", "500", "600"],
 });
 
 export const metadata: Metadata = {
@@ -65,7 +66,7 @@ export const viewport = {
   maximumScale: 5,
   userScalable: true,
   viewportFit: "cover" as const,
-  themeColor: "#0B0A09",
+  themeColor: "#161513",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -90,15 +91,22 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 if (theme === 'system') {
                   resolved = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
                 }
-                document.documentElement.classList.add(resolved);
-                document.documentElement.setAttribute('data-theme', resolved);
-                document.documentElement.style.colorScheme = resolved;
+                var root = document.documentElement;
+                root.classList.add(resolved);
+                root.setAttribute('data-theme', resolved);
+                root.style.colorScheme = resolved === 'light' ? 'light' : 'dark';
+                var presets = { red: '#FF4B2B', vermilion: '#E11D48', amber: '#D97706', jade: '#059669', cyan: '#0891B2', indigo: '#4F46E5', violet: '#7C3AED' };
+                var acc = localStorage.getItem('cultpop_accent') || 'red';
+                var hex = acc === 'custom' ? (localStorage.getItem('cultpop_custom_accent') || '#FF4B2B') : (presets[acc] || '#FF4B2B');
+                root.setAttribute('data-accent', acc);
+                root.style.setProperty('--primary', hex);
+                root.style.setProperty('--accent', hex);
               } catch (e) {}
             `,
           }}
         />
       </head>
-      <body className="min-h-full flex flex-col bg-background text-text-primary transition-colors duration-200 selection:bg-[#FF4B2B] selection:text-[#0B0A09]">
+      <body className="min-h-full flex flex-col bg-background text-text-primary transition-colors duration-180 selection:bg-[var(--accent)] selection:text-white">
         <Providers>
           <OfflineDetector />
           <ServiceWorkerRegister />

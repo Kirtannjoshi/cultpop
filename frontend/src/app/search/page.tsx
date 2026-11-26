@@ -239,22 +239,22 @@ function SearchContent() {
   ];
 
   return (
-    <div className="min-h-screen bg-zinc-950 text-white">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)]">
       {/* Search Header Banner */}
-      <div className="w-full border-b border-white/5 px-4 sm:px-8 lg:px-16 py-8 md:py-12 bg-zinc-950/80 backdrop-blur-xl">
+      <div className="w-full border-b border-[var(--border-subtle)] px-4 sm:px-8 lg:px-16 py-8 md:py-12 bg-[var(--surface)]/80 backdrop-blur-xl">
         <div className="max-w-4xl mx-auto space-y-4">
-          <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] bg-[#FF4B2B]/10 px-3 py-1 rounded-md border border-[#FF4B2B]/20 inline-flex items-center gap-1.5">
-            <Sparkles size={11} /> Unified CultPop Search Engine
+          <span className="text-[10px] font-medium uppercase tracking-widest text-[var(--accent)] bg-[var(--accent-soft)] px-3 py-1 rounded-md border border-[var(--accent)]/20 inline-flex items-center gap-1.5">
+            <Sparkles size={11} /> Unified CultPop search
           </span>
-          <h1 className="text-2xl sm:text-4xl font-black text-white tracking-tight">
-            Search Across Media
+          <h1 className="text-2xl sm:text-4xl font-medium font-display text-[var(--text-primary)] tracking-tight">
+            Search across media
           </h1>
-          <p className="text-xs text-zinc-400">
+          <p className="text-xs text-[var(--text-secondary)]">
             Discover movies, TV series, video games, original motion picture scores, artists, and books in one place.
           </p>
 
           <div className="relative pt-2">
-            <svg className="absolute left-4 top-6 w-5 h-5 text-zinc-500 pointer-events-none" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <svg className="absolute left-4 top-6 w-5 h-5 text-[var(--text-muted)] pointer-events-none" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
               <circle cx="11" cy="11" r="8" />
               <path d="m21 21-4.35-4.35" />
             </svg>
@@ -265,12 +265,12 @@ function SearchContent() {
               placeholder="Search movie, TV series, video game, book, soundtrack, or artist..."
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full bg-zinc-900 border border-white/10 focus:border-[#FF4B2B] text-white placeholder-zinc-500 pl-12 pr-12 py-4 text-sm md:text-base outline-none transition-all rounded-2xl shadow-2xl"
+              className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] text-[var(--text-primary)] placeholder-[var(--text-muted)] pl-12 pr-12 py-4 text-sm md:text-base outline-none transition-all rounded-2xl"
             />
 
             {loading && (
               <div className="absolute right-4 top-6">
-                <div className="w-5 h-5 border-2 border-[#FF4B2B]/30 border-t-[#FF4B2B] rounded-full animate-spin" />
+                <div className="w-5 h-5 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
               </div>
             )}
 
@@ -287,7 +287,7 @@ function SearchContent() {
                   setSearched(false);
                   setActiveCategory('all');
                 }}
-                className="absolute right-4 top-6 text-zinc-400 hover:text-white transition-colors cursor-pointer text-sm"
+                className="absolute right-4 top-6 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer text-sm"
               >
                 ✕
               </button>
@@ -300,15 +300,15 @@ function SearchContent() {
               <button
                 key={tab.key}
                 onClick={() => setActiveCategory(tab.key)}
-                className={`px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap border flex items-center gap-1.5 ${
+                className={`px-4 py-2 rounded-xl text-xs font-medium tracking-wide transition-all cursor-pointer whitespace-nowrap border flex items-center gap-1.5 ${
                   activeCategory === tab.key
-                    ? 'bg-[#FF4B2B] text-zinc-950 border-[#FF4B2B] font-black shadow-md'
-                    : 'bg-zinc-900/60 text-zinc-400 hover:text-white border-white/5'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-sm'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
                 }`}
               >
                 <span>{tab.label}</span>
                 {searched && tab.count !== undefined && tab.count > 0 && (
-                  <span className={`text-[9px] px-1.5 py-0.2 rounded-full font-extrabold ${activeCategory === tab.key ? 'bg-zinc-950 text-[#FF4B2B]' : 'bg-white/10 text-zinc-300'}`}>
+                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold ${activeCategory === tab.key ? 'bg-black/20 text-white' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)]'}`}>
                     {tab.count}
                   </span>
                 )}
@@ -322,8 +322,8 @@ function SearchContent() {
       <div>
         {!loading && searched && !hasAnyResults && (
           <div className="px-6 lg:px-12 pt-16 text-center space-y-2">
-            <p className="text-white/40 text-lg font-bold">No results found for &ldquo;{query}&rdquo;</p>
-            <p className="text-xs text-zinc-500">Try searching for popular titles like Project Hail Mary, Harry Potter, Dune, Cyberpunk, or The Witcher.</p>
+            <p className="text-[var(--text-muted)] text-lg font-medium">No results found for &ldquo;{query}&rdquo;</p>
+            <p className="text-xs text-[var(--text-muted)]">Try searching for popular titles like Project Hail Mary, Harry Potter, Dune, Cyberpunk, or The Witcher.</p>
           </div>
         )}
 
@@ -334,10 +334,10 @@ function SearchContent() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Clapperboard size={18} className="text-[#FF4B2B]" />
-                    <h2 className="text-sm font-black uppercase tracking-widest text-white">Movies & TV Series</h2>
+                    <Clapperboard size={16} strokeWidth={1.5} className="text-[var(--accent)]" />
+                    <h2 className="text-sm font-medium text-[var(--text-primary)]">Movies & TV series</h2>
                   </div>
-                  <span className="text-xs text-zinc-500">{moviesResults.length} items</span>
+                  <span className="text-xs text-[var(--text-muted)]">{moviesResults.length} items</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
                   {moviesResults.map((item) => (
@@ -363,10 +363,10 @@ function SearchContent() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Gamepad2 size={18} className="text-emerald-400" />
-                    <h2 className="text-sm font-black uppercase tracking-widest text-white">Video Games</h2>
+                    <Gamepad2 size={16} strokeWidth={1.5} className="text-emerald-500" />
+                    <h2 className="text-sm font-medium text-[var(--text-primary)]">Video games</h2>
                   </div>
-                  <span className="text-xs text-zinc-500">{gamesResults.length} items</span>
+                  <span className="text-xs text-[var(--text-muted)]">{gamesResults.length} items</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
                   {gamesResults.map((item) => (
@@ -391,10 +391,10 @@ function SearchContent() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <User size={18} className="text-pink-400" />
-                    <h2 className="text-sm font-black uppercase tracking-widest text-white">Artists & Performers</h2>
+                    <User size={16} strokeWidth={1.5} className="text-pink-500" />
+                    <h2 className="text-sm font-medium text-[var(--text-primary)]">Artists & performers</h2>
                   </div>
-                  <span className="text-xs text-zinc-500">{musicArtists.length} items</span>
+                  <span className="text-xs text-[var(--text-muted)]">{musicArtists.length} items</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
                   {musicArtists.map((item) => (
@@ -418,10 +418,10 @@ function SearchContent() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Disc3 size={18} className="text-[#FF4B2B]" />
-                    <h2 className="text-sm font-black uppercase tracking-widest text-white">Music Albums & OSTs</h2>
+                    <Disc3 size={16} strokeWidth={1.5} className="text-[var(--accent)]" />
+                    <h2 className="text-sm font-medium text-[var(--text-primary)]">Music albums & OSTs</h2>
                   </div>
-                  <span className="text-xs text-zinc-500">{musicResults.length} items</span>
+                  <span className="text-xs text-[var(--text-muted)]">{musicResults.length} items</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
                   {musicResults.map((item) => (
@@ -445,10 +445,10 @@ function SearchContent() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <BookOpen size={18} className="text-purple-400" />
-                    <h2 className="text-sm font-black uppercase tracking-widest text-white">Books & Literature</h2>
+                    <BookOpen size={16} strokeWidth={1.5} className="text-purple-500" />
+                    <h2 className="text-sm font-medium text-[var(--text-primary)]">Books & literature</h2>
                   </div>
-                  <span className="text-xs text-zinc-500">{bookResults.length} items</span>
+                  <span className="text-xs text-[var(--text-muted)]">{bookResults.length} items</span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
                   {bookResults.map((item) => (
@@ -476,9 +476,9 @@ function SearchContent() {
             {!loadingTrending && trendingMovies.length > 0 && (
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <TrendingUp size={18} className="text-[#FF4B2B]" />
-                  <h2 className="text-sm font-black uppercase tracking-widest text-white border-l-2 border-[#FF4B2B] pl-3">
-                    Trending Movies
+                  <TrendingUp size={16} strokeWidth={1.5} className="text-[var(--accent)]" />
+                  <h2 className="text-sm font-medium text-[var(--text-primary)] border-l-2 border-[var(--accent)] pl-3">
+                    Trending movies
                   </h2>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
@@ -502,9 +502,9 @@ function SearchContent() {
             {!loadingTrending && trendingTv.length > 0 && (
               <section className="space-y-4">
                 <div className="flex items-center gap-2">
-                  <TrendingUp size={18} className="text-blue-500" />
-                  <h2 className="text-sm font-black uppercase tracking-widest text-white border-l-2 border-blue-500 pl-3">
-                    Trending TV Series
+                  <TrendingUp size={16} strokeWidth={1.5} className="text-blue-500" />
+                  <h2 className="text-sm font-medium text-[var(--text-primary)] border-l-2 border-blue-500 pl-3">
+                    Trending TV series
                   </h2>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-3 sm:gap-4">
@@ -535,10 +535,10 @@ function SearchContent() {
 export default function SearchPage() {
   return (
     <Suspense fallback={
-      <div className="min-h-screen bg-zinc-950 w-full max-w-[2000px] mx-auto px-6 sm:px-8 lg:px-16 py-12">
+      <div className="min-h-screen bg-[var(--background)] w-full max-w-[2000px] mx-auto px-6 sm:px-8 lg:px-16 py-12">
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-6">
           {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div key={i} className="relative aspect-[2/3] w-full overflow-hidden bg-white/5 border border-white/10 rounded-2xl animate-pulse" />
+            <div key={i} className="relative aspect-[2/3] w-full overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl" />
           ))}
         </div>
       </div>

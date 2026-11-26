@@ -1,10 +1,10 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import Image from 'next/image';
-import { Play, Plus, Check, FolderPlus, RotateCcw, Bookmark, Heart, Repeat, BookmarkPlus } from 'lucide-react';
+import { Play, Plus, Check, Heart, Repeat, BookmarkPlus, MoreHorizontal, Star, X } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { SourceModal } from './SourceModal';
 import { VideoPlayer } from './VideoPlayer';
@@ -13,6 +13,13 @@ import MovieSoundtrack from './MovieSoundtrack';
 import SpotifyArtistCard from './SpotifyArtistCard';
 import { FranchiseEcosystem } from './FranchiseEcosystem';
 import { API_URL } from '../lib/config';
+import { getSafePosterUrl, getSafeBackdropUrl } from '@/lib/utils/movieImage';
+import {
+  getLocalFollowedArtists,
+  syncFollowedArtistsFromBackend,
+  toggleFollowArtist,
+  FOLLOWED_ARTISTS_EVENT,
+} from '@/lib/services/followedArtistsService';
 
 interface Movie {
   id: number;
@@ -153,6 +160,9 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   const [selectedColId, setSelectedColId] = useState('');
   const [showColPopover, setShowColPopover] = useState(false);
   const [newCollectionName, setNewCollectionName] = useState('');
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const [isSynopsisExpanded, setIsSynopsisExpanded] = useState(false);
   const [activeDetailTab, setActiveDetailTab] = useState<'feed' | 'soundtrack'>('feed');
   const [isWatched, setIsWatched] = useState(false);
   const [watchedLoading, setWatchedLoading] = useState(false);
@@ -167,19 +177,63 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   const [hasStreaming, setHasStreaming] = useState<boolean | null>(null);
   // Personalised poster: re-fetched on mount with JWT so affinity engine can select artwork
   const [personalizedPosterPath, setPersonalizedPosterPath] = useState<string | null>(null);
+  const [followedArtistIds, setFollowedArtistIds] = useState<Set<string>>(new Set());
+
+  useEffect(() => {
+    setFollowedArtistIds(new Set(getLocalFollowedArtists().map((a) => a.id)));
+    syncFollowedArtistsFromBackend().then((list) => {
+      setFollowedArtistIds(new Set(list.map((a) => a.id)));
+    });
+    const onUpdate = () => {
+      setFollowedArtistIds(new Set(getLocalFollowedArtists().map((a) => a.id)));
+    };
+    window.addEventListener(FOLLOWED_ARTISTS_EVENT, onUpdate);
+    return () => window.removeEventListener(FOLLOWED_ARTISTS_EVENT, onUpdate);
+  }, []);
+
+  const handleToggleFollowPerson = async (
+    e: React.MouseEvent,
+    person: { id: number | string; name: string; profile_path?: string | null },
+    role: string
+  ) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!person?.id || !person?.name) return;
+    const { followed, list } = await toggleFollowArtist({
+      id: String(person.id),
+      name: person.name,
+      role,
+      profile_path: person.profile_path || '',
+    });
+    setFollowedArtistIds(new Set(list.map((a) => a.id)));
+    toast.success(followed ? `Following ${person.name}` : `Unfollowed ${person.name}`);
+  };
 
   const [currentUser, setCurrentUser] = useState<{ username: string; avatar: string } | null>(null);
   const [followedActors, setFollowedActors] = useState<any[]>([]);
 
+  // Close more menu on click outside
+  useEffect(() => {
+    const handleOutsideClick = (e: MouseEvent) => {
+      if (moreMenuRef.current && !moreMenuRef.current.contains(e.target as Node)) {
+        setShowMoreMenu(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
+
   // Lock body scroll when any modal is open
   useEffect(() => {
-    if (showLogModal || showTrailerModal) {
+    if (showLogModal || showTrailerModal || showColPopover) {
       const orig = document.body.style.overflow;
       document.body.style.overflow = 'hidden';
       const handleKeyDown = (e: KeyboardEvent) => {
         if (e.key === 'Escape') {
           setShowLogModal(false);
           setShowTrailerModal(false);
+          setShowColPopover(false);
+          setShowMoreMenu(false);
         }
       };
       window.addEventListener('keydown', handleKeyDown);
@@ -188,7 +242,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         window.removeEventListener('keydown', handleKeyDown);
       };
     }
-  }, [showLogModal, showTrailerModal]);
+  }, [showLogModal, showTrailerModal, showColPopover]);
 
 
 
@@ -422,8 +476,14 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     async function fetchCredits() {
       try {
         const apiBase = isTv ? 'tv' : 'movies';
-        const res = await fetch(`${API_URL}/api/${apiBase}/${movie.id}/credits`);
-        if (res.ok) {
+        let res = await fetch(`${API_URL}/api/${apiBase}/${movie.id}/credits`).catch(() => null);
+        if (!res || !res.ok) {
+          const tmdbEndpoint = isTv ? 'tv' : 'movie';
+          res = await fetch(
+            `https://api.themoviedb.org/3/${tmdbEndpoint}/${movie.id}/credits?api_key=13bcc74d628998142ed24057c461d6a8`
+          ).catch(() => null);
+        }
+        if (res && res.ok) {
           const data = await res.json();
           setCredits(data);
         }
@@ -594,6 +654,47 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
   };
 
+  const handleInlineRate = async (star: number) => {
+    const token = localStorage.getItem('cultpop_token');
+    if (!token) {
+      window.dispatchEvent(new CustomEvent('open-login-modal'));
+      return;
+    }
+    const nextRating = logRating === star ? 0 : star;
+    setLogRating(nextRating);
+    try {
+      const res = await fetch(`${API_URL}/api/diary`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          movieId: movie.id,
+          title: movie.title,
+          poster_path: movie.poster_path,
+          vote_average: movie.vote_average,
+          release_date: movie.release_date,
+          genres: movie.genres || [],
+          userRating: nextRating > 0 ? nextRating : undefined,
+          reviewContent: logThoughts.trim() || undefined
+        })
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setIsWatched(true);
+        setDiaryEntry(data.item);
+        toast.success(nextRating > 0 ? `Rated ${nextRating}★` : 'Rating cleared', {
+          style: { background: '#18181b', color: '#fff' }
+        });
+      }
+      window.dispatchEvent(new Event('storage'));
+    } catch (err) {
+      console.error('Failed to rate:', err);
+      toast.error('Failed to save rating');
+    }
+  };
+
 
 
 
@@ -742,29 +843,43 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
   };
 
-  const displayBackdrop = movie.backdrop_path
-    ? `https://image.tmdb.org/t/p/original${movie.backdrop_path}`
-    : null;
+  const displayBackdrop = getSafeBackdropUrl(movie.backdrop_path);
   // Use personalizedPosterPath (from client-side JWT fetch with genre affinity) when available
   const activePosterPath = personalizedPosterPath || movie.poster_path;
-  const displayPoster = activePosterPath
-    ? `https://image.tmdb.org/t/p/w500${activePosterPath}`
-    : null;
+  const displayPoster = getSafePosterUrl(activePosterPath);
 
   return (
-    <div className="min-h-screen bg-[#0B0A09] text-[#F2EDE4] relative">
-      {movie.backdrop_path && (
-        <div className="absolute top-0 left-0 w-full h-[65vh] md:h-[80vh] z-0 overflow-hidden pointer-events-none">
-          <div className="absolute inset-0 bg-cover bg-center opacity-30 mix-blend-luminosity" style={{ backgroundImage: `url(https://image.tmdb.org/t/p/original${movie.backdrop_path})` }} />
-          {/* Seamless gradient into CultPop Ink background */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[#0B0A09] via-[#0B0A09]/80 to-transparent" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0B0A09] via-[#0B0A09]/50 to-transparent" />
-        </div>
-      )}
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] relative">
+      {/* Back button — fixed pill, top-left below navbar */}
+      <button
+        onClick={() => router.back()}
+        className="fixed top-[4.25rem] left-3 z-50 flex items-center gap-1.5 h-8 px-3 rounded-[8px] bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] text-xs font-medium transition-colors duration-150 cursor-pointer"
+        aria-label="Go back"
+        title="Go back"
+        style={{ WebkitTapHighlightColor: 'transparent' }}
+      >
+        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+        </svg>
+        <span>Back</span>
+      </button>
 
-      <div className="relative w-full min-h-[40vh] md:h-[60vh] bg-transparent overflow-hidden flex items-center justify-center z-10">
+      {/* Backdrop Header */}
+      <div className="relative w-full h-[32vh] min-h-[220px] max-h-[360px] sm:h-[40vh] md:h-[50vh] overflow-hidden bg-[var(--surface-deepest)]">
+        {getSafeBackdropUrl(movie.backdrop_path) ? (
+          <div
+            className="absolute inset-0 bg-cover bg-center opacity-35"
+            style={{ backgroundImage: `url(${getSafeBackdropUrl(movie.backdrop_path)})` }}
+          />
+        ) : (
+          <div className="absolute inset-0 bg-[var(--surface)]" />
+        )}
+        {/* Seamless gradients into theme background */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/75 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-[var(--background)]" />
+
         {activeSource && (
-          <div className="w-full h-full max-w-6xl mx-auto flex items-center justify-center p-4">
+          <div className="relative z-20 w-full h-full max-w-5xl mx-auto flex items-center justify-center p-3 sm:p-4">
             <VideoPlayer
               src={activeSource}
               title={movie.title}
@@ -775,32 +890,21 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         )}
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 lg:px-12 -mt-20 md:-mt-48 relative z-10 pb-20">
-      {/* Back button — fixed pill, top-left below navbar */}
-      <button
-        onClick={() => router.back()}
-        className="fixed top-[4.25rem] left-3 z-50 flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#181512]/90 backdrop-blur-md border border-[#3A332B] text-[#8C857A] hover:text-[#F2EDE4] hover:border-[#FF4B2B] text-xs font-semibold active:scale-95 transition-all shadow-lg cursor-pointer"
-        aria-label="Go back"
-        style={{ WebkitTapHighlightColor: 'transparent' }}
-      >
-        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.5} viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-        Back
-      </button>
-
-        {/* Always flex-row: poster left-anchored beside title on all screen sizes */}
-        <div className="flex flex-row gap-5 md:gap-8 items-start">
+      {/* Main Content: Poster overlay, then Title/Meta, then Actions */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 -mt-16 sm:-mt-24 md:-mt-32 relative z-10 pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] md:pb-24">
+        <div className="flex flex-col sm:flex-row gap-6 md:gap-8 items-start">
+          {/* Poster Overlay */}
           {displayPoster && (
-            <div className="flex-shrink-0">
-              <div className="w-28 sm:w-36 md:w-64">
-                <div className="border border-[#3A332B] shadow-2xl shadow-black/80 overflow-hidden bg-[#181512] aspect-[2/3] relative rounded-[10px] hover:border-[#FF4B2B]/60 transition-colors">
+            <div className="flex-shrink-0 mx-auto sm:mx-0">
+              <div className="w-32 sm:w-40 md:w-56">
+                <div className="border border-[var(--border)] overflow-hidden bg-[var(--surface)] aspect-[2/3] relative rounded-[12px]">
                   <Image
                     src={displayPoster}
                     alt={movie.title}
                     fill
-                    sizes="(max-width: 640px) 112px, (max-width: 768px) 144px, 256px"
-                    className="object-cover hover:scale-[1.02] transition-transform duration-500"
+                    unoptimized
+                    sizes="(max-width: 640px) 128px, (max-width: 768px) 160px, 224px"
+                    className="object-cover"
                     priority
                   />
                 </div>
@@ -808,178 +912,221 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             </div>
           )}
 
-          <div className="flex flex-col justify-end gap-3 min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl md:text-5xl font-extrabold text-[#F2EDE4] font-display leading-tight">
-                {movie.title}
-              </h1>
+          {/* Details Column: Title/Meta, then Actions, Genres, Synopsis, etc. */}
+          <div className="flex flex-col flex-1 min-w-0 w-full">
+            {/* Title */}
+            <h1 className="text-2xl sm:text-3xl md:text-5xl font-medium text-[var(--text-primary)] font-display leading-[1.08] tracking-[-0.02em]">
+              {movie.title}
+            </h1>
+
+            {/* Meta: Year, Age Rating, Runtime, TMDB rating ONLY */}
+            <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-[var(--text-secondary)]">
+              {movie.release_date && (
+                <span className="font-medium text-[var(--text-primary)] tabular-nums">
+                  {new Date(movie.release_date).getFullYear()}
+                </span>
+              )}
+              {movie.ageRating && movie.ageRating !== 'N/A' && (
+                <span className="px-1.5 py-0.5 border border-[var(--border)] text-[var(--text-secondary)] text-xs font-medium rounded-[4px]">
+                  {movie.ageRating}
+                </span>
+              )}
+              {!isTv && movie.runtime ? (
+                <span className="tabular-nums">{Math.floor(movie.runtime / 60)}h {movie.runtime % 60}m</span>
+              ) : null}
+              {isTv && (movie as any).number_of_seasons ? (
+                <span className="text-[var(--text-primary)] font-medium tabular-nums">
+                  {(movie as any).number_of_seasons} Season{(movie as any).number_of_seasons > 1 ? 's' : ''}
+                </span>
+              ) : null}
+              {isTv && (movie as any).number_of_episodes ? (
+                <span className="tabular-nums">{(movie as any).number_of_episodes} eps</span>
+              ) : null}
+
+              {/* TMDB User Rating Only - Single source of truth */}
+              {movie.vote_average != null && movie.vote_average > 0 && (
+                <span
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[4px] bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] text-xs font-medium tabular-nums"
+                  title="TMDB Rating"
+                  aria-label={`TMDB rating ${movie.vote_average.toFixed(1)} out of 10`}
+                >
+                  <span className="text-[var(--text-muted)]">TMDB</span>
+                  <Star size={12} strokeWidth={1.5} className="text-[var(--rating)]" fill="currentColor" />
+                  <span>{movie.vote_average.toFixed(1)}</span>
+                </span>
+              )}
             </div>
 
-            {/* Prestige Letterboxd Unified Action Dock */}
-            <div className="flex flex-wrap items-center gap-2 my-2.5">
-              {trailerId && (
-                <button
-                  onClick={() => setShowTrailerModal(true)}
-                  className="px-3.5 py-2 bg-[#181512] hover:bg-[#25201b] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                >
-                  <Play size={13} className="fill-[#FF4B2B] text-[#FF4B2B]" /> Trailer
-                </button>
-              )}
-
+            {/* Actions: Primary row = Log, Rate (inline stars), Watchlist. More menu = Trailer, Like, Rewatch, Add to list */}
+            <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 my-4" role="group" aria-label="Movie actions">
+              {/* Primary: Log */}
               <button
+                type="button"
                 onClick={handleWatchedToggle}
-                className={`px-3.5 py-2 font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                  isWatched ? 'bg-[#FF4B2B] text-[#0B0A09] border border-[#FF4B2B]' : 'bg-[#181512] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B]'
+                disabled={watchedLoading}
+                aria-label={isWatched ? 'Logged as watched. Click to manage diary entry.' : 'Log this movie as watched'}
+                title={isWatched ? 'Logged (Click to manage)' : 'Log movie'}
+                className={`h-9 px-3.5 font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer ${
+                  isWatched
+                    ? 'bg-[var(--accent)] text-white border border-[var(--accent)] hover:bg-[var(--primary-hover)]'
+                    : 'bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
-                <Check className="w-3.5 h-3.5" /> {isWatched ? 'Logged' : 'Log'}
+                <Check size={14} strokeWidth={1.5} />
+                <span>{isWatched ? 'Logged' : 'Log'}</span>
               </button>
 
-              <button
-                onClick={() => setShowLogModal(true)}
-                className="px-3.5 py-2 bg-[#181512] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
+              {/* Primary: Rate (inline stars) */}
+              <div
+                className="flex items-center gap-1.5 h-9 px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px]"
+                role="group"
+                aria-label="Rate this movie"
               >
-                <span className="text-[#FF4B2B]">★</span> Rate
-              </button>
+                <button
+                  type="button"
+                  onClick={() => setShowLogModal(true)}
+                  className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer"
+                  aria-label="Open rating dialog"
+                  title="Open rating dialog"
+                >
+                  Rate
+                </button>
+                <div className="flex items-center gap-0.5">
+                  {[1, 2, 3, 4, 5].map((star) => {
+                    const isFilled = (logRatingHover || logRating) >= star;
+                    return (
+                      <button
+                        key={star}
+                        type="button"
+                        onClick={() => handleInlineRate(star)}
+                        onMouseEnter={() => setLogRatingHover(star)}
+                        onMouseLeave={() => setLogRatingHover(0)}
+                        aria-label={`Rate ${star} out of 5 stars`}
+                        title={`Rate ${star} star${star > 1 ? 's' : ''}`}
+                        className="p-0.5 transition-colors duration-150 cursor-pointer leading-none"
+                      >
+                        <span className={`text-sm ${isFilled ? 'text-[var(--rating)]' : 'text-[var(--text-muted)]/40'}`}>
+                          ★
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {logRating > 0 && (
+                  <span className="text-xs font-mono font-medium tabular-nums text-[var(--rating)] ml-0.5">
+                    {logRating}
+                  </span>
+                )}
+              </div>
 
+              {/* Primary: Watchlist */}
               <button
+                type="button"
                 onClick={handleWatchlistToggle}
                 disabled={watchlistLoading}
-                className={`px-3.5 py-2 font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                  isWatchlisted ? 'bg-[#FF4B2B] text-[#0B0A09] border border-[#FF4B2B]' : 'bg-[#181512] text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B]'
+                aria-label={isWatchlisted ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                title={isWatchlisted ? 'In Watchlist (Click to remove)' : 'Add to Watchlist'}
+                className={`h-9 px-3.5 font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer ${
+                  isWatchlisted
+                    ? 'bg-[var(--accent)] text-white border border-[var(--accent)] hover:bg-[var(--primary-hover)]'
+                    : 'bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
-                <Plus className="w-3.5 h-3.5" /> {isWatchlisted ? 'In Watchlist' : 'Watchlist'}
+                <Plus size={14} strokeWidth={1.5} className={`transition-transform duration-150 ${isWatchlisted ? 'rotate-45' : ''}`} />
+                <span>{isWatchlisted ? 'In watchlist' : 'Watchlist'}</span>
               </button>
 
-              <button
-                onClick={handleLikeToggle}
-                disabled={likeLoading}
-                className={`px-3.5 py-2 font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                  isLiked ? 'bg-[#FF4B2B]/20 text-[#FF4B2B] border border-[#FF4B2B]' : 'bg-[#181512] text-[#8C857A] hover:text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B]'
-                }`}
-              >
-                <Heart size={13} className={isLiked ? 'fill-[#FF4B2B] text-[#FF4B2B]' : ''} /> {isLiked ? 'Liked' : 'Like'}
-              </button>
-
-              {isWatched && (
+              {/* More Menu Dropdown */}
+              <div className="relative" ref={moreMenuRef}>
                 <button
-                  onClick={handleRewatch}
-                  className="px-3.5 py-2 bg-[#181512] text-[#8C857A] hover:text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] font-semibold text-xs rounded-[8px] transition-all flex items-center gap-1.5 cursor-pointer shadow-sm"
-                  title="Rewatch"
+                  type="button"
+                  onClick={() => setShowMoreMenu(!showMoreMenu)}
+                  aria-label="More actions"
+                  title="More actions"
+                  aria-expanded={showMoreMenu}
+                  className="h-9 px-3 bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)] font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer"
                 >
-                  <Repeat size={13} className="transition-transform duration-300 active:rotate-180" />
-                  {rewatchCount > 0 ? rewatchCount : 'Rewatch'}
-                </button>
-              )}
-
-              {/* Add to Collection Popover */}
-              <div className="relative">
-                <button
-                  onClick={() => setShowColPopover(!showColPopover)}
-                  title="Add to Collection"
-                  className="p-2 bg-[#181512] text-[#8C857A] hover:text-[#F2EDE4] border border-[#3A332B] hover:border-[#FF4B2B] rounded-[8px] transition-all cursor-pointer shadow-sm"
-                >
-                  <BookmarkPlus size={14} />
+                  <MoreHorizontal size={16} strokeWidth={1.5} />
+                  <span className="hidden sm:inline">More</span>
                 </button>
 
-                {showColPopover && (
-                  <div className="absolute left-0 top-full mt-2 w-56 bg-[#181512] border border-[#3A332B] rounded-[10px] p-3 shadow-2xl z-30 animate-fadeIn">
-                    <span className="text-[10px] font-bold uppercase tracking-widest text-[#8C857A] block mb-2">Select Collection</span>
-                    <div className="max-h-36 overflow-y-auto space-y-1 scrollbar-thin">
-                      {collections.length > 0 ? (
-                        collections.map((col) => (
-                          <button
-                            key={col._id}
-                            onClick={() => {
-                              handleAddToCollection(col._id);
-                              setShowColPopover(false);
-                            }}
-                            className="w-full text-left px-2 py-1.5 text-xs text-[#F2EDE4] hover:bg-[#0B0A09] rounded-[6px] transition-colors cursor-pointer"
-                          >
-                            {col.name}
-                          </button>
-                        ))
-                      ) : (
-                        <span className="text-[10px] text-[#8C857A] block px-2">No collections found.</span>
-                      )}
-                    </div>
-                    
-                    <div className="flex items-center gap-2 mt-2 pt-2 border-t border-[#3A332B]">
-                      <input 
-                        type="text" 
-                        placeholder="New collection..." 
-                        value={newCollectionName} 
-                        onChange={(e) => setNewCollectionName(e.target.value)}
-                        className="w-full bg-[#0B0A09] border border-[#3A332B] rounded-[6px] px-2 py-1 text-xs text-[#F2EDE4] focus:outline-none focus:border-[#FF4B2B]"
-                      />
-                      <button 
+                {showMoreMenu && (
+                  <div className="absolute right-0 sm:left-0 sm:right-auto top-full mt-2 w-52 bg-[var(--surface)] border border-[var(--border)] rounded-[12px] p-1.5 shadow-lg z-40 animate-fadeIn space-y-1">
+                    {trailerId && (
+                      <button
+                        type="button"
                         onClick={() => {
-                          handleCreateInlineCollection();
-                          setShowColPopover(false);
+                          setShowMoreMenu(false);
+                          setShowTrailerModal(true);
                         }}
-                        disabled={!newCollectionName.trim()}
-                        className="p-1.5 bg-[#FF4B2B] hover:bg-[#e04020] text-black font-bold rounded-[6px] disabled:opacity-50 cursor-pointer"
+                        aria-label="Watch Trailer"
+                        title="Watch official trailer"
+                        className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] rounded-[8px] transition-colors duration-150 flex items-center gap-2 cursor-pointer"
                       >
-                        <Plus size={13} />
+                        <Play size={14} strokeWidth={1.5} className="fill-[var(--accent)] text-[var(--accent)]" />
+                        <span>Watch trailer</span>
                       </button>
-                    </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        handleLikeToggle();
+                      }}
+                      disabled={likeLoading}
+                      aria-label={isLiked ? 'Unlike movie' : 'Like movie'}
+                      title={isLiked ? 'Unlike movie' : 'Like movie'}
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] rounded-[8px] transition-colors duration-150 flex items-center gap-2 cursor-pointer"
+                    >
+                      <Heart size={14} strokeWidth={1.5} className={isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-muted)]'} />
+                      <span>{isLiked ? 'Liked' : 'Like'}</span>
+                    </button>
+
+                    {isWatched && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setShowMoreMenu(false);
+                          handleRewatch();
+                        }}
+                        aria-label="Log a rewatch"
+                        title="Log a rewatch"
+                        className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] rounded-[8px] transition-colors duration-150 flex items-center gap-2 cursor-pointer"
+                      >
+                        <Repeat size={14} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+                        <span>{rewatchCount > 0 ? `Rewatch (${rewatchCount})` : 'Rewatch'}</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowMoreMenu(false);
+                        setShowColPopover(true);
+                      }}
+                      aria-label="Add to collection or list"
+                      title="Add to collection or list"
+                      className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] rounded-[8px] transition-colors duration-150 flex items-center gap-2 cursor-pointer"
+                    >
+                      <BookmarkPlus size={14} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+                      <span>Add to list...</span>
+                    </button>
                   </div>
                 )}
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-4 text-sm text-white/60">
-              {movie.release_date && (
-                <span>{new Date(movie.release_date).getFullYear()}</span>
-              )}
-              {movie.ageRating && movie.ageRating !== 'N/A' && (
-                <span className="px-1.5 py-0.5 border border-white/30 text-white/90 text-xs font-bold rounded uppercase tracking-wider">
-                  {movie.ageRating}
-                </span>
-              )}
-              {isTv && (movie as any).number_of_seasons && (
-                <span className="text-white/80 font-semibold">{(movie as any).number_of_seasons} Season{(movie as any).number_of_seasons > 1 ? 's' : ''}</span>
-              )}
-              {isTv && (movie as any).number_of_episodes && (
-                <span>{(movie as any).number_of_episodes} Episodes</span>
-              )}
-              {!isTv && movie.runtime && (
-                <span>{Math.floor(movie.runtime / 60)}h {movie.runtime % 60}m</span>
-              )}
-              {isTv && movie.runtime && (
-                <span>~{movie.runtime}min / ep</span>
-              )}
-              {movie.vote_average && (
-                <span className="flex items-center gap-1 text-[#FF4B2B] font-semibold" title="TMDB User Score">
-                  <span className="text-[10px] text-white/40 font-bold mr-0.5">TMDB</span>
-                  <svg className="w-3.5 h-3.5 fill-current" viewBox="0 0 20 20">
-                    <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                  </svg>
-                  {movie.vote_average.toFixed(1)}
-                </span>
-              )}
-              {movie.imdbRating && movie.imdbRating !== 'N/A' && (
-                <span className="flex items-center gap-1 text-yellow-400 font-semibold" title="IMDb Rating">
-                  <span className="text-[10px] text-white/40 font-bold mr-0.5">IMDb</span>
-                  <span>⭐ {movie.imdbRating}</span>
-                </span>
-              )}
-              {movie.rottenTomatoes && movie.rottenTomatoes !== 'N/A' && (
-                <span className="flex items-center gap-1 text-red-500 font-semibold" title="Rotten Tomatoes Score">
-                  <span className="text-[10px] text-white/40 font-bold mr-0.5">RT</span>
-                  <span>🍅 {movie.rottenTomatoes}</span>
-                </span>
-              )}
-            </div>
-
+            {/* Genre Chips as small pills */}
             {movie.genres && movie.genres.length > 0 && (
-              <div className="flex flex-wrap gap-2">
+              <div className="flex flex-wrap gap-1.5 my-2.5" aria-label="Genres">
                 {movie.genres.map((g) => (
                   <button
                     key={g.id}
                     onClick={() => router.push(`/search?genre=${g.id}`)}
-                    className="px-3 py-1 border border-white/20 text-xs text-white/70 hover:text-[#FF4B2B] hover:border-[#FF4B2B] transition-colors uppercase tracking-wider cursor-pointer"
+                    aria-label={`Filter by genre ${g.name}`}
+                    title={`Filter by genre ${g.name}`}
+                    className="px-3 py-1 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] hover:text-[var(--accent)] text-xs font-medium text-[var(--text-secondary)] transition-colors cursor-pointer"
                   >
                     {g.name}
                   </button>
@@ -987,12 +1134,10 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               </div>
             )}
 
-
-
             {/* Seasons strip for TV shows */}
             {isTv && (movie as any).seasons && (movie as any).seasons.length > 0 && (
-              <div className="mt-2">
-                <h3 className="text-[10px] font-bold uppercase tracking-wider text-white/40 mb-2">Seasons</h3>
+              <div className="mt-3">
+                <h3 className="text-xs font-medium text-[var(--text-muted)] mb-2">Seasons</h3>
                 <div className="flex gap-2 flex-wrap">
                   {((movie as any).seasons as any[])
                     .filter(s => s.season_number > 0) // skip specials (season 0)
@@ -1000,12 +1145,12 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       <div
                         key={s.id}
                         title={s.name}
-                        className="flex flex-col items-center bg-white/5 border border-white/10 rounded-lg px-3 py-2 hover:border-[#FF4B2B]/40 hover:bg-[#FF4B2B]/5 transition-all cursor-default"
+                        className="flex flex-col items-center bg-[var(--surface)] border border-[var(--border-subtle)] rounded-lg px-3 py-2 hover:border-[var(--accent)] transition-colors cursor-default"
                       >
-                        <span className="text-[10px] font-black text-[#FF4B2B] uppercase tracking-widest">S{s.season_number}</span>
-                        <span className="text-[8px] text-white/40 mt-0.5">{s.episode_count} eps</span>
+                        <span className="text-xs font-semibold text-[var(--accent)]">S{s.season_number}</span>
+                        <span className="text-[11px] text-[var(--text-secondary)] mt-0.5 tabular-nums">{s.episode_count} eps</span>
                         {s.air_date && (
-                          <span className="text-[8px] text-white/30">{s.air_date.split('-')[0]}</span>
+                          <span className="text-[11px] text-[var(--text-muted)] tabular-nums">{s.air_date.split('-')[0]}</span>
                         )}
                       </div>
                     ))}
@@ -1013,141 +1158,177 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               </div>
             )}
 
+            {/* Synopsis: 15-16px, 4-line clamp + "Read more" */}
             {movie.overview && (
-              <p className="text-white/70 text-base md:text-lg leading-relaxed max-w-2xl">
-                {movie.overview}
-              </p>
-            )}
-
-            {credits.cast.length > 0 && (
-              <div className="mt-4 max-w-2xl">
-                <h3 className="text-[10px] font-bold uppercase tracking-widest text-[#8C857A] mb-3">Cast & Crew</h3>
-                <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-                  {credits.crew.filter(c => c.job === 'Director').map(dir => (
-                    <div key={dir.name} className="flex-shrink-0 w-24 bg-[#181512] border border-[#3A332B] rounded-[8px] p-2.5 text-center flex flex-col justify-center min-h-[72px]">
-                      <span className="text-[8px] text-[#FF4B2B] font-bold uppercase tracking-wider block mb-0.5">Director</span>
-                      <p className="text-[11px] font-bold text-[#F2EDE4] line-clamp-2 leading-tight">{dir.name}</p>
-                    </div>
-                  ))}
-                  {credits.cast.slice(0, 10).map((actor) => (
-                    <Link
-                      key={actor.name}
-                      href={`/person/${actor.id}`}
-                      className="flex-shrink-0 w-16 flex flex-col gap-1 text-center cursor-pointer hover:scale-105 transition-transform"
-                    >
-                      <div className="w-12 h-12 rounded-full overflow-hidden bg-[#181512] border border-[#3A332B] mx-auto aspect-square">
-                        {actor.profile_path ? (
-                          /* eslint-disable-next-line @next/next/no-img-element */
-                          <img
-                            src={`https://image.tmdb.org/t/p/w185${actor.profile_path}`}
-                            alt={actor.name}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-white/30">
-                            {actor.name[0]}
-                          </div>
-                        )}
-                      </div>
-                      <p className="text-[10px] font-bold text-white line-clamp-1 leading-tight">{actor.name}</p>
-                      <p className="text-[8px] text-white/50 line-clamp-1 leading-none">{actor.character}</p>
-                    </Link>
-                  ))}
-                </div>
+              <div className="my-3 max-w-2xl">
+                <p
+                  className={`text-[15px] sm:text-[16px] text-[var(--text-secondary)] leading-relaxed transition-all ${
+                    isSynopsisExpanded ? '' : 'line-clamp-4'
+                  }`}
+                >
+                  {movie.overview}
+                </p>
+                {movie.overview.length > 200 && (
+                  <button
+                    type="button"
+                    onClick={() => setIsSynopsisExpanded(!isSynopsisExpanded)}
+                    aria-label={isSynopsisExpanded ? 'Show less synopsis' : 'Read full synopsis'}
+                    className="mt-1.5 text-xs font-semibold text-[var(--accent)] hover:underline transition-colors cursor-pointer"
+                  >
+                    {isSynopsisExpanded ? 'Read less' : 'Read more'}
+                  </button>
+                )}
               </div>
             )}
 
-            {/* â”€â”€ Soundtrack & Music â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
-            {(() => {
-              const composer = credits.crew?.find(
-                (c: any) => c.job === 'Original Music Composer' || c.job === 'Composer' || c.job === 'Music'
-              );
-              
-              const artistName = composer?.name || soundtrackArtist;
-              const displayProfile = composer?.profile_path 
-                ? `https://image.tmdb.org/t/p/w185${composer.profile_path}`
-                : null;
+            {/* Cast & Crew: uniform portrait cards linking to /person/[id] with inline Follow */}
+            {(credits.cast.length > 0 || credits.crew.length > 0) && (() => {
+              const keyCrewRoles: Array<{ match: (c: any) => boolean; label: string }> = [
+                { match: (c) => c.job === 'Director', label: 'Director' },
+                { match: (c) => c.job === 'Screenplay' || c.job === 'Writer' || c.job === 'Story', label: 'Writer' },
+                { match: (c) => c.job === 'Original Music Composer' || c.job === 'Composer', label: 'Composer' },
+                { match: (c) => c.job === 'Director of Photography', label: 'Cinematographer' },
+                { match: (c) => c.job === 'Producer', label: 'Producer' },
+              ];
+              const crewSeen = new Set<string>();
+              const featuredCrew: Array<{ person: any; roleLabel: string }> = [];
+              for (const roleDef of keyCrewRoles) {
+                for (const member of credits.crew.filter(roleDef.match).slice(0, 2)) {
+                  const dedupeKey = `${member.id || member.name}-${roleDef.label}`;
+                  if (!crewSeen.has(dedupeKey)) {
+                    crewSeen.add(dedupeKey);
+                    featuredCrew.push({ person: member, roleLabel: roleDef.label });
+                  }
+                }
+              }
 
               return (
-                <div className="mt-8 border-t border-white/5 pt-6 max-w-2xl">
-                  <h3 className="text-[10px] font-bold uppercase tracking-widest text-white/40 mb-3">
-                    Soundtrack & Composer
-                  </h3>
-                  
-                  {artistName ? (
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-3 border-b border-white/5">
-                      <div className="flex items-center gap-3.5">
-                        <div className="w-12 h-12 rounded-full overflow-hidden bg-white/10 border border-white/10 flex-shrink-0 relative">
-                          {displayProfile ? (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img src={displayProfile} alt={artistName} className="w-full h-full object-cover" />
-                          ) : (
-                            <div className="w-full h-full flex items-center justify-center text-xs font-bold text-white/30">
-                              {artistName[0]}
-                            </div>
-                          )}
-                        </div>
-                        <div>
-                          <span className="text-[9px] text-[#FF4B2B] font-black uppercase tracking-widest block">Original Score</span>
-                          <h4 className="text-sm font-bold text-white leading-tight mt-0.5">{artistName}</h4>
-                        </div>
-                      </div>
-                      
-                      <div className="flex items-center gap-2">
-                        <a
-                          href={`https://open.spotify.com/search/${encodeURIComponent(artistName)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-9 h-9 rounded-full bg-[#1DB954]/10 hover:bg-[#1DB954]/20 border border-[#1DB954]/20 hover:border-[#1DB954]/50 flex items-center justify-center transition-all duration-200 cursor-pointer"
-                          title="Search on Spotify"
+                <div className="mt-6 max-w-3xl">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="text-sm font-medium text-[var(--text-primary)]">
+                      Cast & crew
+                    </h3>
+                    <span className="text-xs text-[var(--text-muted)]">Select a person for filmography or star to follow</span>
+                  </div>
+
+                  <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+                    {featuredCrew.map(({ person, roleLabel }, idx) => {
+                      const href = person.id ? `/person/${person.id}` : '#';
+                      const portraitUrl = getSafePosterUrl(person.profile_path);
+                      const isFollowing = person.id && followedArtistIds.has(String(person.id));
+                      return (
+                        <Link
+                          key={`crew-${person.id || person.name}-${roleLabel}-${idx}`}
+                          href={href}
+                          className="relative flex-shrink-0 w-24 sm:w-28 bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors rounded-xl overflow-hidden group cursor-pointer"
                         >
-                          <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-[#1DB954]">
-                            <path d="M12 0C5.4 0 0 5.4 0 12s5.4 12 12 12 12-5.4 12-12S18.66 0 12 0zm5.521 17.34c-.24.359-.66.48-1.021.24-2.82-1.74-6.36-2.101-10.561-1.141-.418.122-.779-.179-.899-.539-.12-.421.18-.78.54-.9 4.56-1.021 8.52-.6 11.64 1.32.42.18.479.659.301 1.02zm1.44-3.3c-.301.42-.841.6-1.262.3-3.239-1.98-8.159-2.58-11.939-1.38-.479.12-1.02-.12-1.14-.6-.12-.48.12-1.021.6-1.141C9.6 9.9 15 10.561 18.72 12.84c.361.181.54.78.241 1.2zm.12-3.36C15.24 8.4 8.82 8.16 5.16 9.301c-.6.179-1.2-.181-1.38-.721-.18-.601.18-1.2.72-1.381 4.26-1.26 11.28-1.02 15.721 1.621.539.3.719 1.02.419 1.56-.299.421-1.02.599-1.559.3z" />
-                          </svg>
-                        </a>
-                        <a
-                          href={`https://music.youtube.com/search?q=${encodeURIComponent(artistName)}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-9 h-9 rounded-full bg-[#FF0000]/10 hover:bg-[#FF0000]/20 border border-[#FF0000]/20 hover:border-[#FF0000]/50 flex items-center justify-center transition-all duration-200 cursor-pointer"
-                          title="Search on YouTube Music"
+                          <div className="aspect-[3/4] w-full bg-[var(--surface-elevated)] overflow-hidden relative">
+                            {portraitUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={portraitUrl}
+                                alt={person.name}
+                                className="w-full h-full object-cover object-top"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-base font-medium text-[var(--text-muted)]">
+                                {person.name ? person.name[0] : '?'}
+                              </div>
+                            )}
+                            {person.id && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleFollowPerson(e, person, roleLabel)}
+                                aria-label={isFollowing ? `Unfollow ${person.name}` : `Follow ${person.name}`}
+                                title={isFollowing ? `Following ${person.name}` : `Follow ${person.name}`}
+                                className={`absolute top-1.5 right-1.5 p-1.5 rounded-full backdrop-blur-sm border transition-colors cursor-pointer ${
+                                  isFollowing
+                                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
+                                    : 'bg-black/55 text-white/85 border-white/15 hover:border-[var(--accent)]'
+                                }`}
+                              >
+                                <Star size={12} strokeWidth={1.75} fill={isFollowing ? 'currentColor' : 'none'} />
+                              </button>
+                            )}
+                          </div>
+                          <div className="p-2 space-y-0.5">
+                            <span className="text-[11px] font-medium text-[var(--accent)] block truncate">
+                              {roleLabel}
+                            </span>
+                            <p className="text-xs font-medium text-[var(--text-primary)] line-clamp-1 leading-tight">
+                              {person.name}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+
+                    {credits.cast.slice(0, 14).map((actor, idx) => {
+                      const href = actor.id ? `/person/${actor.id}` : '#';
+                      const portraitUrl = getSafePosterUrl(actor.profile_path);
+                      const isFollowing = actor.id && followedArtistIds.has(String(actor.id));
+                      return (
+                        <Link
+                          key={`cast-${actor.id || actor.name}-${idx}`}
+                          href={href}
+                          className="relative flex-shrink-0 w-24 sm:w-28 bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors rounded-xl overflow-hidden group cursor-pointer"
+                          aria-label={`${actor.name} as ${actor.character || 'Cast member'}`}
                         >
-                          <svg viewBox="0 0 24 24" className="w-5 h-5">
-                            <circle cx="12" cy="12" r="10" fill="#FF0000" />
-                            <circle cx="12" cy="12" r="7" fill="none" stroke="#FFFFFF" strokeWidth="1.2" />
-                            <polygon points="10.5,9 15.5,12 10.5,15" fill="#FFFFFF" />
-                          </svg>
-                        </a>
-                      </div>
-                    </div>
-                  ) : (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (artistSearchInput.trim()) {
-                          setSoundtrackArtist(artistSearchInput.trim());
-                        }
-                      }}
-                      className="flex gap-2"
-                    >
-                      <input
-                        type="text"
-                        value={artistSearchInput}
-                        onChange={(e) => setArtistSearchInput(e.target.value)}
-                        placeholder="Search soundtrack artistâ€¦"
-                        className="flex-grow bg-black/40 border border-white/10 focus:border-[#FF4B2B]/50 px-3 py-2 text-xs text-white placeholder-white/20 outline-none transition-colors rounded-l"
-                      />
-                      <button
-                        type="submit"
-                        className="px-4 py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-[10px] uppercase tracking-wider rounded-r transition-colors cursor-pointer"
-                      >
-                        Search
-                      </button>
-                    </form>
-                  )}
+                          <div className="aspect-[3/4] w-full bg-[var(--surface-elevated)] overflow-hidden relative">
+                            {portraitUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img
+                                src={portraitUrl}
+                                alt={actor.name}
+                                className="w-full h-full object-cover object-top"
+                                loading="lazy"
+                              />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-base font-medium text-[var(--text-muted)]">
+                                {actor.name ? actor.name[0] : 'A'}
+                              </div>
+                            )}
+                            {actor.id && (
+                              <button
+                                type="button"
+                                onClick={(e) => handleToggleFollowPerson(e, actor, 'Actor')}
+                                aria-label={isFollowing ? `Unfollow ${actor.name}` : `Follow ${actor.name}`}
+                                title={isFollowing ? `Following ${actor.name}` : `Follow ${actor.name}`}
+                                className={`absolute top-1.5 right-1.5 p-1.5 rounded-full backdrop-blur-sm border transition-colors cursor-pointer ${
+                                  isFollowing
+                                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
+                                    : 'bg-black/55 text-white/85 border-white/15 hover:border-[var(--accent)]'
+                                }`}
+                              >
+                                <Star size={12} strokeWidth={1.75} fill={isFollowing ? 'currentColor' : 'none'} />
+                              </button>
+                            )}
+                          </div>
+                          <div className="p-2 space-y-0.5">
+                            <p className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors line-clamp-1 leading-tight">
+                              {actor.name}
+                            </p>
+                            <p className="text-[11px] text-[var(--text-secondary)] line-clamp-1 leading-tight">
+                              {actor.character || 'Cast'}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
                 </div>
               );
             })()}
+
+            {/* Verified Soundtrack Section: label links, hide if no verified match */}
+            <div className="mt-4 max-w-2xl">
+              <MovieSoundtrack
+                movieId={movie.id}
+                movieTitle={movie.title}
+                releaseYear={movie.release_date ? movie.release_date.slice(0, 4) : undefined}
+              />
+            </div>
 
             {(() => {
               const imdbId = movie.imdb_id || (movie as any).imdb_id;
@@ -1163,22 +1344,22 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               return (
                 <div className="flex flex-col gap-6 mt-6">
                   {isWatched && (
-                    <div className="p-4 bg-[#181512] border border-[#3A332B] rounded-[12px] max-w-2xl animate-fadeIn">
+                    <div className="p-4 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] max-w-2xl animate-fadeIn">
                       <div className="flex items-center justify-between">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] bg-[#FF4B2B]/10 px-2 py-0.5 rounded">
-                          Your Log & Thoughts
+                        <span className="text-xs font-medium text-[var(--accent)] bg-[var(--accent-soft)] px-2.5 py-0.5 rounded">
+                          Your log & thoughts
                         </span>
                         <div className="flex gap-2">
                           <button
                             onClick={() => setShowLogModal(true)}
-                            className="text-[10px] font-bold text-zinc-400 hover:text-white uppercase tracking-wider cursor-pointer"
+                            className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
                           >
                             Edit
                           </button>
-                          <span className="text-zinc-700 text-xs">|</span>
+                          <span className="text-[var(--border)] text-xs">|</span>
                           <button
                             onClick={handleRemoveLog}
-                            className="text-[10px] font-bold text-zinc-500 hover:text-red-400 uppercase tracking-wider cursor-pointer"
+                            className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--error)] cursor-pointer"
                           >
                             Delete
                           </button>
@@ -1186,21 +1367,21 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       </div>
                       <div className="mt-2.5 flex items-center gap-2">
                         {logRating > 0 ? (
-                          <div className="flex gap-0.5 text-yellow-400 text-sm">
+                          <div className="flex gap-0.5 text-[var(--rating)] text-sm">
                             {Array.from({ length: 5 }).map((_, i) => (
                               <span key={i}>{i < logRating ? '★' : '☆'}</span>
                             ))}
                           </div>
                         ) : (
-                          <span className="text-[10px] text-zinc-500 font-bold uppercase">No Rating</span>
+                          <span className="text-xs text-[var(--text-muted)] font-medium">No rating</span>
                         )}
-                        <span className="text-zinc-600 text-xs">•</span>
-                        <span className="text-[10px] text-zinc-500 font-medium">
+                        <span className="text-[var(--text-muted)] text-xs">•</span>
+                        <span className="text-xs text-[var(--text-muted)]">
                           Logged on {diaryEntry?.watchedAt ? new Date(diaryEntry.watchedAt).toLocaleDateString() : new Date().toLocaleDateString()}
                         </span>
                       </div>
                       {logThoughts && (
-                        <p className="text-xs text-zinc-300 italic mt-3 border-l-2 border-zinc-700/60 pl-3 leading-relaxed">
+                        <p className="text-xs text-[var(--text-secondary)] italic mt-3 border-l-2 border-[var(--border)] pl-3 leading-relaxed">
                           &ldquo;{logThoughts}&rdquo;
                         </p>
                       )}
@@ -1208,7 +1389,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                   )}
 
                   {/* Social & Database Links Row */}
-                  <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-white/5">
+                  <div className="flex flex-wrap items-center gap-4 pt-4 border-t border-[var(--border-subtle)]">
                     <a
                       href={wikipediaUrl}
                       target="_blank"
@@ -1257,10 +1438,10 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                       href={twitterUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-105 transform duration-200 flex items-center justify-center"
+                      className="opacity-60 hover:opacity-100 transition-opacity flex items-center justify-center text-[var(--text-primary)]"
                       title="Search X Discussions"
                     >
-                      <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current text-white">
+                      <svg viewBox="0 0 24 24" className="w-4 h-4 fill-current">
                         <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
                       </svg>
                     </a>
@@ -1302,8 +1483,8 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
                   {/* Stream On Row */}
                   {availabilityPlatforms.length > 0 && (
-                    <div className="flex items-center gap-3 mt-4 pt-4 border-t border-zinc-800/60">
-                      <span className="text-xs font-black uppercase tracking-wider text-white/50">Stream On:</span>
+                    <div className="flex items-center gap-3 mt-4 pt-4 border-t border-[var(--border-subtle)]">
+                      <span className="text-xs font-medium text-[var(--text-secondary)]">Stream on</span>
                       <div className="flex items-center gap-2">
                         {availabilityPlatforms
                           .filter(p => p.type === 'stream' || !p.type)
@@ -1321,7 +1502,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                                 <img
                                   src={platform.icon}
                                   alt={platform.name}
-                                  className="w-7 h-7 rounded-md object-contain opacity-80 hover:opacity-100 transition-opacity"
+                                  className="w-7 h-7 rounded-md object-contain opacity-85 hover:opacity-100 transition-opacity"
                                 />
                               </a>
                             );
@@ -1336,52 +1517,31 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         </div>
       </div>
 
-      <div className="max-w-6xl mx-auto px-6 lg:px-12 pb-20 mt-16 border-t border-white/5 pt-12">
-        <div className="flex gap-8 border-b border-white/5 mb-8">
-          <button
-            onClick={() => setActiveDetailTab('feed')}
-            className={`pb-4 text-lg font-bold border-b-2 transition-all outline-none cursor-pointer ${
-              activeDetailTab === 'feed'
-                ? 'border-[#FF4B2B] text-[#FF4B2B]'
-                : 'border-transparent text-white/40 hover:text-white'
-            }`}
-          >
-            Feed
-          </button>
-          <button
-            onClick={() => setActiveDetailTab('soundtrack')}
-            className={`pb-4 text-lg font-bold border-b-2 transition-all outline-none cursor-pointer ${
-              activeDetailTab === 'soundtrack'
-                ? 'border-[#FF4B2B] text-[#FF4B2B]'
-                : 'border-transparent text-white/40 hover:text-white'
-            }`}
-          >
-            Soundtrack
-          </button>
+      {/* Community Tea & Feed Section */}
+      <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pb-12 mt-8 border-t border-[var(--border-subtle)] pt-8">
+        <div className="mb-6">
+          <h2 className="text-lg font-medium text-[var(--text-primary)] font-display flex items-center gap-2">
+            <span>Community tea & feed</span>
+          </h2>
+          <p className="text-xs text-[var(--text-secondary)] mt-0.5">Discussions, reviews, and diary entries for {movie.title}</p>
         </div>
 
-        {activeDetailTab === 'feed' ? (
-          <SutraFeed movie={movie} />
-        ) : (
-          <MovieSoundtrack
-            movieId={movie.id}
-            movieTitle={movie.title}
-            releaseYear={movie.release_date ? movie.release_date.slice(0, 4) : undefined}
-          />
-        )}
+        <SutraFeed movie={movie} />
 
         {/* Cross-Media Ecosystem & Adaptations */}
-        <FranchiseEcosystem title={movie.title} currentType={isTv ? 'tv' : 'movie'} currentId={movie.id} />
+        <div className="mt-8">
+          <FranchiseEcosystem title={movie.title} currentType={isTv ? 'tv' : 'movie'} currentId={movie.id} />
+        </div>
 
         {/* TMDB Attribution Line */}
-        <footer className="pt-12 pb-6 border-t border-white/5 text-center">
-          <p className="text-[11px] text-[#8C857A] leading-relaxed">
+        <footer className="pt-12 pb-6 border-t border-[var(--border-subtle)] text-center">
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed">
             This product uses the TMDB API but is not endorsed or certified by{' '}
             <a
               href="https://www.themoviedb.org"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#B8B0A2] hover:text-[#F2EDE4] underline underline-offset-2 transition-colors"
+              className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] underline underline-offset-2 transition-colors"
             >
               TMDB
             </a>
@@ -1389,6 +1549,66 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
           </p>
         </footer>
       </div>
+
+      {/* Add to Collection Modal */}
+      {showColPopover && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Add to collection">
+          <div className="relative w-full max-w-sm bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-4 shadow-2xl animate-fadeIn">
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-[var(--border-subtle)]">
+              <h4 className="text-sm font-medium text-[var(--text-primary)]">Add to collection</h4>
+              <button
+                type="button"
+                onClick={() => setShowColPopover(false)}
+                className="text-[var(--text-muted)] hover:text-[var(--text-primary)] text-xs p-1 cursor-pointer"
+                aria-label="Close collection dialog"
+              >
+                ✕
+              </button>
+            </div>
+            <div className="max-h-48 overflow-y-auto space-y-1.5 scrollbar-thin">
+              {collections.length > 0 ? (
+                collections.map((col) => (
+                  <button
+                    key={col._id}
+                    type="button"
+                    onClick={() => {
+                      handleAddToCollection(col._id);
+                      setShowColPopover(false);
+                    }}
+                    className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] rounded-lg transition-colors cursor-pointer"
+                  >
+                    {col.name}
+                  </button>
+                ))
+              ) : (
+                <span className="text-xs text-[var(--text-muted)] block px-2 py-3">No collections found. Create one below:</span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 mt-3 pt-3 border-t border-[var(--border-subtle)]">
+              <input
+                type="text"
+                placeholder="New collection name..."
+                value={newCollectionName}
+                onChange={(e) => setNewCollectionName(e.target.value)}
+                className="w-full bg-[var(--background)] border border-[var(--border)] rounded-lg px-2.5 py-1.5 text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  handleCreateInlineCollection();
+                  setShowColPopover(false);
+                }}
+                disabled={!newCollectionName.trim()}
+                aria-label="Create new collection"
+                title="Create collection"
+                className="px-3 py-1.5 bg-[var(--accent)] text-[var(--accent-foreground)] font-medium text-xs rounded-lg disabled:opacity-50 cursor-pointer"
+              >
+                Add
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {showModal && (
         <SourceModal
@@ -1426,35 +1646,38 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
       {showLogModal && (
         <div className="fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true">
-          <div className="fixed inset-0 bg-black/85 backdrop-blur-md" onClick={() => setShowLogModal(false)} />
+          <div className="fixed inset-0 bg-black/75 backdrop-blur-md" onClick={() => setShowLogModal(false)} />
           <div className="flex min-h-full items-center justify-center p-3 sm:p-4 text-center">
-            <div className="relative w-full max-w-md bg-[#141210] border border-[#241F1A] rounded-2xl p-6 shadow-2xl space-y-6 text-left my-auto animate-fadeIn" onClick={(e) => e.stopPropagation()}>
+            <div className="relative w-full max-w-md bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-6 shadow-2xl space-y-6 text-left my-auto animate-fadeIn" onClick={(e) => e.stopPropagation()}>
               <button
                 onClick={() => setShowLogModal(false)}
-                className="absolute top-4 right-4 text-gray-400 hover:text-white text-base cursor-pointer"
+                className="absolute top-4 right-4 text-[var(--text-muted)] hover:text-[var(--text-primary)] text-base cursor-pointer"
               >
                 ✕
               </button>
               <div className="text-center">
-                <h3 className="text-lg font-black text-white">Log & Thoughts</h3>
-                <p className="text-xs text-white/40 mt-1">{movie.title}</p>
+                <h3 className="text-lg font-medium text-[var(--text-primary)] font-display">Log & thoughts</h3>
+                <p className="text-xs text-[var(--text-muted)] mt-1">{movie.title}</p>
               </div>
             
             <div className="space-y-4">
               {/* Star Rating Select */}
               <div className="space-y-2 text-center">
-                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Rating</label>
-                <div className="flex justify-center gap-1.5 text-2xl text-zinc-600">
+                <label className="text-xs font-medium text-[var(--text-secondary)] block">Rating</label>
+                <div className="flex justify-center gap-1.5 text-2xl">
                   {Array.from({ length: 5 }).map((_, i) => {
                     const starVal = i + 1;
                     const active = starVal <= (logRatingHover || logRating);
                     return (
                       <button
                         key={i}
+                        type="button"
                         onClick={() => setLogRating(starVal)}
                         onMouseEnter={() => setLogRatingHover(starVal)}
                         onMouseLeave={() => setLogRatingHover(0)}
-                        className={`transition-colors cursor-pointer text-3xl ${active ? 'text-yellow-400' : 'text-zinc-700 hover:text-zinc-500'}`}
+                        aria-label={`Rate ${starVal} out of 5 stars`}
+                        title={`Rate ${starVal} star${starVal > 1 ? 's' : ''}`}
+                        className={`transition-colors cursor-pointer text-3xl ${active ? 'text-[var(--rating)]' : 'text-[var(--border)] hover:text-[var(--text-muted)]'}`}
                       >
                         ★
                       </button>
@@ -1465,29 +1688,29 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
               {/* Thoughts Area */}
               <div className="space-y-2">
-                <label className="text-[10px] font-black uppercase tracking-widest text-white/40 block">Thoughts & Caption</label>
+                <label className="text-xs font-medium text-[var(--text-secondary)] block">Thoughts & caption</label>
                 <textarea
                   rows={4}
                   placeholder="Write your private thoughts or notes..."
                   value={logThoughts}
                   onChange={(e) => setLogThoughts(e.target.value)}
-                  className="w-full bg-black/40 border border-white/10 focus:border-[#FF4B2B] rounded p-3 text-xs text-white outline-none resize-none leading-relaxed"
+                  className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-lg p-3 text-xs text-[var(--text-primary)] outline-none resize-none leading-relaxed"
                 />
               </div>
 
               <div className="flex gap-3 pt-2">
                 <button
                   onClick={() => setShowLogModal(false)}
-                  className="flex-1 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-white font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer"
+                  className="flex-1 py-2.5 bg-[var(--surface-elevated)] hover:border-[var(--border)] border border-[var(--border-subtle)] text-[var(--text-primary)] font-medium text-xs rounded-lg transition-colors cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleSaveLog}
                   disabled={watchedLoading}
-                  className="flex-1 py-2.5 bg-[#FF4B2B] hover:bg-yellow-400 text-zinc-950 font-bold text-xs uppercase tracking-wider rounded transition-colors cursor-pointer disabled:opacity-50"
+                  className="flex-1 py-2.5 bg-[var(--accent)] text-[var(--accent-foreground)] font-medium text-xs rounded-lg transition-opacity hover:opacity-90 cursor-pointer disabled:opacity-50"
                 >
-                  Save Log
+                  Save log
                 </button>
               </div>
             </div>

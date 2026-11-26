@@ -48,25 +48,25 @@ export default function SutraFeed({ movie }: SutraFeedProps) {
     return (
         <div className="space-y-6 animate-fadeIn">
             {/* Header & Filters */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/5 pb-4">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
                 <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-full bg-[#FF4B2B] flex items-center justify-center shadow-lg relative overflow-hidden">
-                        <Globe className="w-4 h-4 text-black relative z-10" />
+                    <div className="w-8 h-8 rounded-[8px] bg-[var(--accent)] flex items-center justify-center shrink-0">
+                        <Globe className="w-4 h-4 text-[var(--accent-foreground)]" strokeWidth={1.5} />
                     </div>
                     <div>
-                        <h2 className="text-lg font-bold text-white leading-none">Updates</h2>
-                        <span className="text-[10px] text-white/40">Real-time culture threads</span>
+                        <h2 className="text-lg font-medium text-[var(--text-primary)] font-display leading-none">Updates</h2>
+                        <span className="text-xs text-[var(--text-muted)]">Real-time culture threads</span>
                     </div>
                 </div>
-                <div className="flex flex-wrap gap-1 text-[11px] font-medium text-gray-400 bg-black/40 p-1 rounded-lg border border-white/5">
+                <div className="flex flex-wrap gap-1 text-xs font-medium text-[var(--text-secondary)] bg-[var(--surface)] p-1 rounded-[8px] border border-[var(--border-subtle)]">
                     {(['all', 'videos', 'announcements', 'art'] as const).map((f) => (
                         <button
                             key={f}
                             onClick={() => setFilter(f)}
-                            className={`px-3 py-1.5 rounded cursor-pointer transition-all duration-300 capitalize ${
+                            className={`px-3 py-1.5 rounded-[6px] cursor-pointer transition-colors duration-150 capitalize ${
                                 filter === f
-                                    ? 'bg-white/10 text-white shadow-sm border border-white/10'
-                                    : 'hover:bg-white/5 hover:text-white border border-transparent'
+                                    ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
+                                    : 'hover:bg-[var(--surface-elevated)]/60 hover:text-[var(--text-primary)] border border-transparent'
                             }`}
                         >
                             {f === 'art' ? 'Concept Art' : f}
@@ -75,17 +75,17 @@ export default function SutraFeed({ movie }: SutraFeedProps) {
                 </div>
             </div>
 
-            {/* Feed List (Single Column Doomscroller) */}
+            {/* Feed List */}
             {loading ? (
                 <div className="flex flex-col gap-6 max-w-2xl mx-auto pb-10">
                     {[1, 2, 3].map((i) => (
-                        <div key={i} className="bg-[#181818] border border-white/5 rounded-lg h-36 animate-pulse p-4 flex flex-col gap-3">
+                        <div key={i} className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] h-36 p-4 flex flex-col gap-3">
                             <div className="flex items-center gap-2">
-                                <div className="w-5 h-5 rounded-full bg-white/5" />
-                                <div className="h-3 w-24 bg-white/5 rounded" />
+                                <div className="w-5 h-5 rounded-full bg-[var(--surface-elevated)]" />
+                                <div className="h-3 w-24 bg-[var(--surface-elevated)] rounded" />
                             </div>
-                            <div className="h-4 w-3/4 bg-white/5 rounded" />
-                            <div className="h-3 w-1/2 bg-white/5 rounded" />
+                            <div className="h-4 w-3/4 bg-[var(--surface-elevated)] rounded" />
+                            <div className="h-3 w-1/2 bg-[var(--surface-elevated)] rounded" />
                         </div>
                     ))}
                 </div>
@@ -96,8 +96,8 @@ export default function SutraFeed({ movie }: SutraFeedProps) {
                     ))}
                 </div>
             ) : (
-                <div className="text-center py-16 text-gray-500 bg-white/5 border border-white/10 rounded">
-                    <p className="text-xs tracking-wide">No updates found for this movie.</p>
+                <div className="text-center py-16 text-[var(--text-muted)] bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px]">
+                    <p className="text-xs">No updates found for this movie.</p>
                 </div>
             )}
         </div>

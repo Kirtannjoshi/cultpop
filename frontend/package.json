@@ -10,6 +10,8 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@types/bcryptjs": "^2.4.6",
+    "bcryptjs": "^3.0.3",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.28.0",
     "mongodb": "^7.9.1",

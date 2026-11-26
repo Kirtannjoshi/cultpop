@@ -1,15 +1,33 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 600" width="400" height="600">
   <defs>
-    <linearGradient id="g3" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#181512" />
-      <stop offset="50%" stop-color="#241F1A" />
-      <stop offset="100%" stop-color="#0B0A09" />
+    <linearGradient id="bg_3" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#071326" />
+      <stop offset="60%" stop-color="#0B0A09" />
+      <stop offset="100%" stop-color="#141210" />
+    </linearGradient>
+    <linearGradient id="glow_3" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.25" />
+      <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0.04" />
     </linearGradient>
   </defs>
-  <rect width="400" height="600" fill="url(#g3)" rx="16" />
-  <rect x="20" y="20" width="360" height="560" fill="none" stroke="#FF4B2B" stroke-width="1.5" stroke-opacity="0.3" rx="12" />
-  <circle cx="200" cy="240" r="50" fill="#FF4B2B" fill-opacity="0.12" />
-  <text x="200" y="248" fill="#FF4B2B" font-family="system-ui, sans-serif" font-size="28" font-weight="900" text-anchor="middle">#3</text>
-  <text x="200" y="340" fill="#F2EDE4" font-family="system-ui, sans-serif" font-size="18" font-weight="700" text-anchor="middle">CINEMA ARCHIVE</text>
-  <text x="200" y="370" fill="#8C857A" font-family="system-ui, sans-serif" font-size="12" font-weight="500" text-anchor="middle">CultPop Placeholder Poster</text>
+  <rect width="400" height="600" fill="url(#bg_3)" rx="20" />
+  <rect x="8" y="8" width="384" height="584" fill="url(#glow_3)" rx="16" />
+  <rect x="16" y="16" width="368" height="568" fill="none" stroke="#2563EB" stroke-width="1.5" stroke-opacity="0.3" rx="14" />
+  
+  <!-- Subtle Header Line -->
+  <text x="200" y="80" fill="#8C857A" font-family="system-ui, -apple-system, sans-serif" font-size="12" font-weight="700" text-anchor="middle" letter-spacing="3">CULTPOP ARCHIVE</text>
+  <line x1="140" y1="95" x2="260" y2="95" stroke="#2563EB" stroke-opacity="0.4" stroke-width="1" />
+  
+  <!-- Minimalist Aesthetic Ring (No play button) -->
+  <circle cx="200" cy="250" r="50" fill="#2563EB" fill-opacity="0.08" stroke="#2563EB" stroke-width="1" stroke-opacity="0.25" />
+  <circle cx="200" cy="250" r="28" fill="none" stroke="#2563EB" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.4" />
+  <circle cx="200" cy="250" r="8" fill="#2563EB" fill-opacity="0.6" />
+  
+  <!-- Title (Min 12px, WCAG AA contrast against dark background) -->
+  <text x="200" y="380" fill="#F2EDE4" font-family="system-ui, -apple-system, sans-serif" font-size="22" font-weight="900" text-anchor="middle">Interstellar</text>
+  
+  <!-- Year only (Min 12px, WCAG AA contrast) -->
+  <text x="200" y="415" fill="#B8B0A2" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" text-anchor="middle">2014</text>
+  
+  <line x1="80" y1="480" x2="320" y2="480" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
 </svg>

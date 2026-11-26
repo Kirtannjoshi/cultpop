@@ -75,6 +75,21 @@ const nextConfig: NextConfig = {
         hostname: 'comicvine2.cbsistatic.com',
         pathname: '/**',
       },
+      {
+        protocol: 'https',
+        hostname: 'api.dicebear.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'lh3.googleusercontent.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'avatars.githubusercontent.com',
+        pathname: '/**',
+      },
     ],
   },
   // Allow cross-origin dev resources for localhost / 127.0.0.1

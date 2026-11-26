@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { API_URL } from '../lib/config';
+import { getSafePosterUrl } from '@/lib/utils/movieImage';
 
 interface Movie {
   id: number;
@@ -166,9 +167,9 @@ export function PersonalizedRecommendations() {
     return (
       <div className="max-w-6xl mx-auto px-6 lg:px-12 py-8 animate-fadeIn">
         <div className="bg-gradient-to-r from-[#FF4B2B]/5 to-transparent border border-white/5 rounded-xl p-8 text-center space-y-3">
-          <span className="text-[10px] font-bold text-[#FF4B2B] uppercase tracking-widest block">Curate your feeds</span>
-          <h3 className="text-lg font-bold text-white">Your Feed is Empty</h3>
-          <p className="text-sm text-gray-400 max-w-md mx-auto leading-normal">
+          <span className="text-xs font-medium text-[var(--accent)] block">Curate your feed</span>
+          <h3 className="text-lg font-medium text-[var(--text-primary)] font-display">Your feed is empty</h3>
+          <p className="text-sm text-[var(--text-secondary)] max-w-md mx-auto leading-normal">
             Start watchlisting movies, logging watch diaries, and following actors to generate dynamic recommendations.
           </p>
         </div>
@@ -181,10 +182,10 @@ export function PersonalizedRecommendations() {
       {/* 1. Genre Matches Shelf */}
       {genreRecommendations.length > 0 && (
         <div className="max-w-6xl mx-auto px-6 lg:px-12 py-4 space-y-4 animate-fadeIn">
-          <div className="flex flex-col gap-0.5 border-b border-white/5 pb-2">
-            <span className="text-[9px] font-black text-[#FF4B2B] uppercase tracking-widest">Matched Genre Feed</span>
-            <h2 className="text-lg font-bold text-white">
-              🌿 More <span className="text-[#FF4B2B] font-black">{genreName}</span> Cinema <span className="text-white/40 font-medium">like {baseMovieTitle}</span>
+          <div className="flex flex-col gap-0.5 border-b border-[var(--border-subtle)] pb-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Matched genre feed</span>
+            <h2 className="text-lg font-medium text-[var(--text-primary)] font-display">
+              More <span className="text-[var(--accent)]">{genreName}</span> cinema <span className="text-[var(--text-secondary)]">like {baseMovieTitle}</span>
             </h2>
           </div>
 
@@ -193,26 +194,27 @@ export function PersonalizedRecommendations() {
               <Link
                 key={`genre-${movie.id}`}
                 href={movie.isTv ? `/tv/${movie.id}` : `/movie/${movie.id}`}
-                className="group flex flex-col gap-2 bg-[#181818] border border-white/5 rounded overflow-hidden p-1.5 hover:border-white/20 transition-all shadow-md"
+                className="group flex flex-col gap-2 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] overflow-hidden p-2 hover:border-[var(--border)] transition-[border-color] duration-150"
               >
-                <div className="aspect-[2/3] w-full rounded overflow-hidden bg-black/20 relative">
-                  {movie.poster_path ? (
+                <div className="aspect-[2/3] w-full rounded-[8px] overflow-hidden bg-[var(--surface-deepest)] relative">
+                  {getSafePosterUrl(movie.poster_path) ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
-                      src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
+                      src={getSafePosterUrl(movie.poster_path)!}
                       alt={movie.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                      className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-white/20 uppercase p-2 text-center">
+                    <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[var(--text-muted)] p-2 text-center">
                       {movie.title}
                     </div>
                   )}
                 </div>
                 <div className="space-y-0.5 px-0.5">
-                  <h3 className="text-xs font-bold text-white group-hover:text-[#FF4B2B] transition-colors leading-tight line-clamp-1">{movie.title}</h3>
+                  <h3 className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors duration-150 leading-tight line-clamp-1">{movie.title}</h3>
                   {movie.vote_average !== undefined && (
-                    <span className="text-[9px] text-gray-500 font-semibold">★ {movie.vote_average.toFixed(1)}</span>
+                    <span className="text-xs text-[var(--rating)] tabular-nums font-medium">★ {movie.vote_average.toFixed(1)}</span>
                   )}
                 </div>
               </Link>
@@ -224,10 +226,10 @@ export function PersonalizedRecommendations() {
       {/* 2. Followed Creators Feed Shelves */}
       {actorFeeds.map((feed) => (
         <div key={feed.actorName} className="max-w-6xl mx-auto px-6 lg:px-12 py-4 space-y-4 animate-fadeIn">
-          <div className="flex flex-col gap-0.5 border-b border-white/5 pb-2">
-            <span className="text-[9px] font-black text-[#FF4B2B] uppercase tracking-widest">Followed Creator Shelf</span>
-            <h2 className="text-lg font-bold text-white">
-              ⭐ Starring <span className="text-[#FF4B2B] font-black">{feed.actorName}</span>
+          <div className="flex flex-col gap-0.5 border-b border-[var(--border-subtle)] pb-2">
+            <span className="text-xs font-medium text-[var(--text-muted)]">Followed creator shelf</span>
+            <h2 className="text-lg font-medium text-[var(--text-primary)] font-display">
+              Starring <span className="text-[var(--accent)]">{feed.actorName}</span>
             </h2>
           </div>
 
@@ -236,26 +238,27 @@ export function PersonalizedRecommendations() {
               <Link
                 key={`actor-${feed.actorName}-${movie.id}`}
                 href={movie.isTv ? `/tv/${movie.id}` : `/movie/${movie.id}`}
-                className="group flex flex-col gap-2 bg-[#181818] border border-white/5 rounded overflow-hidden p-1.5 hover:border-white/20 transition-all shadow-md"
+                className="group flex flex-col gap-2 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] overflow-hidden p-2 hover:border-[var(--border)] transition-[border-color] duration-150"
               >
-                <div className="aspect-[2/3] w-full rounded overflow-hidden bg-black/20 relative">
-                  {movie.poster_path ? (
+                <div className="aspect-[2/3] w-full rounded-[8px] overflow-hidden bg-[var(--surface-deepest)] relative">
+                  {getSafePosterUrl(movie.poster_path) ? (
                     /* eslint-disable-next-line @next/next/no-img-element */
                     <img
-                      src={`https://image.tmdb.org/t/p/w342${movie.poster_path}`}
+                      src={getSafePosterUrl(movie.poster_path)!}
                       alt={movie.title}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      loading="lazy"
+                      className="w-full h-full object-cover"
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-[10px] font-bold text-white/20 uppercase p-2 text-center">
+                    <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[var(--text-muted)] p-2 text-center">
                       {movie.title}
                     </div>
                   )}
                 </div>
                 <div className="space-y-0.5 px-0.5">
-                  <h3 className="text-xs font-bold text-white group-hover:text-[#FF4B2B] transition-colors leading-tight line-clamp-1">{movie.title}</h3>
+                  <h3 className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors duration-150 leading-tight line-clamp-1">{movie.title}</h3>
                   {movie.character && (
-                    <span className="text-[9px] text-gray-500 block truncate">as {movie.character}</span>
+                    <span className="text-xs text-[var(--text-muted)] block truncate">as {movie.character}</span>
                   )}
                 </div>
               </Link>

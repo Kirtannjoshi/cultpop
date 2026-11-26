@@ -38,6 +38,19 @@ const UserSchema = new mongoose.Schema({
     type: Map,
     of: Number,
     default: {}
+  },
+  // Followed actors, directors, composers, and filmmakers
+  followedArtists: {
+    type: [
+      {
+        id: { type: String, required: true },
+        name: { type: String, required: true },
+        role: { type: String, default: 'Artist' },
+        profile_path: { type: String, default: '' },
+        followedAt: { type: Date, default: Date.now }
+      }
+    ],
+    default: []
   }
 });
 

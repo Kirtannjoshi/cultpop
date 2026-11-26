@@ -107,9 +107,24 @@ export function mapTmdbToMediaItem(item: any): MediaItem {
 
   let coverUrl = item.coverUrl;
   if (item.poster_path) {
-    coverUrl = item.poster_path.startsWith('http')
-      ? item.poster_path
-      : `https://image.tmdb.org/t/p/w500${item.poster_path}`;
+    const trimmed = String(item.poster_path).trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      coverUrl = trimmed;
+    } else {
+      const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+      coverUrl = `https://image.tmdb.org/t/p/w500${clean}`;
+    }
+  }
+
+  let backdropUrl = item.backdropUrl;
+  if (item.backdrop_path) {
+    const trimmed = String(item.backdrop_path).trim();
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      backdropUrl = trimmed;
+    } else {
+      const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+      backdropUrl = `https://image.tmdb.org/t/p/w1280${clean}`;
+    }
   }
 
   return {
@@ -123,7 +138,7 @@ export function mapTmdbToMediaItem(item: any): MediaItem {
     externalRating: item.vote_average ? { source: 'TMDB', value: Math.round(item.vote_average * 10) / 10 } : undefined,
     overview: item.overview,
     genres: item.genres,
-    backdropUrl: item.backdrop_path ? `https://image.tmdb.org/t/p/w1280${item.backdrop_path}` : undefined,
+    backdropUrl: backdropUrl || undefined,
   };
 }
 
