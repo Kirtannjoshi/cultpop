@@ -1,8 +1,10 @@
 import type { NextConfig } from "next";
 import path from "path";
 
+const isVercel = Boolean(process.env.VERCEL);
+
 const nextConfig: NextConfig = {
-  output: 'standalone',
+  ...(isVercel ? {} : { output: 'standalone' }),
   images: {
     remotePatterns: [
       {
@@ -94,9 +96,7 @@ const nextConfig: NextConfig = {
   },
   // Allow cross-origin dev resources for localhost / 127.0.0.1
   allowedDevOrigins: ['localhost', '127.0.0.1'],
-  turbopack: {
-    root: path.resolve(__dirname, '..'),
-  },
+  ...(isVercel ? {} : { turbopack: { root: path.resolve(__dirname, '..') } }),
   async rewrites() {
     const rawUrl = process.env.BACKEND_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000';
     const isAbsolute = rawUrl.startsWith('http://') || rawUrl.startsWith('https://');
