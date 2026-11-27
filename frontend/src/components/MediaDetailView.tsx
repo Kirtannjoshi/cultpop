@@ -719,7 +719,19 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
   };
 
+  const requireSignedIn = (): boolean => {
+    if (typeof window === 'undefined') return false;
+    const hasUser = Boolean(localStorage.getItem('cultpop_user') || localStorage.getItem('cultpop_token'));
+    if (!hasUser) {
+      toast.error('Please sign in to save to your watchlist & diary');
+      window.dispatchEvent(new CustomEvent('open-login-modal'));
+      return false;
+    }
+    return true;
+  };
+
   const handleWatchedToggle = async () => {
+    if (!requireSignedIn()) return;
     if (isWatched) {
       handleRemoveLog();
     } else {
@@ -728,6 +740,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   };
 
   const handleInlineRate = async (star: number) => {
+    if (!requireSignedIn()) return;
     const token = localStorage.getItem('cultpop_token');
     const nextRating = logRating === star ? 0 : star;
     setLogRating(nextRating);
@@ -855,6 +868,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   };
 
   const handleWatchlistToggle = async () => {
+    if (!requireSignedIn()) return;
     const token = localStorage.getItem('cultpop_token');
     const payload = {
       movieId: movie.id,
@@ -913,6 +927,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   };
 
   const handleLikeToggle = async () => {
+    if (!requireSignedIn()) return;
     const token = localStorage.getItem('cultpop_token');
     const payload = {
       movieId: movie.id,
@@ -1598,14 +1613,29 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                         {availabilityPlatforms
                           .filter(p => p.type === 'stream' || !p.type)
                           .map((platform) => {
-                            const providerUrl = platform.url || `https://www.justwatch.com/us/search?q=${encodeURIComponent(movie.title)}`;
+                            const q = encodeURIComponent(movie.title);
+                            const nameLower = String(platform.name || '').toLowerCase();
+                            const getDirectStreamUrl = () => {
+                              if (nameLower.includes('netflix')) return `https://www.netflix.com/search?q=${q}`;
+                              if (nameLower.includes('amazon') || nameLower.includes('prime')) return `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${q}`;
+                              if (nameLower.includes('hotstar') || nameLower.includes('jiohotstar')) return `https://www.hotstar.com/in/explore?search_query=${q}`;
+                              if (nameLower.includes('disney')) return `https://www.disneyplus.com/search?q=${q}`;
+                              if (nameLower.includes('apple')) return `https://tv.apple.com/search?term=${q}`;
+                              if (nameLower.includes('jiocinema')) return `https://www.jiocinema.com/search/${q}`;
+                              if (nameLower.includes('zee5')) return `https://www.zee5.com/search?q=${q}`;
+                              if (nameLower.includes('sonyliv')) return `https://www.sonyliv.com/search?q=${q}`;
+                              if (nameLower.includes('youtube')) return `https://www.youtube.com/results?search_query=${q}`;
+                              if (platform.url && platform.url.includes(encodeURIComponent(movie.title).slice(0, 5))) return platform.url;
+                              return `https://www.justwatch.com/in/search?q=${q}`;
+                            };
+                            const providerUrl = getDirectStreamUrl();
                             return (
                               <a
                                 key={platform.name}
                                 href={providerUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                title={`Stream on ${platform.name}`}
+                                title={`Watch ${movie.title} on ${platform.name}`}
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
                                 <img

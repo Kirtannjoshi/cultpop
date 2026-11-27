@@ -176,3 +176,4 @@ export function deleteGuestCollection(colId: string): GuestCollection[] {
   writeList(KEYS.collections, cols);
   return cols;
 }
+

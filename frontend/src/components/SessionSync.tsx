@@ -39,12 +39,16 @@ export function SessionSync() {
       }
 
       if (email && session?.provider === 'google') {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), 4000);
         try {
           const res = await fetch(`${API_URL}/api/auth/google`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ email, name }),
+            signal: controller.signal,
           });
+          clearTimeout(timeoutId);
 
           if (res.ok) {
             const data = await res.json();
@@ -62,7 +66,8 @@ export function SessionSync() {
             }
           }
         } catch {
-          // Backend unreachable — fall back to NextAuth session user below
+          clearTimeout(timeoutId);
+          // Backend sleeping (e.g. Render free tier) — fall back to NextAuth session user below
         }
       }
 

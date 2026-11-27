@@ -173,3 +173,4 @@ export async function fetchFriendsActivity(): Promise<FriendActivityItem[]> {
   }
   return [];
 }
+

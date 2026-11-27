@@ -873,18 +873,18 @@ export default function LibraryPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0B0A09] text-[#F4EFEA] pb-24 animate-fadeIn">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24 animate-fadeIn">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-8 space-y-6">
         
         {/* ========================================================= */}
         {/* 1. TOP HEADER & SEARCH / VIEW CONTROLS (Spotify / Letterboxd) */}
         {/* ========================================================= */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#241F1A] pb-5">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
           <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#F4EFEA] font-display">
+            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] font-display">
               Library
             </h1>
-            <span className="text-xs font-mono text-[#9E968B] bg-[#141210] border border-[#241F1A] px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface)] border border-[var(--border-subtle)] px-2.5 py-0.5 rounded-full">
               {totalCount} items
             </span>
           </div>
@@ -897,9 +897,9 @@ export default function LibraryPage() {
                 placeholder="Search your titles..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[#141210] border border-[#241F1A] focus:border-[#FF4B2B] rounded-xl py-2 pl-8 pr-3 text-xs text-[#F4EFEA] placeholder-[#9E968B] outline-none transition-colors"
+                className="w-full bg-[var(--surface)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-xl py-2 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder-[#9E968B] outline-none transition-colors"
               />
-              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[#9E968B]" />
+              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[var(--text-secondary)]" />
             </div>
 
             {/* Sort Dropdown */}
@@ -907,7 +907,7 @@ export default function LibraryPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="bg-[#141210] border border-[#241F1A] text-xs font-medium text-[#F4EFEA] rounded-xl px-3 py-2 outline-none cursor-pointer hover:border-[#FF4B2B]/40 transition-colors"
+                className="bg-[var(--surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] rounded-xl px-3 py-2 outline-none cursor-pointer hover:border-[var(--accent)]/40 transition-colors"
                 aria-label="Sort library"
               >
                 <option value="recent">Recent</option>
@@ -917,13 +917,13 @@ export default function LibraryPage() {
             </div>
 
             {/* View Mode Toggle (Grid vs List) */}
-            <div className="flex items-center rounded-xl bg-[#141210] border border-[#241F1A] p-0.5 shrink-0">
+            <div className="flex items-center rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] p-0.5 shrink-0">
               <button
                 onClick={() => setViewMode('grid')}
                 className={`p-1.5 rounded-lg transition-colors ${
                   viewMode === 'grid'
-                    ? 'bg-[#FF4B2B] text-[#0B0A09]'
-                    : 'text-[#9E968B] hover:text-[#F4EFEA]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
                 title="Poster Grid View"
                 aria-label="Grid View"
@@ -934,8 +934,8 @@ export default function LibraryPage() {
                 onClick={() => setViewMode('list')}
                 className={`p-1.5 rounded-lg transition-colors ${
                   viewMode === 'list'
-                    ? 'bg-[#FF4B2B] text-[#0B0A09]'
-                    : 'text-[#9E968B] hover:text-[#F4EFEA]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
                 title="Compact List View"
                 aria-label="List View"
@@ -970,13 +970,13 @@ export default function LibraryPage() {
                 }}
                 className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
                   isActive
-                    ? 'bg-[#F4EFEA] text-[#0B0A09] border-[#F4EFEA] font-bold shadow-sm'
-                    : 'bg-[#141210] text-[#9E968B] border-[#241F1A] hover:text-[#F4EFEA] hover:border-white/20'
+                    ? 'bg-[var(--text-primary)] text-[var(--accent-foreground)] border-[var(--text-primary)] font-bold shadow-sm'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-white/20'
                 }`}
               >
                 <Icon size={13} className={isActive ? 'stroke-[2.5]' : ''} />
                 <span>{tab.label}</span>
-                <span className={`text-[10px] font-mono ${isActive ? 'text-[#0B0A09]/70' : 'text-[#9E968B]'}`}>
+                <span className={`text-[10px] font-mono ${isActive ? 'text-[var(--accent-foreground)]/70' : 'text-[var(--text-secondary)]'}`}>
                   {tab.count}
                 </span>
               </button>
@@ -988,7 +988,7 @@ export default function LibraryPage() {
         {/* 3. SUB-FILTER PILLS (Status/Subtabs)                      */}
         {/* ========================================================= */}
         {activeTab === 'all' && (
-          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             {[
               { id: 'all', label: 'Everything' },
               { id: 'completed', label: 'Logged / Finished' },
@@ -999,8 +999,8 @@ export default function LibraryPage() {
                 onClick={() => setAllSubFilter(sub.id as any)}
                 className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
                   allSubFilter === sub.id
-                    ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold'
-                    : 'hover:text-[#F4EFEA]'
+                    ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold'
+                    : 'hover:text-[var(--text-primary)]'
                 }`}
               >
                 {sub.label}
@@ -1010,11 +1010,11 @@ export default function LibraryPage() {
         )}
 
         {activeTab === 'films' && (
-          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             <button
               onClick={() => setFilmsSubTab('watchlist')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                filmsSubTab === 'watchlist' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                filmsSubTab === 'watchlist' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Watchlist ({moviesWatchlist.length})
@@ -1022,7 +1022,7 @@ export default function LibraryPage() {
             <button
               onClick={() => setFilmsSubTab('diary')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                filmsSubTab === 'diary' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                filmsSubTab === 'diary' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Watched Diary ({moviesHistory.length})
@@ -1031,11 +1031,11 @@ export default function LibraryPage() {
         )}
 
         {activeTab === 'games' && (
-          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             <button
               onClick={() => setGamesSubTab('backlog')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                gamesSubTab === 'backlog' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                gamesSubTab === 'backlog' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Backlog ({gamesBacklog.length})
@@ -1043,7 +1043,7 @@ export default function LibraryPage() {
             <button
               onClick={() => setGamesSubTab('played')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                gamesSubTab === 'played' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                gamesSubTab === 'played' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Played ({gamesPlayed.length})
@@ -1051,7 +1051,7 @@ export default function LibraryPage() {
             <button
               onClick={() => setGamesSubTab('liked')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                gamesSubTab === 'liked' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                gamesSubTab === 'liked' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Favorites ({gamesLiked.length})
@@ -1060,11 +1060,11 @@ export default function LibraryPage() {
         )}
 
         {activeTab === 'music' && (
-          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             <button
               onClick={() => setMusicSubTab('albums')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                musicSubTab === 'albums' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                musicSubTab === 'albums' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Liked Albums ({musicLikedAlbums.length})
@@ -1072,7 +1072,7 @@ export default function LibraryPage() {
             <button
               onClick={() => setMusicSubTab('listened')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                musicSubTab === 'listened' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                musicSubTab === 'listened' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Listened ({musicListenedAlbums.length})
@@ -1080,7 +1080,7 @@ export default function LibraryPage() {
             <button
               onClick={() => setMusicSubTab('songs')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                musicSubTab === 'songs' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                musicSubTab === 'songs' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Liked Tracks ({musicLikedTracks.length})
@@ -1089,11 +1089,11 @@ export default function LibraryPage() {
         )}
 
         {activeTab === 'books' && (
-          <div className="flex items-center gap-1.5 text-xs text-[#9E968B]">
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
             <button
               onClick={() => setBooksSubTab('tbr')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                booksSubTab === 'tbr' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                booksSubTab === 'tbr' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               To-Be-Read ({booksTBR.length})
@@ -1101,7 +1101,7 @@ export default function LibraryPage() {
             <button
               onClick={() => setBooksSubTab('read')}
               className={`px-3 py-1 rounded-lg transition-colors cursor-pointer ${
-                booksSubTab === 'read' ? 'bg-[#241F1A] text-[#F4EFEA] font-semibold' : 'hover:text-[#F4EFEA]'
+                booksSubTab === 'read' ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] font-semibold' : 'hover:text-[var(--text-primary)]'
               }`}
             >
               Read ({booksRead.length})
@@ -1118,10 +1118,10 @@ export default function LibraryPage() {
               /* Shimmering Skeleton Grid while hydrating */
               <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
                 {Array.from({ length: 14 }).map((_, i) => (
-                  <div key={i} className="flex flex-col w-full animate-pulse">
-                    <div className="relative aspect-[2/3] w-full rounded-lg bg-[#141210] border border-[#241F1A]" />
-                    <div className="h-3 w-3/4 bg-[#141210] rounded mt-2" />
-                    <div className="h-2.5 w-1/2 bg-[#141210]/60 rounded mt-1" />
+                  <div key={i} className="flex flex-col w-full ">
+                    <div className="relative aspect-[2/3] w-full rounded-lg bg-[var(--surface)] border border-[var(--border-subtle)]" />
+                    <div className="h-3 w-3/4 bg-[var(--surface)] rounded mt-2" />
+                    <div className="h-2.5 w-1/2 bg-[var(--surface)]/60 rounded mt-1" />
                   </div>
                 ))}
               </div>
@@ -1135,7 +1135,7 @@ export default function LibraryPage() {
                     return (
                       <div key={`grid-${item.type}-${item.id}`} className="group relative flex flex-col">
                         {/* Poster */}
-                        <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                        <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] group-hover:border-[var(--accent)]/60 transition-all shadow-md">
                           <Link href={href} className="w-full h-full block">
                             {item.posterUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -1156,20 +1156,20 @@ export default function LibraryPage() {
                               }`}
                             >
                               <div className="w-full flex justify-end">
-                                <TypeIcon size={16} className="text-[#FF4B2B] opacity-75" />
+                                <TypeIcon size={16} className="text-[var(--accent)] opacity-75" />
                               </div>
                               <div className="space-y-1 my-auto">
-                                <span className="text-[11px] font-bold text-[#F4EFEA] line-clamp-3 leading-snug tracking-tight">
+                                <span className="text-[11px] font-bold text-[var(--text-primary)] line-clamp-3 leading-snug tracking-tight">
                                   {item.title}
                                 </span>
                                 {item.releaseYear && (
-                                  <span className="text-[10px] text-[#9E968B] font-mono block opacity-80">
+                                  <span className="text-[10px] text-[var(--text-secondary)] font-mono block opacity-80">
                                     {item.releaseYear}
                                   </span>
                                 )}
                               </div>
                               <div className="w-full text-center">
-                                <span className="text-[8px] font-mono uppercase tracking-widest text-[#9E968B]/60">
+                                <span className="text-[8px] font-mono uppercase tracking-widest text-[var(--text-secondary)]/60">
                                   {item.subtitle || item.type}
                                 </span>
                               </div>
@@ -1194,7 +1194,7 @@ export default function LibraryPage() {
                                 subtitle: item.subtitle,
                               })
                             }
-                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[#FF4B2B] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-md"
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[var(--accent)] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-md"
                             title="Rate or Edit"
                           >
                             <Star size={11} fill="currentColor" />
@@ -1205,12 +1205,12 @@ export default function LibraryPage() {
                         <div className="mt-1.5 px-0.5">
                           <Link
                             href={href}
-                            className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block leading-tight"
+                            className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block leading-tight"
                             title={item.title}
                           >
                             {item.title}
                           </Link>
-                          <div className="flex items-center justify-between text-[10px] text-[#9E968B] mt-0.5">
+                          <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)] mt-0.5">
                             <span className="truncate max-w-[80px]">
                               {item.subtitle || (item.status === 'completed' ? 'Logged' : 'Queue')}
                             </span>
@@ -1227,7 +1227,7 @@ export default function LibraryPage() {
                 </div>
               ) : (
                 /* SPOTIFY COMPACT LIST VIEW */
-                <div className="rounded-xl border border-[#241F1A] bg-[#141210] overflow-hidden divide-y divide-[#241F1A]/60">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[#241F1A]/60">
                   {processedItems.map((item) => {
                     const href = getMediaHref(item.type, item.id);
                     return (
@@ -1236,12 +1236,12 @@ export default function LibraryPage() {
                         className="flex items-center justify-between p-2.5 sm:p-3 hover:bg-[#1C1814] transition-colors group"
                       >
                         <div className="flex items-center gap-3 min-w-0">
-                          <Link href={href} className="w-10 h-14 rounded overflow-hidden bg-[#0B0A09] shrink-0 block">
+                          <Link href={href} className="w-10 h-14 rounded overflow-hidden bg-[var(--background)] shrink-0 block">
                             {item.posterUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={item.posterUrl} alt="" className="w-full h-full object-cover" />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[#9E968B]">
+                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[var(--text-secondary)]">
                                 {item.type}
                               </div>
                             )}
@@ -1250,7 +1250,7 @@ export default function LibraryPage() {
                           <div className="min-w-0">
                             <Link
                               href={href}
-                              className="text-xs sm:text-sm font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block"
+                              className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block"
                             >
                               {item.title}
                             </Link>
@@ -1259,7 +1259,7 @@ export default function LibraryPage() {
                                 {item.type}
                               </span>
                               {item.subtitle && (
-                                <span className="text-[11px] text-[#9E968B] truncate max-w-[150px] sm:max-w-xs">
+                                <span className="text-[11px] text-[var(--text-secondary)] truncate max-w-[150px] sm:max-w-xs">
                                   {item.subtitle}
                                 </span>
                               )}
@@ -1273,7 +1273,7 @@ export default function LibraryPage() {
                               ★ {item.userRating}
                             </span>
                           ) : (
-                            <span className="text-[10px] text-[#9E968B] capitalize">
+                            <span className="text-[10px] text-[var(--text-secondary)] capitalize">
                               {item.status}
                             </span>
                           )}
@@ -1288,7 +1288,7 @@ export default function LibraryPage() {
                                 subtitle: item.subtitle,
                               })
                             }
-                            className="p-1.5 rounded-lg text-[#9E968B] hover:text-[#FF4B2B] hover:bg-white/5 transition-colors cursor-pointer"
+                            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/5 transition-colors cursor-pointer"
                             title="Rate / Log"
                           >
                             <Star size={14} />
@@ -1300,15 +1300,15 @@ export default function LibraryPage() {
                 </div>
               )
             ) : (
-              <div className="text-center py-16 bg-[#141210] border border-[#241F1A] rounded-2xl p-6 space-y-2">
-                <Sparkles className="w-8 h-8 text-[#FF4B2B]/60 mx-auto" />
-                <h3 className="text-sm font-bold text-[#F4EFEA]">Your library is empty</h3>
-                <p className="text-xs text-[#9E968B] max-w-sm mx-auto">
+              <div className="text-center py-16 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6 space-y-2">
+                <Sparkles className="w-8 h-8 text-[var(--accent)]/60 mx-auto" />
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">Your library is empty</h3>
+                <p className="text-xs text-[var(--text-secondary)] max-w-sm mx-auto">
                   Save titles from Search or Explore to build your library.
                 </p>
                 <Link
                   href="/explore"
-                  className="inline-block mt-2 px-4 py-1.5 bg-[#FF4B2B] text-[#0B0A09] font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-[#ff6245] transition-colors"
+                  className="inline-block mt-2 px-4 py-1.5 bg-[var(--accent)] text-[var(--accent-foreground)] font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-[#ff6245] transition-colors"
                 >
                   Explore Media
                 </Link>
@@ -1329,7 +1329,7 @@ export default function LibraryPage() {
                     const { title, posterUrl } = resolveMovie(movie);
                     return (
                       <div key={movie.movieId} className="group relative flex flex-col">
-                        <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                        <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] group-hover:border-[var(--accent)]/60 transition-all shadow-md">
                           <Link href={`/movie/${movie.movieId}`} className="w-full h-full block">
                             {posterUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
@@ -1349,8 +1349,8 @@ export default function LibraryPage() {
                                 posterUrl ? 'hidden' : 'flex'
                               }`}
                             >
-                              <Film size={22} className="text-[#FF4B2B] mb-2 opacity-80" />
-                              <span className="text-[11px] font-bold text-[#F4EFEA] line-clamp-3 leading-snug">{title}</span>
+                              <Film size={22} className="text-[var(--accent)] mb-2 opacity-80" />
+                              <span className="text-[11px] font-bold text-[var(--text-primary)] line-clamp-3 leading-snug">{title}</span>
                             </div>
                           </Link>
                           <button
@@ -1362,7 +1362,7 @@ export default function LibraryPage() {
                                 posterUrl: posterUrl,
                               })
                             }
-                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[#FF4B2B] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[var(--accent)] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                             title="Log Film"
                           >
                             <Star size={11} fill="currentColor" />
@@ -1370,7 +1370,7 @@ export default function LibraryPage() {
                         </div>
                         <Link
                           href={`/movie/${movie.movieId}`}
-                          className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                          className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block mt-1.5"
                         >
                           {title}
                         </Link>
@@ -1379,40 +1379,40 @@ export default function LibraryPage() {
                   })}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
-                  <p className="text-xs text-[#9E968B]">Your film watchlist is empty.</p>
+                <div className="text-center py-12 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6">
+                  <p className="text-xs text-[var(--text-secondary)]">Your film watchlist is empty.</p>
                 </div>
               )
             ) : (
               moviesHistory.length > 0 ? (
-                <div className="divide-y divide-[#241F1A] rounded-xl border border-[#241F1A] bg-[#141210] overflow-hidden">
+                <div className="divide-y divide-[#241F1A] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden">
                   {moviesHistory.map((entry) => {
                     const { title, posterUrl } = resolveMovie(entry);
                     return (
                       <div key={entry._id} className="p-3 sm:p-4 flex items-start justify-between gap-3 hover:bg-[#1C1814] transition-colors">
                         <div className="flex items-start gap-3 min-w-0">
-                          <Link href={`/movie/${entry.movieId}`} className="w-12 aspect-[2/3] rounded overflow-hidden bg-[#0B0A09] shrink-0 block">
+                          <Link href={`/movie/${entry.movieId}`} className="w-12 aspect-[2/3] rounded overflow-hidden bg-[var(--background)] shrink-0 block">
                             {posterUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={posterUrl} alt="" className="w-full h-full object-cover" />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[#9E968B] bg-gradient-to-br from-[#1C1814] to-[#141210] p-1 text-center font-medium">
+                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[var(--text-secondary)] bg-gradient-to-br from-[#1C1814] to-[#141210] p-1 text-center font-medium">
                                 {title}
                               </div>
                             )}
                           </Link>
                           <div className="min-w-0">
-                            <Link href={`/movie/${entry.movieId}`} className="text-xs sm:text-sm font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block">
+                            <Link href={`/movie/${entry.movieId}`} className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block">
                               {title}
                             </Link>
-                            <div className="flex items-center gap-2 mt-1 text-[11px] text-[#9E968B]">
+                            <div className="flex items-center gap-2 mt-1 text-[11px] text-[var(--text-secondary)]">
                               <span>{new Date(entry.watchedAt).toLocaleDateString()}</span>
                               {entry.userRating && (
                                 <span className="text-amber-400 font-bold">★ {entry.userRating}</span>
                               )}
                             </div>
                             {entry.reviewContent && (
-                              <p className="mt-1 text-xs text-[#9E968B] italic line-clamp-2">
+                              <p className="mt-1 text-xs text-[var(--text-secondary)] italic line-clamp-2">
                                 &ldquo;{entry.reviewContent}&rdquo;
                               </p>
                             )}
@@ -1427,7 +1427,7 @@ export default function LibraryPage() {
                               posterUrl: posterUrl,
                             })
                           }
-                          className="p-1.5 text-[#9E968B] hover:text-[#FF4B2B]"
+                          className="p-1.5 text-[var(--text-secondary)] hover:text-[var(--accent)]"
                           title="Edit entry"
                         >
                           <Star size={14} />
@@ -1437,8 +1437,8 @@ export default function LibraryPage() {
                   })}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
-                  <p className="text-xs text-[#9E968B]">No watched diary entries recorded yet.</p>
+                <div className="text-center py-12 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6">
+                  <p className="text-xs text-[var(--text-secondary)]">No watched diary entries recorded yet.</p>
                 </div>
               )
             )}
@@ -1456,7 +1456,7 @@ export default function LibraryPage() {
                 <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
                   {list.map((game) => (
                     <div key={`gm-${game.id}`} className="group relative flex flex-col">
-                      <div className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                      <div className="relative aspect-[3/4] w-full rounded-lg overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] group-hover:border-[var(--accent)]/60 transition-all shadow-md">
                         <Link href={`/game/${game.id}`} className="w-full h-full block">
                           {game.coverUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -1472,11 +1472,11 @@ export default function LibraryPage() {
                             />
                           ) : null}
                           <div
-                            className={`game-fallback w-full h-full flex flex-col items-center justify-center p-2 text-center text-[#9E968B] ${
+                            className={`game-fallback w-full h-full flex flex-col items-center justify-center p-2 text-center text-[var(--text-secondary)] ${
                               game.coverUrl ? 'hidden' : 'flex'
                             }`}
                           >
-                            <Gamepad2 size={20} className="mb-1 text-[#FF4B2B]" />
+                            <Gamepad2 size={20} className="mb-1 text-[var(--accent)]" />
                             <span className="text-[10px] font-bold line-clamp-2">{game.title}</span>
                           </div>
                         </Link>
@@ -1494,7 +1494,7 @@ export default function LibraryPage() {
                               posterUrl: game.coverUrl,
                             })
                           }
-                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[#FF4B2B] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                          className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[var(--accent)] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
                           title="Log Game"
                         >
                           <Star size={11} fill="currentColor" />
@@ -1502,12 +1502,12 @@ export default function LibraryPage() {
                       </div>
                       <Link
                         href={`/game/${game.id}`}
-                        className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                        className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block mt-1.5"
                       >
                         {game.title}
                       </Link>
                       {game.subtitle && (
-                        <span className="text-[10px] text-[#9E968B] truncate block">
+                        <span className="text-[10px] text-[var(--text-secondary)] truncate block">
                           {game.subtitle}
                         </span>
                       )}
@@ -1515,8 +1515,8 @@ export default function LibraryPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
-                  <p className="text-xs text-[#9E968B]">No video games in this list yet.</p>
+                <div className="text-center py-12 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6">
+                  <p className="text-xs text-[var(--text-secondary)]">No video games in this list yet.</p>
                 </div>
               );
             })()}
@@ -1535,47 +1535,47 @@ export default function LibraryPage() {
                   <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
                     {albums.map((album) => (
                       <div key={`alb-${album.id}`} className="group relative flex flex-col">
-                        <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                        <div className="relative aspect-square w-full rounded-lg overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] group-hover:border-[var(--accent)]/60 transition-all shadow-md">
                           <Link href={`/music/album/${album.id}`} className="w-full h-full block">
                             {album.artworkUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={album.artworkUrl} alt={album.title} className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300" />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[#9E968B]">
-                                <Music size={22} className="text-[#FF4B2B]" />
+                              <div className="w-full h-full flex items-center justify-center text-[var(--text-secondary)]">
+                                <Music size={22} className="text-[var(--accent)]" />
                               </div>
                             )}
                           </Link>
                         </div>
                         <Link
                           href={`/music/album/${album.id}`}
-                          className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                          className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block mt-1.5"
                         >
                           {album.title}
                         </Link>
-                        <span className="text-[10px] text-[#9E968B] truncate block">
+                        <span className="text-[10px] text-[var(--text-secondary)] truncate block">
                           {album.artistName || 'Artist'}
                         </span>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
-                    <p className="text-xs text-[#9E968B]">No music albums in this view.</p>
+                  <div className="text-center py-12 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6">
+                    <p className="text-xs text-[var(--text-secondary)]">No music albums in this view.</p>
                   </div>
                 );
               })()
             ) : (
               /* SPOTIFY STYLE TRACK ROW LIST */
               musicLikedTracks.length > 0 ? (
-                <div className="rounded-xl border border-[#241F1A] bg-[#141210] overflow-hidden divide-y divide-[#241F1A]/60">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[#241F1A]/60">
                   {musicLikedTracks.map((track, idx) => (
                     <div
                       key={track.trackId}
                       className="flex items-center justify-between p-3 hover:bg-[#1C1814] transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
-                        <span className="text-xs text-[#9E968B] font-mono w-5 text-center shrink-0">
+                        <span className="text-xs text-[var(--text-secondary)] font-mono w-5 text-center shrink-0">
                           {idx + 1}
                         </span>
 
@@ -1583,8 +1583,8 @@ export default function LibraryPage() {
                           onClick={() => handlePlayAudio(track)}
                           className={`w-9 h-9 rounded-full flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                             playingTrackId === track.trackId
-                              ? 'bg-[#FF4B2B] text-[#0B0A09]'
-                              : 'bg-[#0B0A09] border border-[#241F1A] text-[#FF4B2B] hover:border-[#FF4B2B]'
+                              ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                              : 'bg-[var(--background)] border border-[var(--border-subtle)] text-[var(--accent)] hover:border-[var(--accent)]'
                           }`}
                         >
                           {playingTrackId === track.trackId ? (
@@ -1595,10 +1595,10 @@ export default function LibraryPage() {
                         </button>
 
                         <div className="min-w-0">
-                          <h4 className="text-xs sm:text-sm font-semibold text-[#F4EFEA] truncate">
+                          <h4 className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] truncate">
                             {track.trackName}
                           </h4>
-                          <p className="text-[11px] text-[#9E968B] truncate">
+                          <p className="text-[11px] text-[var(--text-secondary)] truncate">
                             {track.artistName} · {track.collectionName}
                           </p>
                         </div>
@@ -1612,7 +1612,7 @@ export default function LibraryPage() {
                           setMusicLikedTracks((prev) => prev.filter((t) => t.trackId !== track.trackId));
                           toast.success('Track removed');
                         }}
-                        className="p-2 text-[#9E968B] hover:text-red-400 transition-colors cursor-pointer"
+                        className="p-2 text-[var(--text-secondary)] hover:text-red-400 transition-colors cursor-pointer"
                         title="Remove track"
                       >
                         <Trash2 size={13} />
@@ -1621,8 +1621,8 @@ export default function LibraryPage() {
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
-                  <p className="text-xs text-[#9E968B]">No liked songs saved yet.</p>
+                <div className="text-center py-12 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6">
+                  <p className="text-xs text-[var(--text-secondary)]">No liked songs saved yet.</p>
                 </div>
               )
             )}
@@ -1640,7 +1640,7 @@ export default function LibraryPage() {
                 <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
                   {books.map((book) => (
                     <div key={`bk-${book.id}`} className="group relative flex flex-col">
-                      <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[#141210] border border-[#241F1A] group-hover:border-[#FF4B2B]/60 transition-all shadow-md">
+                      <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] group-hover:border-[var(--accent)]/60 transition-all shadow-md">
                         <Link href={`/book/${book.id}`} className="w-full h-full block">
                           {book.coverUrl ? (
                             // eslint-disable-next-line @next/next/no-img-element
@@ -1656,30 +1656,30 @@ export default function LibraryPage() {
                             />
                           ) : null}
                           <div
-                            className={`book-fallback w-full h-full flex flex-col items-center justify-center p-2 text-center text-[#9E968B] ${
+                            className={`book-fallback w-full h-full flex flex-col items-center justify-center p-2 text-center text-[var(--text-secondary)] ${
                               book.coverUrl ? 'hidden' : 'flex'
                             }`}
                           >
-                            <BookOpen size={20} className="mb-1 text-[#FF4B2B]" />
+                            <BookOpen size={20} className="mb-1 text-[var(--accent)]" />
                             <span className="text-[10px] font-bold line-clamp-2">{book.title}</span>
                           </div>
                         </Link>
                       </div>
                       <Link
                         href={`/book/${book.id}`}
-                        className="text-[11px] sm:text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors truncate block mt-1.5"
+                        className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block mt-1.5"
                       >
                         {book.title}
                       </Link>
-                      <span className="text-[10px] text-[#9E968B] truncate block">
+                      <span className="text-[10px] text-[var(--text-secondary)] truncate block">
                         {book.author}
                       </span>
                     </div>
                   ))}
                 </div>
               ) : (
-                <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
-                  <p className="text-xs text-[#9E968B]">No books in this shelf yet.</p>
+                <div className="text-center py-12 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6">
+                  <p className="text-xs text-[var(--text-secondary)]">No books in this shelf yet.</p>
                 </div>
               );
             })()}
@@ -1698,23 +1698,23 @@ export default function LibraryPage() {
                   return (
                     <div
                       key={`creator-${creator.id}-${creator.name}`}
-                      className="group flex flex-col items-center text-center p-3 rounded-2xl bg-[#141210] border border-[#241F1A] hover:border-[#FF4B2B]/40 transition-colors"
+                      className="group flex flex-col items-center text-center p-3 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/40 transition-colors"
                     >
-                      <Link href={href} className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-[#0B0A09] border border-white/10 group-hover:border-[#FF4B2B] transition-colors mb-2.5 block">
+                      <Link href={href} className="w-20 h-20 sm:w-24 sm:h-24 rounded-full overflow-hidden bg-[var(--background)] border border-white/10 group-hover:border-[var(--accent)] transition-colors mb-2.5 block">
                         {creator.avatar ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={creator.avatar} alt={creator.name} className="w-full h-full object-cover object-top" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-xl font-bold text-[#9E968B]">
+                          <div className="w-full h-full flex items-center justify-center text-xl font-bold text-[var(--text-secondary)]">
                             {creator.name[0]}
                           </div>
                         )}
                       </Link>
 
-                      <Link href={href} className="text-xs font-bold text-[#F4EFEA] hover:text-[#FF4B2B] truncate w-full">
+                      <Link href={href} className="text-xs font-bold text-[var(--text-primary)] hover:text-[var(--accent)] truncate w-full">
                         {creator.name}
                       </Link>
-                      <span className="text-[10px] text-[#9E968B] truncate w-full">
+                      <span className="text-[10px] text-[var(--text-secondary)] truncate w-full">
                         {creator.role}
                       </span>
 
@@ -1729,18 +1729,18 @@ export default function LibraryPage() {
                 })}
               </div>
             ) : (
-              <div className="py-16 bg-[#141210] border border-[#241F1A] rounded-2xl p-6 text-center space-y-3 max-w-lg mx-auto">
-                <div className="w-12 h-12 rounded-full bg-[#1C1814] border border-[#241F1A] flex items-center justify-center mx-auto text-[#FF4B2B]">
+              <div className="py-16 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6 text-center space-y-3 max-w-lg mx-auto">
+                <div className="w-12 h-12 rounded-full bg-[#1C1814] border border-[var(--border-subtle)] flex items-center justify-center mx-auto text-[var(--accent)]">
                   <Users size={22} />
                 </div>
-                <h3 className="text-sm font-bold text-[#F4EFEA]">No Starred Creators Yet</h3>
-                <p className="text-xs text-[#9E968B] leading-relaxed">
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">No Starred Creators Yet</h3>
+                <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   Star your favorite filmmakers, authors, musicians, and game directors to track their filmography and releases in one place.
                 </p>
                 <div className="pt-2">
                   <Link
                     href="/search"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1814] hover:bg-[#241F1A] border border-[#241F1A] text-xs font-semibold text-[#F4EFEA] hover:text-[#FF4B2B] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1814] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
                   >
                     <Search size={13} /> Discover Creators
                   </Link>
@@ -1756,43 +1756,43 @@ export default function LibraryPage() {
         {activeTab === 'shelves' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[#9E968B]">Custom Media Collections</span>
+              <span className="text-xs font-semibold text-[var(--text-secondary)]">Custom Media Collections</span>
               <button
                 onClick={() => setShowCreateCol(!showCreateCol)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#FF4B2B] hover:bg-[#ff6245] text-[#0B0A09] font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[#ff6245] text-[var(--accent-foreground)] font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
               >
                 <FolderPlus size={13} /> New Shelf
               </button>
             </div>
 
             {showCreateCol && (
-              <form onSubmit={handleCreateShelf} className="p-4 rounded-xl bg-[#141210] border border-[#241F1A] space-y-3 max-w-md">
+              <form onSubmit={handleCreateShelf} className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3 max-w-md">
                 <input
                   type="text"
                   required
                   placeholder="Shelf Title (e.g. Noir Classics)"
                   value={colName}
                   onChange={(e) => setColName(e.target.value)}
-                  className="w-full bg-[#0B0A09] border border-[#241F1A] rounded-xl px-3 py-2 text-xs text-[#F4EFEA] outline-none"
+                  className="w-full bg-[var(--background)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
                 />
                 <input
                   type="text"
                   placeholder="Optional description"
                   value={colDesc}
                   onChange={(e) => setColDesc(e.target.value)}
-                  className="w-full bg-[#0B0A09] border border-[#241F1A] rounded-xl px-3 py-2 text-xs text-[#F4EFEA] outline-none"
+                  className="w-full bg-[var(--background)] border border-[var(--border-subtle)] rounded-xl px-3 py-2 text-xs text-[var(--text-primary)] outline-none"
                 />
                 <div className="flex justify-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowCreateCol(false)}
-                    className="px-3 py-1.5 rounded-lg text-xs text-[#9E968B]"
+                    className="px-3 py-1.5 rounded-lg text-xs text-[var(--text-secondary)]"
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-1.5 rounded-lg bg-[#FF4B2B] text-black font-bold text-xs"
+                    className="px-4 py-1.5 rounded-lg bg-[var(--accent)] text-black font-bold text-xs"
                   >
                     Create
                   </button>
@@ -1808,45 +1808,45 @@ export default function LibraryPage() {
                     onClick={() => setSelectedCol(col)}
                     className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                       selectedCol?._id === col._id
-                        ? 'border-[#FF4B2B] bg-[#1C1814]'
-                        : 'border-[#241F1A] bg-[#141210] hover:border-white/20'
+                        ? 'border-[var(--accent)] bg-[#1C1814]'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface)] hover:border-white/20'
                     }`}
                   >
                     <div className="flex items-start justify-between">
-                      <Layers size={18} className="text-[#FF4B2B]" />
+                      <Layers size={18} className="text-[var(--accent)]" />
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           handleDeleteShelf(col._id);
                         }}
-                        className="text-[#9E968B] hover:text-red-400 p-1"
+                        className="text-[var(--text-secondary)] hover:text-red-400 p-1"
                       >
                         <Trash2 size={13} />
                       </button>
                     </div>
-                    <h4 className="text-xs sm:text-sm font-bold text-[#F4EFEA] mt-2 truncate">{col.name}</h4>
-                    <p className="text-[11px] text-[#9E968B] mt-0.5">{col.items.length} titles</p>
+                    <h4 className="text-xs sm:text-sm font-bold text-[var(--text-primary)] mt-2 truncate">{col.name}</h4>
+                    <p className="text-[11px] text-[var(--text-secondary)] mt-0.5">{col.items.length} titles</p>
                   </div>
                 ))}
               </div>
             ) : (
-              <div className="text-center py-12 bg-[#141210] border border-[#241F1A] rounded-2xl p-6">
-                <p className="text-xs text-[#9E968B]">No custom shelves created yet.</p>
+              <div className="text-center py-12 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6">
+                <p className="text-xs text-[var(--text-secondary)]">No custom shelves created yet.</p>
               </div>
             )}
 
             {selectedCol && (
-              <div className="pt-4 border-t border-[#241F1A] space-y-3">
-                <h3 className="text-sm font-bold text-[#F4EFEA]">{selectedCol.name}</h3>
+              <div className="pt-4 border-t border-[var(--border-subtle)] space-y-3">
+                <h3 className="text-sm font-bold text-[var(--text-primary)]">{selectedCol.name}</h3>
                 {selectedCol.items.length > 0 ? (
                   <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-5 md:grid-cols-6 gap-3">
                     {selectedCol.items.map((item) => (
-                      <div key={item.id} className="relative aspect-[2/3] rounded-lg overflow-hidden bg-[#0B0A09] border border-[#241F1A] group">
+                      <div key={item.id} className="relative aspect-[2/3] rounded-lg overflow-hidden bg-[var(--background)] border border-[var(--border-subtle)] group">
                         {item.posterUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={item.posterUrl} alt="" className="w-full h-full object-cover" />
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center text-[10px] text-center p-2 text-[#9E968B]">
+                          <div className="w-full h-full flex items-center justify-center text-[10px] text-center p-2 text-[var(--text-secondary)]">
                             {item.title}
                           </div>
                         )}
@@ -1860,7 +1860,7 @@ export default function LibraryPage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[#9E968B]">This shelf is empty.</p>
+                  <p className="text-xs text-[var(--text-secondary)]">This shelf is empty.</p>
                 )}
               </div>
             )}

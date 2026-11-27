@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, User, Disc, BookOpen, Gamepad2, Coffee, Layers } from 'lucide-react';
+import { Home, User, Disc, BookOpen, Gamepad2, Coffee, Library } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { isCategoryEnabled } from '@/config/features';
 
@@ -55,7 +55,7 @@ export function MobileBottomNav() {
     {
       label: 'Library',
       href: '/library',
-      icon: Layers,
+      icon: Library,
       isActive: pathname.startsWith('/library') || pathname.startsWith('/watchlist'),
     },
     {

@@ -541,8 +541,8 @@ export function HomeClientLayout({
             <div className="absolute inset-0 bg-gradient-to-r from-[var(--background)] via-[var(--background)]/75 to-transparent" />
           </div>
 
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-10 sm:-mt-14 lg:mt-0 pb-8 sm:pb-12 lg:py-16 relative z-10">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 sm:-mt-16 lg:mt-0 pb-6 sm:pb-10 lg:py-16 relative z-10">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
               
               {/* Left Column: Hero Meta & Actions */}
               <div className="lg:col-span-7 space-y-4">
@@ -631,9 +631,9 @@ export function HomeClientLayout({
                 </div>
               </div>
 
-              {/* Right Column: Hero Poster Frame (Responsive Mobile + Desktop) */}
-              <div className="flex lg:col-span-5 justify-start lg:justify-end">
-                <div className="relative aspect-[2/3] w-36 sm:w-44 lg:w-64 rounded-[14px] lg:rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-md">
+              {/* Right Column: Hero Poster Frame (Desktop) */}
+              <div className="hidden lg:flex lg:col-span-5 justify-end">
+                <div className="relative aspect-[2/3] w-64 rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-md">
                   {heroPoster && !failedImages[heroMovie.id] ? (
                     <Image
                       src={heroPoster}

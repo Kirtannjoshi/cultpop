@@ -9,15 +9,25 @@ interface CacheEntry {
 }
 const memoryCache = new Map<string, CacheEntry>();
 
+export interface SoundtrackTrack {
+  trackNumber: number;
+  name: string;
+  durationMs: number;
+  previewUrl?: string | null;
+  externalUrl?: string | null;
+}
+
 export interface SoundtrackResult {
   albumName: string;
   artistName: string;
   coverUrl: string | null;
   source: 'spotify' | 'itunes';
   spotifyUrl?: string | null;
+  spotifyArtistUrl?: string | null;
   itunesUrl?: string | null;
   embedUrl?: string | null;
   releaseDate?: string | null;
+  tracks?: SoundtrackTrack[];
 }
 
 // ── Strict Title Normalization & Similarity Checks ───────────────────────────
@@ -128,14 +138,34 @@ async function searchSpotifySoundtrack(
       const albumYear = album.release_date || null;
 
       if (isTitleMatch(cleanTitle, albumTitle) && isYearMatch(releaseYear, albumYear)) {
+        let tracks: SoundtrackTrack[] = [];
+        try {
+          const tracksRes = await fetch(
+            `https://api.spotify.com/v1/albums/${album.id}/tracks?limit=25`,
+            { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' }
+          );
+          if (tracksRes.ok) {
+            const tracksData = await tracksRes.json();
+            tracks = (tracksData.items || []).map((t: any, idx: number) => ({
+              trackNumber: t.track_number || idx + 1,
+              name: t.name,
+              durationMs: t.duration_ms || 0,
+              previewUrl: t.preview_url || null,
+              externalUrl: t.external_urls?.spotify || null,
+            }));
+          }
+        } catch {}
+
         return {
           albumName: album.name,
           artistName: album.artists?.map((a: any) => a.name).join(', ') || 'Various Artists',
           coverUrl: album.images?.[0]?.url || null,
           source: 'spotify',
           spotifyUrl: album.external_urls?.spotify || null,
+          spotifyArtistUrl: album.artists?.[0]?.external_urls?.spotify || null,
           embedUrl: `https://open.spotify.com/embed/album/${album.id}?utm_source=generator&theme=0`,
           releaseDate: album.release_date || null,
+          tracks,
         };
       }
     }
@@ -170,14 +200,38 @@ async function searchItunesSoundtrack(
           ? album.artworkUrl100.replace('100x100bb', '600x600bb')
           : null;
 
+        let tracks: SoundtrackTrack[] = [];
+        if (album.collectionId) {
+          try {
+            const lookupRes = await fetch(
+              `https://itunes.apple.com/lookup?id=${album.collectionId}&entity=song&limit=25`,
+              { cache: 'no-store' }
+            );
+            if (lookupRes.ok) {
+              const lookupData = await lookupRes.json();
+              tracks = (lookupData.results || [])
+                .filter((r: any) => r.wrapperType === 'track')
+                .map((t: any, idx: number) => ({
+                  trackNumber: t.trackNumber || idx + 1,
+                  name: t.trackName,
+                  durationMs: t.trackTimeMillis || 0,
+                  previewUrl: t.previewUrl || null,
+                  externalUrl: t.trackViewUrl || null,
+                }));
+            }
+          } catch {}
+        }
+
         return {
           albumName: album.collectionName,
           artistName: album.artistName || 'Various Artists',
           coverUrl: cover600,
           source: 'itunes',
           itunesUrl: album.collectionViewUrl || null,
+          spotifyArtistUrl: null,
           embedUrl: null,
           releaseDate: album.releaseDate || null,
+          tracks,
         };
       }
     }

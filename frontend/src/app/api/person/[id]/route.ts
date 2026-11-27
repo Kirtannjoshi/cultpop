@@ -21,8 +21,8 @@ export async function GET(
     }
 
     const tmdbUrl = TMDB_TOKEN
-      ? `https://api.themoviedb.org/3/person/${id}?append_to_response=combined_credits,external_ids`
-      : `https://api.themoviedb.org/3/person/${id}?api_key=${TMDB_API_KEY}&append_to_response=combined_credits,external_ids`;
+      ? `https://api.themoviedb.org/3/person/${id}?append_to_response=combined_credits,external_ids,images`
+      : `https://api.themoviedb.org/3/person/${id}?api_key=${TMDB_API_KEY}&append_to_response=combined_credits,external_ids,images`;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);

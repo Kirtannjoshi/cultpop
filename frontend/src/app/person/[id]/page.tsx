@@ -1,10 +1,12 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import { API_URL } from '../../../lib/config';
 import { getSafePosterUrl } from '@/lib/utils/movieImage';
+import { BackButton } from '@/components/BackButton';
+import { ExternalLink, Images, X as CloseIcon } from 'lucide-react';
 import {
   getLocalFollowedArtists,
   syncFollowedArtistsFromBackend,
@@ -48,19 +50,27 @@ const RedditIcon = () => (
 );
 
 const WikipediaIcon = () => (
-  <svg viewBox="0 0 24 24" className="w-5 h-5 fill-current text-[var(--text-secondary)]" xmlns="http://www.w3.org/2000/svg">
-    <path d="M12.09 13.119c-.936 1.932-2.217 4.548-2.853 5.728-.616 1.074-1.127.931-1.532.029-1.406-3.321-4.293-9.144-5.651-12.409-.251-.601-.441-.987-.619-1.139-.182-.16-.619-.22-1.303-.22H.01v-.507l.125-.02c1.873-.319 3.391-1.569 4.887-5.094l1.33.23c-1.325 2.445-2.981 4.763-2.981 4.763.313 1.288 5.352 11.788 5.843 12.887.496 1.101.703.886 1.1.232 1.311-2.168 5.697-9.918 5.697-9.918-.629-.996-1.186-1.677-1.547-2.195-.361-.519-.5-.851-.5-1.211 0-.695.561-1.256 1.256-1.256.432 0 .836.217 1.094.574.251.35.39.851.39 1.461 0 .5-.107.978-.258 1.334L12.09 13.119zm11.979-1.188c-.619 0-1.072.172-1.364.507-.28.33-.42.851-.42 1.555 0 1.274.5 2.52 1.5 3.73 1.001 1.209 2.108 1.813 3.324 1.813.628 0 1.148-.173 1.555-.519.405-.346.608-.843.608-1.489 0-1.148-.5-2.226-1.5-3.231-1.001-1.004-2.128-1.366-3.703-2.366zm.047 1.029c.87 0 1.624.391 2.258 1.174.636.783.953 1.636.953 2.559 0 .393-.093.716-.283.973-.191.255-.44.383-.748.383-.519 0-1.022-.27-1.508-.81-.487-.54-.869-1.147-1.148-1.82-.279-.675-.419-1.295-.419-1.862 0-.374.074-.658.219-.853.147-.196.367-.294.676-.294v.55z"/>
-  </svg>
+  <span className="inline-flex items-center gap-1 px-2 py-1 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text-primary)] text-xs font-serif font-semibold leading-none">
+    <span>W</span>
+    <span className="font-sans text-[11px] font-medium text-[var(--text-secondary)]">Wikipedia</span>
+  </span>
+);
+
+const ImdbPersonBadge = () => (
+  <span className="inline-flex items-center px-2 py-1 rounded-[6px] bg-[#F5C518] text-black text-[11px] font-bold leading-none tracking-tight">
+    IMDb
+  </span>
 );
 
 export default function PersonPage() {
   const params = useParams();
   const id = params?.id;
-  const router = useRouter();
   const [actorDetails, setActorDetails] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [starredArtists, setStarredArtists] = useState<string[]>([]);
   const [creditTab, setCreditTab] = useState<'all' | 'acting' | 'directing' | 'crew' | 'tv'>('all');
+  const [bioExpanded, setBioExpanded] = useState(false);
+  const [lightboxPhoto, setLightboxPhoto] = useState<string | null>(null);
 
   useEffect(() => {
     setStarredArtists(getLocalFollowedArtists().map((a) => a.id));
@@ -85,7 +95,7 @@ export default function PersonPage() {
         }
         if (!res || !res.ok) {
           res = await fetch(
-            `https://api.themoviedb.org/3/person/${id}?api_key=13bcc74d628998142ed24057c461d6a8&append_to_response=combined_credits,external_ids`
+            `https://api.themoviedb.org/3/person/${id}?api_key=13bcc74d628998142ed24057c461d6a8&append_to_response=combined_credits,external_ids,images`
           ).catch(() => null);
         }
         if (res && res.ok) {
@@ -160,15 +170,9 @@ export default function PersonPage() {
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-20 animate-fadeIn">
       {/* Back navigation */}
       <div className="w-full max-w-6xl mx-auto px-6 lg:px-12 pt-6 pb-4">
-        <button
-          onClick={() => router.back()}
-          className="inline-flex items-center gap-2 h-8 px-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors duration-150 cursor-pointer"
-        >
-          <svg viewBox="0 0 24 24" className="w-3.5 h-3.5 fill-none stroke-current stroke-[1.75]">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          <span>Back</span>
-        </button>
+        <div className="inline-flex items-center h-8 px-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border)]">
+          <BackButton label="Back" />
+        </div>
       </div>
 
       {/* Actor Header Section */}
@@ -225,94 +229,192 @@ export default function PersonPage() {
               )}
             </div>
 
-            {/* Biography */}
-            <div className="space-y-1.5 text-left max-w-4xl">
+            {/* Biography with Read more / Show less */}
+            <div className="space-y-2 text-left max-w-4xl">
               <h3 className="text-xs font-medium text-[var(--text-muted)]">Biography</h3>
               {actorDetails.biography ? (
-                <p className="text-sm text-[var(--text-secondary)] leading-relaxed">{actorDetails.biography}</p>
+                <div className="space-y-1.5">
+                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed whitespace-pre-line">
+                    {bioExpanded || actorDetails.biography.length <= 320
+                      ? actorDetails.biography
+                      : `${actorDetails.biography.slice(0, 320).trimEnd()}...`}
+                  </p>
+                  {actorDetails.biography.length > 320 && (
+                    <button
+                      type="button"
+                      onClick={() => setBioExpanded((prev) => !prev)}
+                      className="text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+                    >
+                      {bioExpanded ? 'Show less' : 'Read more'}
+                    </button>
+                  )}
+                </div>
               ) : (
                 <p className="text-xs text-[var(--text-muted)]">No biography available for this artist.</p>
               )}
             </div>
 
-            {/* Social Media Links — only render icons that have actual data */}
-            {(ext.instagram_id || ext.twitter_id || ext.facebook_id || ext.wikidata_id) && (
-              <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 pt-2">
-                {ext.instagram_id && (
+            {/* Social Media, IMDb, Wikipedia & Google Photos Links */}
+            <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 pt-2">
+              {ext.imdb_id && (
+                <a
+                  href={`https://www.imdb.com/name/${ext.imdb_id}/`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:opacity-85 transition-opacity"
+                  title={`View ${actorDetails.name} on IMDb`}
+                >
+                  <ImdbPersonBadge />
+                </a>
+              )}
+
+              <a
+                href={`https://en.wikipedia.org/wiki/${encodeURIComponent(actorDetails.name.replace(/ /g, '_'))}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:opacity-85 transition-opacity"
+                title={`View ${actorDetails.name} on Wikipedia`}
+              >
+                <WikipediaIcon />
+              </a>
+
+              <a
+                href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(actorDetails.name)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                title={`Search photos of ${actorDetails.name} on Google`}
+              >
+                <Images size={13} strokeWidth={1.5} />
+                <span>Google photos</span>
+                <ExternalLink size={11} strokeWidth={1.5} />
+              </a>
+
+              {ext.instagram_id && (
+                <a
+                  href={`https://instagram.com/${ext.instagram_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  title={`@${ext.instagram_id} on Instagram`}
+                >
+                  <InstagramIcon />
+                </a>
+              )}
+
+              {ext.twitter_id && (
+                <a
+                  href={`https://twitter.com/${ext.twitter_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  title={`@${ext.twitter_id} on X`}
+                >
+                  <XIcon />
+                </a>
+              )}
+
+              {ext.facebook_id && (
+                <a
+                  href={`https://facebook.com/${ext.facebook_id}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                  title="Facebook"
+                >
+                  <FacebookIcon />
+                </a>
+              )}
+
+              {ext.wikidata_id && (
+                <>
                   <a
-                    href={`https://instagram.com/${ext.instagram_id}`}
+                    href={`https://letterboxd.com/search/members/${encodeURIComponent(actorDetails.name)}/`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="opacity-50 hover:opacity-100 transition-opacity hover:scale-110 transform duration-200"
-                    title={`@${ext.instagram_id} on Instagram`}
+                    className="opacity-75 hover:opacity-100 transition-opacity"
+                    title="Find on Letterboxd"
                   >
-                    <InstagramIcon />
+                    <LetterboxdIcon />
                   </a>
-                )}
 
-                {ext.twitter_id && (
                   <a
-                    href={`https://twitter.com/${ext.twitter_id}`}
+                    href={`https://www.reddit.com/search/?q=${encodeURIComponent(actorDetails.name)}&type=sr`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="opacity-50 hover:opacity-100 transition-opacity hover:scale-110 transform duration-200"
-                    title={`@${ext.twitter_id} on X`}
+                    className="opacity-75 hover:opacity-100 transition-opacity"
+                    title="Search Reddit"
                   >
-                    <XIcon />
+                    <RedditIcon />
                   </a>
-                )}
-
-                {ext.facebook_id && (
-                  <a
-                    href={`https://facebook.com/${ext.facebook_id}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="opacity-50 hover:opacity-100 transition-opacity hover:scale-110 transform duration-200"
-                    title="Facebook"
-                  >
-                    <FacebookIcon />
-                  </a>
-                )}
-
-                {/* Letterboxd, Reddit, Wikipedia only when person has a Wikidata entry (notable) */}
-                {ext.wikidata_id && (
-                  <>
-                    <a
-                      href={`https://letterboxd.com/search/members/${encodeURIComponent(actorDetails.name)}/`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-110 transform duration-200"
-                      title="Find on Letterboxd"
-                    >
-                      <LetterboxdIcon />
-                    </a>
-
-                    <a
-                      href={`https://www.reddit.com/search/?q=${encodeURIComponent(actorDetails.name)}&type=sr`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-110 transform duration-200"
-                      title="Search Reddit"
-                    >
-                      <RedditIcon />
-                    </a>
-
-                    <a
-                      href={`https://en.wikipedia.org/wiki/${encodeURIComponent(actorDetails.name.replace(/ /g, '_'))}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="opacity-50 hover:opacity-100 transition-opacity hover:scale-110 transform duration-200"
-                      title="Wikipedia"
-                    >
-                      <WikipediaIcon />
-                    </a>
-                  </>
-                )}
-              </div>
-            )}
+                </>
+              )}
+            </div>
           </div>
         </div>
       </div>
+
+      {/* Photos Gallery Strip (TMDB Profile Images) */}
+      {Array.isArray(actorDetails.images?.profiles) && actorDetails.images.profiles.length > 1 && (
+        <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-10 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-medium text-[var(--text-primary)] font-display">Photos</h2>
+            <a
+              href={`https://www.google.com/search?tbm=isch&q=${encodeURIComponent(actorDetails.name)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-medium text-[var(--accent)] hover:underline inline-flex items-center gap-1"
+            >
+              <span>More on Google</span>
+              <ExternalLink size={12} strokeWidth={1.5} />
+            </a>
+          </div>
+          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
+            {actorDetails.images.profiles.slice(0, 12).map((img: any, i: number) => {
+              const photoUrl = `https://image.tmdb.org/t/p/w500${img.file_path}`;
+              return (
+                <button
+                  key={img.file_path || i}
+                  type="button"
+                  onClick={() => setLightboxPhoto(photoUrl)}
+                  className="shrink-0 w-24 sm:w-28 aspect-[2/3] rounded-[10px] overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--accent)] bg-[var(--surface)] transition-colors cursor-pointer"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={photoUrl}
+                    alt={`${actorDetails.name} photo ${i + 1}`}
+                    loading="lazy"
+                    className="w-full h-full object-cover object-top"
+                  />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Lightbox Modal for Photo */}
+      {lightboxPhoto && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-sm flex items-center justify-center p-4"
+          onClick={() => setLightboxPhoto(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxPhoto(null)}
+            aria-label="Close photo"
+            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/60 text-white flex items-center justify-center cursor-pointer"
+          >
+            <CloseIcon size={18} />
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxPhoto}
+            alt={actorDetails.name}
+            className="max-h-[85vh] max-w-full rounded-xl object-contain"
+          />
+        </div>
+      )}
 
       {/* Filmography Section */}
       <div className="max-w-6xl mx-auto px-6 lg:px-12 mt-12 space-y-6">
