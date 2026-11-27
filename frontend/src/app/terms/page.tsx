@@ -39,7 +39,7 @@ export default function TermsPage() {
     {
       icon: RefreshCw,
       title: '6. Modifications & Contact',
-      content: `We may revise these Terms of Service periodically. Continued use of CultPop after updates constitutes acceptance of the new terms. If you have questions regarding these terms, contact us at legal@cultpop.com.`
+      content: `We may revise these Terms of Service periodically. Continued use of CultPop after updates constitutes acceptance of the new terms. If you have questions regarding these terms, contact us at support@cultpop.me.`
     }
   ];
 

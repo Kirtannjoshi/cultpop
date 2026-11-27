@@ -39,7 +39,7 @@ export default function PrivacyPage() {
     {
       icon: UserCheck,
       title: '6. Your Rights & Data Portability',
-      content: `You have full control over your cultural history. You can edit or delete your logged items, reviews, or entire account at any time via your account settings. To request a complete export of your personal logbook, contact privacy@cultpop.com.`
+      content: `You have full control over your cultural history. You can edit or delete your logged items, reviews, or entire account at any time via your account settings. To request a complete export of your personal logbook, contact support@cultpop.me.`
     }
   ];
 

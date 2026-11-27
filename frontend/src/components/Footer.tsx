@@ -37,6 +37,10 @@ export function Footer() {
           </div>
 
           <div className="flex items-center gap-3 text-xs text-[var(--text-muted)]">
+            <a href="mailto:support@cultpop.me" className="hover:text-[var(--text-primary)] transition-colors duration-150">
+              support@cultpop.me
+            </a>
+            <span className="text-[var(--border)]">·</span>
             <Link href="/terms" className="hover:text-[var(--text-primary)] transition-colors duration-150">
               Terms
             </Link>
