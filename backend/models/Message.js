@@ -13,3 +13,4 @@ const MessageSchema = new mongoose.Schema({
 MessageSchema.index({ senderId: 1, recipientId: 1, createdAt: -1 });
 
 module.exports = mongoose.model('Message', MessageSchema);
+

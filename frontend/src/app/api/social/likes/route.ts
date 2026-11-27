@@ -79,3 +79,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Failed to toggle like' }, { status: 500 });
   }
 }
+

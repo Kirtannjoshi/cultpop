@@ -13,7 +13,7 @@ export default function MusicPage() {
   }
 
   return (
-    <div className="min-h-screen text-[#F2EDE4] w-full">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] w-full">
       <CategoryTabs activeTab="music" />
       <MusicHub />
     </div>

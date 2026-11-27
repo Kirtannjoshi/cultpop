@@ -74,8 +74,23 @@ export async function syncFollowedArtistsFromBackend(): Promise<FollowedArtist[]
   const local = getLocalFollowedArtists();
   if (typeof window === 'undefined') return local;
 
-  const token = localStorage.getItem('token');
-  if (!token) return local;
+  // 1. Primary: NextAuth cookie-backed MongoDB sync (works across all devices)
+  try {
+    const syncRes = await fetch('/api/user/sync-data');
+    if (syncRes.ok) {
+      const syncData = await syncRes.json();
+      const remote: FollowedArtist[] = Array.isArray(syncData?.followedArtists)
+        ? deduplicateArtists(syncData.followedArtists)
+        : [];
+      const mergedMap = new Map<string, FollowedArtist>();
+      for (const item of local) mergedMap.set(item.id, item);
+      for (const item of remote) mergedMap.set(item.id, item);
+      return saveLocalFollowedArtists(Array.from(mergedMap.values()));
+    }
+  } catch {}
+
+  const token = localStorage.getItem('cultpop_token') || localStorage.getItem('token');
+  if (!token || token === 'nextauth_session') return local;
 
   try {
     const res = await fetch(`${API_URL}/api/user/followed-artists`, {
@@ -136,8 +151,25 @@ export async function toggleFollowArtist(
   const saved = saveLocalFollowedArtists(nextList);
 
   if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('token');
-    if (token) {
+    // 1. Primary: NextAuth cookie-backed MongoDB sync
+    try {
+      await fetch('/api/user/sync-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggleFollowArtist',
+          artist: {
+            id: normalized.id,
+            name: normalized.name,
+            role: normalized.role || 'Artist',
+            profile_path: normalized.profile_path || '',
+          },
+        }),
+      });
+    } catch {}
+
+    const token = localStorage.getItem('cultpop_token') || localStorage.getItem('token');
+    if (token && token !== 'nextauth_session') {
       try {
         if (exists) {
           await fetch(`${API_URL}/api/user/follow-artist/${encodeURIComponent(normalized.id)}`, {
@@ -174,8 +206,25 @@ export async function unfollowArtistById(artistId: string | number): Promise<Fol
   const saved = saveLocalFollowedArtists(current.filter((a) => a.id !== idStr));
 
   if (typeof window !== 'undefined') {
-    const token = localStorage.getItem('token');
-    if (token) {
+    // 1. Primary: NextAuth cookie-backed MongoDB sync
+    try {
+      await fetch('/api/user/sync-data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'toggleFollowArtist',
+          artist: {
+            id: idStr,
+            name: 'Artist',
+            role: 'Artist',
+            profile_path: '',
+          },
+        }),
+      });
+    } catch {}
+
+    const token = localStorage.getItem('cultpop_token') || localStorage.getItem('token');
+    if (token && token !== 'nextauth_session') {
       try {
         await fetch(`${API_URL}/api/user/follow-artist/${encodeURIComponent(idStr)}`, {
           method: 'DELETE',

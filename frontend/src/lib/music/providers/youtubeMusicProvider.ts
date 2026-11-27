@@ -42,3 +42,4 @@ export const YouTubeMusicProvider: MusicProvider = {
     return [];
   },
 };
+

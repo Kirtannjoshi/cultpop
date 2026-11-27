@@ -16,6 +16,7 @@ import {
   Search,
   Film,
   FolderPlus,
+  Plus,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -31,8 +32,8 @@ import {
 } from '@/lib/services/friendsService';
 import { getSafePosterUrl } from '@/lib/utils/movieImage';
 
-/** Editorial "Aa + Star" icon for Articles / Culture Feed */
-function ArticlesEditorialIcon({ className = 'w-4 h-4' }: { className?: string }) {
+/** Editorial "Aa + Star" icon for Articles / Cultural Feed */
+function ArticlesEditorialIcon({ className = '' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-0.5 font-serif font-semibold leading-none ${className}`}>
       <span className="text-[11px] tracking-tight">Aa</span>
@@ -43,15 +44,20 @@ function ArticlesEditorialIcon({ className = 'w-4 h-4' }: { className?: string }
 
 export function GlobalFeed() {
   const { data: session } = useSession();
+
+  // Two primary tabs: Cultural Feed (Articles, Videos, Discussions) vs Social Feed (Friends, Posts, Activity)
+  const [primaryTab, setPrimaryTab] = useState<'cultural' | 'social'>('cultural');
+  const [culturalFilter, setCulturalFilter] = useState<'all' | 'news' | 'youtube' | 'reddit'>('all');
+
   const [posts, setPosts] = useState<SutraPost[]>([]);
   const [userPosts, setUserPosts] = useState<UserTeaPost[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [filter, setFilter] = useState<'all' | 'youtube' | 'reddit' | 'news' | 'friends'>('all');
   const [hasMore, setHasMore] = useState(true);
 
-  // Composer state
+  // Composer inside Social Feed
+  const [showComposer, setShowComposer] = useState(false);
   const [newPostText, setNewPostText] = useState('');
   const [newPostMovie, setNewPostMovie] = useState('');
 
@@ -61,7 +67,6 @@ export function GlobalFeed() {
   const [friendActivity, setFriendActivity] = useState<FriendActivityItem[]>([]);
   const [friendSearch, setFriendSearch] = useState('');
   const [searchResults, setSearchResults] = useState<FriendUser[]>([]);
-  const [showFindFriends, setShowFindFriends] = useState(false);
 
   const observerTarget = useRef<HTMLDivElement>(null);
 
@@ -72,6 +77,15 @@ export function GlobalFeed() {
       setFollowers(fr);
     });
     fetchFriendsActivity().then(setFriendActivity);
+
+    // Cross-device sync
+    fetch('/api/user/sync-data')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.following) setFollowing(d.following);
+        if (d?.followers) setFollowers(d.followers);
+      })
+      .catch(() => {});
   }, []);
 
   const fetchFeed = useCallback(
@@ -122,9 +136,8 @@ export function GlobalFeed() {
     fetchFeed(true);
   }, [fetchFeed]);
 
-  // Infinite Scroll Intersection Observer
   useEffect(() => {
-    if (filter === 'friends') return;
+    if (primaryTab !== 'cultural') return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries[0].isIntersecting && !loading && !loadingMore && hasMore) {
@@ -135,19 +148,16 @@ export function GlobalFeed() {
     );
 
     const currentTarget = observerTarget.current;
-    if (currentTarget) {
-      observer.observe(currentTarget);
-    }
-
+    if (currentTarget) observer.observe(currentTarget);
     return () => {
       if (currentTarget) observer.unobserve(currentTarget);
     };
-  }, [fetchFeed, loading, loadingMore, hasMore, filter]);
+  }, [fetchFeed, loading, loadingMore, hasMore, primaryTab]);
 
   const handlePublishPost = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPostText.trim()) return;
-    let username = 'guest_cinephile';
+    let username = 'cinephile';
     let avatar = '';
     try {
       const saved = localStorage.getItem('cultpop_user');
@@ -168,7 +178,8 @@ export function GlobalFeed() {
     setUserPosts((prev) => [created, ...prev]);
     setNewPostText('');
     setNewPostMovie('');
-    toast.success('Posted to the Tea feed!');
+    setShowComposer(false);
+    toast.success('Posted to Social Feed');
   };
 
   const handleSearchFriends = async (q: string) => {
@@ -177,186 +188,289 @@ export function GlobalFeed() {
       setSearchResults([]);
       return;
     }
+    try {
+      const res = await fetch(`/api/messages?searchUsers=${encodeURIComponent(q.trim())}`);
+      if (res.ok) {
+        const data = await res.json();
+        setSearchResults(
+          (data.users || []).map((u: any) => ({ _id: u.id, username: u.username, avatar: u.avatar }))
+        );
+        return;
+      }
+    } catch {}
     const found = await searchCultPopUsers(q.trim());
     setSearchResults(found);
   };
 
-  const handleToggleFollowFriend = async (u: FriendUser) => {
+  const handleSendFriendRequest = async (u: FriendUser) => {
+    try {
+      const res = await fetch('/api/notifications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'sendFriendRequest',
+          toUserId: u._id,
+          toUsername: u.username,
+        }),
+      });
+      if (res.ok) {
+        toast.success(`Friend request sent to @${u.username}`);
+        return;
+      }
+    } catch {}
     const nowFollowing = await toggleFollowUser(u);
     const updated = await fetchFriendsLists();
     setFollowing(updated.following);
     setFollowers(updated.followers);
-    fetchFriendsActivity().then(setFriendActivity);
     toast.success(nowFollowing ? `Following @${u.username}` : `Unfollowed @${u.username}`);
   };
 
   const filteredPosts = posts.filter((post) => {
-    if (filter === 'all') return true;
-    if (filter === 'youtube') return post.source.toLowerCase() === 'youtube';
-    if (filter === 'reddit') return post.source.toLowerCase() === 'reddit';
-    if (filter === 'news') return post.source.toLowerCase() === 'google' || post.source.toLowerCase() === 'news';
+    if (culturalFilter === 'all') return true;
+    if (culturalFilter === 'youtube') return post.source.toLowerCase() === 'youtube';
+    if (culturalFilter === 'reddit') return post.source.toLowerCase() === 'reddit';
+    if (culturalFilter === 'news') return post.source.toLowerCase() === 'google' || post.source.toLowerCase() === 'news';
     return true;
   });
 
   return (
     <div className="max-w-2xl mx-auto py-4 sm:py-6 px-2 sm:px-0 space-y-5">
-      {/* Spill the Tea Composer */}
-      <form
-        onSubmit={handlePublishPost}
-        className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3"
-      >
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">
-            Share a hot take, review, or movie note
-          </span>
+      {/* Two Primary Tabs: Cultural Feed & Social Feed */}
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
+        <div className="flex items-center gap-2 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border-subtle)]">
           <button
             type="button"
-            onClick={() => setShowFindFriends(!showFindFriends)}
-            className="inline-flex items-center gap-1.5 text-xs font-medium text-[var(--accent)] hover:underline cursor-pointer"
+            onClick={() => setPrimaryTab('cultural')}
+            className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              primaryTab === 'cultural'
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
           >
-            <UserPlus size={14} strokeWidth={1.5} />
-            <span>Friends ({following.length})</span>
+            <ArticlesEditorialIcon />
+            <span>Cultural feed</span>
           </button>
-        </div>
-
-        <textarea
-          value={newPostText}
-          onChange={(e) => setNewPostText(e.target.value)}
-          placeholder="What are you watching or thinking about?"
-          rows={2}
-          className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none resize-none transition-colors"
-        />
-
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-          <input
-            type="text"
-            value={newPostMovie}
-            onChange={(e) => setNewPostMovie(e.target.value)}
-            placeholder="Tag a movie or show (optional)"
-            className="flex-1 bg-[var(--background)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
-          />
           <button
-            type="submit"
-            disabled={!newPostText.trim()}
-            className="h-9 px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer hover:opacity-90 transition-opacity"
+            type="button"
+            onClick={() => setPrimaryTab('social')}
+            className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+              primaryTab === 'social'
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
           >
-            <Send size={13} strokeWidth={1.5} />
-            <span>Post</span>
+            <Users size={14} strokeWidth={1.5} />
+            <span>Social feed</span>
+            {following.length > 0 && (
+              <span className="text-[10px] opacity-80 tabular-nums">({following.length})</span>
+            )}
           </button>
         </div>
-      </form>
 
-      {/* Optional Find Friends Panel */}
-      {showFindFriends && (
-        <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-medium text-[var(--text-primary)] flex items-center gap-2">
-              <Users size={15} strokeWidth={1.5} className="text-[var(--accent)]" />
-              <span>Find friends & manage following</span>
-            </h3>
-            <span className="text-xs text-[var(--text-muted)]">
-              {following.length} following · {followers.length} followers
-            </span>
+        {primaryTab === 'social' && (
+          <button
+            type="button"
+            onClick={() => setShowComposer((prev) => !prev)}
+            className="h-9 px-3.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus size={14} strokeWidth={1.5} />
+            <span>New post</span>
+          </button>
+        )}
+      </div>
+
+      {/* TAB 1: CULTURAL FEED */}
+      {primaryTab === 'cultural' && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-xs text-[var(--text-secondary)]">
+              Articles, artifacts, video essays, and community threads
+            </p>
+            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)]">
+              {[
+                { id: 'all', label: 'All' },
+                { id: 'news', label: 'Articles' },
+                { id: 'youtube', label: 'Videos' },
+                { id: 'reddit', label: 'Discussions' },
+              ].map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setCulturalFilter(item.id as any)}
+                  className={`px-2.5 py-1 rounded-[7px] text-[11px] font-medium transition-colors cursor-pointer ${
+                    culturalFilter === item.id
+                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
           </div>
 
-          <div className="relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-            <input
-              type="text"
-              value={friendSearch}
-              onChange={(e) => handleSearchFriends(e.target.value)}
-              placeholder="Search CultPop users by username..."
-              className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
-            />
-          </div>
-
-          {searchResults.length > 0 && (
-            <div className="space-y-1.5 max-h-48 overflow-y-auto">
-              {searchResults.map((u) => {
-                const isFollowing = following.some((f) => f._id === u._id);
-                return (
-                  <div
-                    key={u._id}
-                    className="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)]"
-                  >
-                    <span className="text-xs font-medium text-[var(--text-primary)]">@{u.username}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleToggleFollowFriend(u)}
-                      className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
-                        isFollowing
-                          ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)]'
-                          : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                      }`}
-                    >
-                      {isFollowing ? <UserCheck size={12} /> : <UserPlus size={12} />}
-                      <span>{isFollowing ? 'Following' : 'Follow'}</span>
-                    </button>
-                  </div>
-                );
-              })}
+          {loading ? (
+            <div className="space-y-4">
+              {[1, 2, 3].map((i) => (
+                <div key={i} className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-5 space-y-3">
+                  <div className="h-4 bg-[var(--surface-elevated)] rounded w-1/3" />
+                  <div className="h-4 bg-[var(--surface-elevated)] rounded w-full" />
+                  <div className="h-36 bg-[var(--surface-elevated)] rounded-xl" />
+                </div>
+              ))}
+            </div>
+          ) : error ? (
+            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl">
+              <MessageCircle className="w-7 h-7 text-[var(--text-muted)] mx-auto mb-2" />
+              <p className="text-xs text-[var(--text-secondary)]">{error}</p>
+              <button
+                type="button"
+                onClick={() => fetchFeed(true)}
+                className="mt-3 px-4 py-2 bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium rounded-lg cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : filteredPosts.length > 0 ? (
+            <div className="space-y-4">
+              {filteredPosts.map((post) => (
+                <FeedCard key={post.id} post={post} />
+              ))}
+              <div ref={observerTarget} className="py-6 flex justify-center items-center">
+                {loadingMore ? (
+                  <div className="w-4 h-4 rounded-full border-2 border-t-[var(--accent)] border-[var(--border)] animate-spin" />
+                ) : hasMore ? (
+                  <span className="text-[11px] text-[var(--text-muted)]">Scroll for more</span>
+                ) : (
+                  <span className="text-xs text-[var(--text-muted)]">End of cultural feed</span>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl">
+              <Flame className="w-7 h-7 text-[var(--accent)]/50 mx-auto mb-2" />
+              <p className="text-sm font-medium text-[var(--text-primary)]">No items for this filter</p>
             </div>
           )}
         </div>
       )}
 
-      {/* Header with Title and Filter Pills */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
-        <div>
-          <h2 className="text-xl sm:text-2xl font-medium text-[var(--text-primary)] tracking-tight flex items-center gap-2 font-display">
-            <Flame className="w-5 h-5 text-[var(--accent)]" />
-            Cultural feed
-          </h2>
-          <p className="text-xs text-[var(--text-secondary)] mt-1">
-            Articles, discussions, video breakdowns, and friend activity
-          </p>
-        </div>
-
-        {/* Source Filter Switcher */}
-        <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)] self-start sm:self-auto overflow-x-auto max-w-full">
-          {[
-            { id: 'all', label: 'All', icon: null },
-            { id: 'news', label: 'Articles', icon: 'articles' },
-            { id: 'youtube', label: 'Videos', icon: null },
-            { id: 'reddit', label: 'Discussions', icon: null },
-            { id: 'friends', label: 'Friends', icon: 'friends' },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setFilter(item.id as any)}
-              className={`px-3 py-1.5 rounded-[7px] text-[11px] font-medium tracking-wide transition-all cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap ${
-                filter === item.id
-                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)] shadow-sm'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-              }`}
+      {/* TAB 2: SOCIAL FEED (Friends, Requests, User Posts, Activity) */}
+      {primaryTab === 'social' && (
+        <div className="space-y-5">
+          {showComposer && (
+            <form
+              onSubmit={handlePublishPost}
+              className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3"
             >
-              {item.icon === 'articles' && <ArticlesEditorialIcon />}
-              {item.icon === 'friends' && <Users size={13} strokeWidth={1.5} />}
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+              <textarea
+                value={newPostText}
+                onChange={(e) => setNewPostText(e.target.value)}
+                placeholder="Share a quick review, hot take, or what you're watching..."
+                rows={2}
+                className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none resize-none"
+              />
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <input
+                  type="text"
+                  value={newPostMovie}
+                  onChange={(e) => setNewPostMovie(e.target.value)}
+                  placeholder="Tag a movie or album (optional)"
+                  className="flex-1 bg-[var(--background)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={!newPostText.trim()}
+                  className="h-9 px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+                >
+                  <Send size={13} strokeWidth={1.5} />
+                  <span>Post</span>
+                </button>
+              </div>
+            </form>
+          )}
 
-      {/* Friends Activity Tab */}
-      {filter === 'friends' ? (
-        <div className="space-y-3">
-          {friendActivity.length === 0 ? (
-            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl px-4 space-y-3">
-              <Users className="w-8 h-8 text-[var(--accent)]/60 mx-auto" />
-              <h3 className="text-sm font-medium text-[var(--text-primary)]">
-                No friend activity yet
-              </h3>
+          {/* Find Friends & Social Stats */}
+          <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium text-[var(--text-primary)] flex items-center gap-1.5">
+                <UserPlus size={14} strokeWidth={1.5} className="text-[var(--accent)]" />
+                <span>Find friends</span>
+              </span>
+              <span className="text-[var(--text-muted)] tabular-nums">
+                {following.length} following · {followers.length} followers
+              </span>
+            </div>
+
+            <div className="relative">
+              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+              <input
+                type="text"
+                value={friendSearch}
+                onChange={(e) => handleSearchFriends(e.target.value)}
+                placeholder="Search by username to send a friend request..."
+                className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+              />
+            </div>
+
+            {searchResults.length > 0 && (
+              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                {searchResults.map((u) => {
+                  const isFriend = following.some((f) => f._id === u._id);
+                  return (
+                    <div
+                      key={u._id}
+                      className="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)]"
+                    >
+                      <span className="text-xs font-medium text-[var(--text-primary)]">@{u.username}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleSendFriendRequest(u)}
+                        className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
+                          isFriend
+                            ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)]'
+                            : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                        }`}
+                      >
+                        {isFriend ? <UserCheck size={12} /> : <UserPlus size={12} />}
+                        <span>{isFriend ? 'Connected' : 'Add friend'}</span>
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+
+          {/* User Posts */}
+          {userPosts.map((up) => (
+            <div
+              key={up.id}
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-2"
+            >
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[var(--text-primary)]">@{up.author}</span>
+                <span className="text-[var(--text-muted)]">
+                  {new Date(up.timestamp).toLocaleDateString()}
+                </span>
+              </div>
+              <p className="text-sm text-[var(--text-primary)] leading-relaxed">{up.content}</p>
+              {up.movieTitle && (
+                <span className="inline-block px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-medium">
+                  {up.movieTitle}
+                </span>
+              )}
+            </div>
+          ))}
+
+          {/* Friends Activity */}
+          {friendActivity.length === 0 && userPosts.length === 0 ? (
+            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl px-4 space-y-2">
+              <Users className="w-7 h-7 text-[var(--text-muted)] mx-auto" />
+              <p className="text-sm font-medium text-[var(--text-primary)]">No friend activity yet</p>
               <p className="text-xs text-[var(--text-secondary)] max-w-xs mx-auto">
-                Follow friends to see when they log movies, write reviews, or create new collections.
+                Add friends above to see their watched films, ratings, and new collections.
               </p>
-              <button
-                type="button"
-                onClick={() => setShowFindFriends(true)}
-                className="px-3.5 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium cursor-pointer"
-              >
-                Find friends
-              </button>
             </div>
           ) : (
             friendActivity.map((act) => {
@@ -371,6 +485,7 @@ export function GlobalFeed() {
                       <FolderPlus size={18} className="text-[var(--accent)]" />
                     </div>
                   ) : poster ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
                     <img
                       src={poster}
                       alt={act.title || 'Movie'}
@@ -384,23 +499,18 @@ export function GlobalFeed() {
 
                   <div className="flex-1 min-w-0 space-y-1">
                     <p className="text-xs text-[var(--text-primary)]">
-                      <span className="font-semibold">@{act.username}</span>{' '}
+                      <span className="font-medium">@{act.username}</span>{' '}
                       {act.type === 'collection' ? (
                         <>
                           created collection{' '}
-                          <span className="font-medium text-[var(--accent)]">
-                            {act.collectionName}
-                          </span>{' '}
-                          ({act.movieCount || 0} films)
+                          <span className="font-medium text-[var(--accent)]">{act.collectionName}</span> (
+                          {act.movieCount || 0} films)
                         </>
                       ) : (
                         <>
                           watched{' '}
                           {act.movieId ? (
-                            <Link
-                              href={`/movie/${act.movieId}`}
-                              className="font-medium text-[var(--accent)] hover:underline"
-                            >
+                            <Link href={`/movie/${act.movieId}`} className="font-medium text-[var(--accent)] hover:underline">
                               {act.title}
                             </Link>
                           ) : (
@@ -411,9 +521,7 @@ export function GlobalFeed() {
                       )}
                     </p>
                     {act.review && (
-                      <p className="text-xs text-[var(--text-secondary)] italic">
-                        &ldquo;{act.review}&rdquo;
-                      </p>
+                      <p className="text-xs text-[var(--text-secondary)] italic">&ldquo;{act.review}&rdquo;</p>
                     )}
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {new Date(act.timestamp).toLocaleDateString()}
@@ -424,96 +532,6 @@ export function GlobalFeed() {
             })
           )}
         </div>
-      ) : (
-        <>
-          {/* User-created Tea posts */}
-          {filter === 'all' &&
-            userPosts.map((up) => (
-              <div
-                key={up.id}
-                className="rounded-[12px] border border-[var(--accent)]/30 bg-[var(--surface)] p-4 sm:p-5 space-y-2"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="font-medium text-[var(--text-primary)]">@{up.author}</span>
-                  <span className="text-[var(--text-muted)]">
-                    {new Date(up.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </div>
-                <p className="text-sm text-[var(--text-primary)] leading-relaxed">{up.content}</p>
-                {up.movieTitle && (
-                  <span className="inline-block px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-medium">
-                    {up.movieTitle}
-                  </span>
-                )}
-              </div>
-            ))}
-
-          {loading ? (
-            <div className="space-y-4">
-              {[1, 2, 3, 4].map((i) => (
-                <div key={i} className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl overflow-hidden p-5 space-y-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)]" />
-                    <div className="space-y-1.5 flex-1">
-                      <div className="h-3 bg-[var(--surface-elevated)] rounded-md w-28" />
-                      <div className="h-2.5 bg-[var(--surface-elevated)] rounded-md w-20" />
-                    </div>
-                  </div>
-                  <div className="h-4 bg-[var(--surface-elevated)] rounded-md w-full" />
-                  <div className="h-4 bg-[var(--surface-elevated)] rounded-md w-4/5" />
-                  <div className="h-44 bg-[var(--surface-elevated)] rounded-xl" />
-                </div>
-              ))}
-            </div>
-          ) : error ? (
-            <div className="text-center py-16 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl">
-              <MessageCircle className="w-8 h-8 text-[var(--text-muted)] mx-auto mb-3" />
-              <p className="text-sm text-[var(--text-secondary)]">{error}</p>
-              <button
-                onClick={() => fetchFeed(true)}
-                className="mt-3 px-4 py-2 bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium rounded-lg hover:opacity-90 transition-opacity cursor-pointer"
-              >
-                Retry
-              </button>
-            </div>
-          ) : filteredPosts.length > 0 ? (
-            <div className="space-y-4">
-              {filteredPosts.map((post) => (
-                <FeedCard key={post.id} post={post} />
-              ))}
-
-              {/* Infinite Scroll Sentinel & Indicator */}
-              <div ref={observerTarget} className="py-6 flex justify-center items-center">
-                {loadingMore ? (
-                  <div className="flex items-center gap-2 text-xs text-[var(--text-muted)]">
-                    <div className="w-4 h-4 rounded-full border-2 border-t-[var(--accent)] border-[var(--border)] animate-spin" />
-                    <span>Loading more threads...</span>
-                  </div>
-                ) : hasMore ? (
-                  <div className="h-10 text-[11px] text-[var(--text-muted)] flex items-center justify-center">
-                    Scroll for more culture threads
-                  </div>
-                ) : (
-                  <span className="text-xs text-[var(--text-muted)]">You&apos;ve caught up with the cultural timeline.</span>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="text-center py-16 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl">
-              <Flame className="w-8 h-8 text-[var(--accent)]/40 mx-auto mb-3" />
-              <h3 className="text-sm font-medium text-[var(--text-primary)]">No threads for this filter</h3>
-              <p className="text-xs text-[var(--text-secondary)] mt-1 max-w-xs mx-auto">
-                Try switching back to &apos;All&apos; to view all real-time culture updates.
-              </p>
-              <button
-                onClick={() => setFilter('all')}
-                className="mt-3 px-3 py-1.5 bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium rounded-md cursor-pointer hover:opacity-90 transition-opacity"
-              >
-                Show all
-              </button>
-            </div>
-          )}
-        </>
       )}
     </div>
   );

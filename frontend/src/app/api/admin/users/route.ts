@@ -172,3 +172,4 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Delete failed' }, { status: 500 });
   }
 }
+

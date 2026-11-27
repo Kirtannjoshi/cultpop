@@ -11,7 +11,7 @@ import {
   Settings,
   User as UserIcon,
   LogOut,
-  Mail,
+  Bell,
 } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { isCategoryEnabled } from '@/config/features';
@@ -59,10 +59,10 @@ export function Navbar() {
     let cancelled = false;
     const fetchUnread = async () => {
       try {
-        const res = await fetch('/api/messages');
+        const res = await fetch('/api/notifications');
         if (res.ok && !cancelled) {
           const data = await res.json();
-          setUnreadMessages(Number(data.unreadTotal || 0));
+          setUnreadMessages(Number(data.unreadCount || 0));
         }
       } catch {}
     };
@@ -198,14 +198,15 @@ export function Navbar() {
               whileTap={{ scale: 0.98 }}
               transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
               onClick={() => router.push('/inbox')}
-              aria-label="Inbox messages"
+              aria-label="Notifications and friend requests"
+              title="Notifications & friend requests"
               className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors duration-150 cursor-pointer ${
                 pathname.startsWith('/inbox')
                   ? 'text-[var(--accent)] bg-[var(--surface-elevated)] border border-[var(--border-subtle)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)]'
               }`}
             >
-              <Mail size={18} strokeWidth={1.5} />
+              <Bell size={18} strokeWidth={1.5} />
               {unreadMessages > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-[10px] font-semibold flex items-center justify-center tabular-nums">
                   {unreadMessages > 9 ? '9+' : unreadMessages}

@@ -35,6 +35,7 @@ export default function ProfilePage() {
   const [user, setUser] = useState<any>(null);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [followedArtists, setFollowedArtists] = useState<FollowedArtist[]>([]);
+  const [friendsStats, setFriendsStats] = useState({ following: 0, followers: 0 });
   const [loading, setLoading] = useState(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
   const [timelineFilter, setTimelineFilter] = useState<'all' | 'movie' | 'game' | 'music' | 'book'>('all');
@@ -179,6 +180,38 @@ export default function ProfilePage() {
     syncFollowedArtistsFromBackend().then((list) => {
       setFollowedArtists(list);
     });
+    fetch('/api/user/sync-data')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        setFriendsStats({
+          following: Array.isArray(d.following) ? d.following.length : 0,
+          followers: Array.isArray(d.followers) ? d.followers.length : 0,
+        });
+        if (Array.isArray(d.diary) && d.diary.length > 0) {
+          setActivities((prev) => {
+            const seen = new Set(prev.map((p) => String(p.mediaId)));
+            const syncedDiary: ActivityItem[] = d.diary
+              .filter((entry: any) => !seen.has(String(entry.movieId)))
+              .map((entry: any) => ({
+                id: `sync-movie-${entry.movieId}`,
+                type: 'movie',
+                mediaId: entry.movieId,
+                title: entry.title || `Movie #${entry.movieId}`,
+                posterUrl: entry.poster_path
+                  ? entry.poster_path.startsWith('http')
+                    ? entry.poster_path
+                    : `https://image.tmdb.org/t/p/w500${entry.poster_path}`
+                  : null,
+                rating: entry.userRating,
+                review: entry.reviewContent,
+                loggedAt: entry.watchedAt || new Date().toISOString(),
+              }));
+            return [...prev, ...syncedDiary];
+          });
+        }
+      })
+      .catch(() => {});
     const onFollowedUpdate = () => {
       setFollowedArtists(getLocalFollowedArtists());
     };
@@ -383,6 +416,34 @@ export default function ProfilePage() {
               <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">{booksCount}</span>
               <span className="text-xs text-[var(--text-muted)] mt-1 block">Books</span>
             </div>
+          </div>
+        </div>
+
+        {/* Social & Artists Summary Strip */}
+        <div className="grid grid-cols-3 gap-3 pb-8">
+          <Link
+            href="/tea"
+            className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors"
+          >
+            <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">
+              {friendsStats.following}
+            </span>
+            <span className="text-xs text-[var(--text-muted)] mt-1 block">Friends / Following</span>
+          </Link>
+          <Link
+            href="/inbox"
+            className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors"
+          >
+            <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">
+              {friendsStats.followers}
+            </span>
+            <span className="text-xs text-[var(--text-muted)] mt-1 block">Followers</span>
+          </Link>
+          <div className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)]">
+            <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">
+              {followedArtists.length}
+            </span>
+            <span className="text-xs text-[var(--text-muted)] mt-1 block">Artists followed</span>
           </div>
         </div>
 

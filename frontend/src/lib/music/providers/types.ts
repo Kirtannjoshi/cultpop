@@ -43,3 +43,4 @@ export interface MusicProvider {
   searchAlbums(query: string, limit?: number): Promise<NormalizedMusicAlbum[]>;
   searchArtists(query: string, limit?: number): Promise<NormalizedMusicArtist[]>;
 }
+
