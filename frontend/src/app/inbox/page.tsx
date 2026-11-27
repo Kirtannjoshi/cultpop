@@ -2,7 +2,19 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { Bell, UserPlus, Check, X, CheckCheck, Sparkles, Heart, Users } from 'lucide-react';
+import {
+  Bell,
+  UserPlus,
+  Check,
+  X,
+  CheckCheck,
+  Sparkles,
+  Heart,
+  Users,
+  Activity,
+  Film,
+  FolderPlus,
+} from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface FriendRequestItem {
@@ -21,16 +33,35 @@ interface NotificationItem {
   createdAt: string;
 }
 
+interface FriendActivityEntry {
+  id: string;
+  type: 'watched' | 'rated' | 'collection';
+  username: string;
+  avatar?: string;
+  contentType: string;
+  mediaId: string | number;
+  title: string;
+  artworkUrl?: string | null;
+  rating?: number | null;
+  review?: string | null;
+  movieCount?: number;
+  timestamp: string;
+}
+
 export default function InboxPage() {
   const [friendRequests, setFriendRequests] = useState<FriendRequestItem[]>([]);
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
-  const [activeTab, setActiveTab] = useState<'all' | 'requests'>('all');
+  const [friendActivity, setFriendActivity] = useState<FriendActivityEntry[]>([]);
+  const [activityPage, setActivityPage] = useState(1);
+  const [hasMoreActivity, setHasMoreActivity] = useState(false);
+
+  const [primaryTab, setPrimaryTab] = useState<'notifications' | 'activity'>('notifications');
   const [loading, setLoading] = useState(true);
   const [unauthenticated, setUnauthenticated] = useState(false);
 
-  const loadInbox = useCallback(async () => {
+  const loadInbox = useCallback(async (page = 1, appendActivity = false) => {
     try {
-      const res = await fetch('/api/notifications');
+      const res = await fetch(`/api/notifications?activityPage=${page}`);
       if (res.status === 401) {
         setUnauthenticated(true);
         setLoading(false);
@@ -40,6 +71,10 @@ export default function InboxPage() {
         const data = await res.json();
         setFriendRequests(data.friendRequests || []);
         setNotifications(data.notifications || []);
+        setHasMoreActivity(Boolean(data.hasMoreActivity));
+        setFriendActivity((prev) =>
+          appendActivity ? [...prev, ...(data.friendActivity || [])] : data.friendActivity || []
+        );
         setUnauthenticated(false);
       }
     } catch {
@@ -50,7 +85,7 @@ export default function InboxPage() {
   }, []);
 
   useEffect(() => {
-    loadInbox();
+    loadInbox(1, false);
   }, [loadInbox]);
 
   const handleRespondRequest = async (requestId: string, decision: 'accepted' | 'declined') => {
@@ -62,7 +97,7 @@ export default function InboxPage() {
       });
       if (res.ok) {
         toast.success(decision === 'accepted' ? 'Friend request accepted' : 'Request declined');
-        loadInbox();
+        loadInbox(1, false);
       }
     } catch {
       toast.error('Failed to respond');
@@ -78,7 +113,7 @@ export default function InboxPage() {
       });
       if (res.ok) {
         toast.success('All notifications marked read');
-        loadInbox();
+        loadInbox(1, false);
       }
     } catch {}
   };
@@ -87,9 +122,9 @@ export default function InboxPage() {
     return (
       <div className="min-h-[70vh] bg-[var(--background)] flex flex-col items-center justify-center p-6 text-center space-y-4">
         <Bell size={28} strokeWidth={1.5} className="text-[var(--accent)]" />
-        <h1 className="text-2xl font-medium font-display text-[var(--text-primary)]">Notifications & requests</h1>
+        <h1 className="text-2xl font-medium font-display text-[var(--text-primary)]">Notifications & activity</h1>
         <p className="text-xs text-[var(--text-secondary)] max-w-sm">
-          Sign in to view friend requests, activity alerts, and community notifications.
+          Sign in to view friend requests, notifications, and friend activity.
         </p>
         <Link
           href="/login"
@@ -109,143 +144,229 @@ export default function InboxPage() {
           <div>
             <h1 className="text-2xl font-medium font-display text-[var(--text-primary)] flex items-center gap-2">
               <Bell size={20} strokeWidth={1.5} className="text-[var(--accent)]" />
-              <span>Notifications</span>
+              <span>Inbox</span>
             </h1>
             <p className="text-xs text-[var(--text-secondary)] mt-1">
-              Friend requests, follower alerts, and activity updates
+              Notifications, friend requests, and friend entertainment activity
             </p>
           </div>
 
+          {primaryTab === 'notifications' && (
+            <button
+              type="button"
+              onClick={handleMarkAllRead}
+              className="h-9 px-3.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+            >
+              <CheckCheck size={14} strokeWidth={1.5} />
+              <span>Mark all read</span>
+            </button>
+          )}
+        </div>
+
+        {/* Two Separated Tabs: Notifications vs Activity */}
+        <div className="flex items-center gap-2 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border-subtle)] w-fit">
           <button
             type="button"
-            onClick={handleMarkAllRead}
-            className="h-9 px-3.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer self-start sm:self-auto"
+            onClick={() => setPrimaryTab('notifications')}
+            className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              primaryTab === 'notifications'
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
           >
-            <CheckCheck size={14} strokeWidth={1.5} />
-            <span>Mark all read</span>
+            <Bell size={14} strokeWidth={1.5} />
+            <span>Notifications ({notifications.length + friendRequests.length})</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setPrimaryTab('activity')}
+            className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              primaryTab === 'activity'
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <Activity size={14} strokeWidth={1.5} />
+            <span>Activity ({friendActivity.length})</span>
           </button>
         </div>
 
-        {/* Tabs */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setActiveTab('all')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-medium border cursor-pointer ${
-              activeTab === 'all'
-                ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
-                : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-            }`}
-          >
-            All notifications ({notifications.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('requests')}
-            className={`px-3.5 py-2 rounded-lg text-xs font-medium border cursor-pointer ${
-              activeTab === 'requests'
-                ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
-                : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)]'
-            }`}
-          >
-            Friend requests ({friendRequests.length})
-          </button>
-        </div>
-
-        {/* Friend Requests Section */}
-        {friendRequests.length > 0 && (
-          <section className="space-y-3">
-            <h2 className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
-              <UserPlus size={14} strokeWidth={1.5} className="text-[var(--accent)]" />
-              <span>Pending friend requests</span>
-            </h2>
-            <div className="space-y-2">
-              {friendRequests.map((req) => (
-                <div
-                  key={req._id}
-                  className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3"
-                >
-                  <div>
-                    <p className="text-sm font-medium text-[var(--text-primary)]">@{req.fromUsername}</p>
-                    <p className="text-xs text-[var(--text-muted)]">
-                      Sent a friend request · {new Date(req.createdAt).toLocaleDateString()}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleRespondRequest(req._id, 'accepted')}
-                      className="h-8 px-3 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+        {/* TAB 1: NOTIFICATIONS & FRIEND REQUESTS */}
+        {primaryTab === 'notifications' && (
+          <div className="space-y-6">
+            {friendRequests.length > 0 && (
+              <section className="space-y-3">
+                <h2 className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
+                  <UserPlus size={14} strokeWidth={1.5} className="text-[var(--accent)]" />
+                  <span>Pending friend requests</span>
+                </h2>
+                <div className="space-y-2">
+                  {friendRequests.map((req) => (
+                    <div
+                      key={req._id}
+                      className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
-                      <Check size={13} />
-                      <span>Accept</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRespondRequest(req._id, 'declined')}
-                      className="h-8 px-3 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
-                    >
-                      <X size={13} />
-                      <span>Decline</span>
-                    </button>
-                  </div>
+                      <div>
+                        <p className="text-sm font-medium text-[var(--text-primary)]">@{req.fromUsername}</p>
+                        <p className="text-xs text-[var(--text-muted)]">
+                          Sent a friend request · {new Date(req.createdAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRequest(req._id, 'accepted')}
+                          className="h-9 px-3.5 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Check size={13} />
+                          <span>Accept</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleRespondRequest(req._id, 'declined')}
+                          className="h-9 px-3.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <X size={13} />
+                          <span>Decline</span>
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </section>
+              </section>
+            )}
+
+            <section className="space-y-2">
+              {loading ? (
+                <p className="text-xs text-[var(--text-muted)] py-8 text-center">Loading notifications...</p>
+              ) : notifications.length === 0 && friendRequests.length === 0 ? (
+                <div className="py-16 text-center rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-2">
+                  <Bell size={28} strokeWidth={1.5} className="mx-auto text-[var(--text-muted)]" />
+                  <p className="text-sm font-medium text-[var(--text-primary)]">You&apos;re all caught up</p>
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Likes, new followers, and friend requests will appear here.
+                  </p>
+                </div>
+              ) : (
+                notifications.map((n) => (
+                  <div
+                    key={n._id}
+                    className={`p-4 rounded-xl border flex items-start gap-3 ${
+                      n.readAt
+                        ? 'bg-[var(--surface)] border-[var(--border-subtle)]'
+                        : 'bg-[var(--surface-elevated)] border-[var(--accent)]/40'
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                      {n.type === 'like' ? (
+                        <Heart size={14} strokeWidth={1.5} />
+                      ) : n.type.includes('friend') ? (
+                        <Users size={14} strokeWidth={1.5} />
+                      ) : (
+                        <Sparkles size={14} strokeWidth={1.5} />
+                      )}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-xs sm:text-sm text-[var(--text-primary)]">{n.message}</p>
+                      <p className="text-[11px] text-[var(--text-muted)] mt-1">
+                        {new Date(n.createdAt).toLocaleString()}
+                      </p>
+                    </div>
+                  </div>
+                ))
+              )}
+            </section>
+          </div>
         )}
 
-        {/* Notifications List */}
-        {activeTab === 'all' && (
-          <section className="space-y-2">
-            {loading ? (
-              <p className="text-xs text-[var(--text-muted)] py-8 text-center">Loading notifications...</p>
-            ) : notifications.length === 0 && friendRequests.length === 0 ? (
-              <div className="py-16 text-center rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-2">
-                <Bell size={28} strokeWidth={1.5} className="mx-auto text-[var(--text-muted)]" />
-                <p className="text-sm font-medium text-[var(--text-primary)]">You&apos;re all caught up</p>
-                <p className="text-xs text-[var(--text-muted)]">
-                  Friend requests, likes, and new follower alerts will appear here.
+        {/* TAB 2: FRIEND ENTERTAINMENT ACTIVITY */}
+        {primaryTab === 'activity' && (
+          <div className="space-y-3">
+            {friendActivity.length === 0 ? (
+              <div className="py-16 text-center rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3 px-4">
+                <Activity size={28} strokeWidth={1.5} className="mx-auto text-[var(--text-muted)]" />
+                <p className="text-sm font-medium text-[var(--text-primary)]">No friend activity yet</p>
+                <p className="text-xs text-[var(--text-muted)] max-w-xs mx-auto">
+                  Follow friends in the Social tab on Tea to see what they watch, rate, and collect.
                 </p>
+                <Link
+                  href="/tea"
+                  className="inline-block px-4 py-2 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium"
+                >
+                  Discover friends
+                </Link>
               </div>
             ) : (
-              notifications.map((n) => (
-                <div
-                  key={n._id}
-                  className={`p-4 rounded-xl border flex items-start gap-3 ${
-                    n.readAt
-                      ? 'bg-[var(--surface)] border-[var(--border-subtle)]'
-                      : 'bg-[var(--surface-elevated)] border-[var(--accent)]/40'
-                  }`}
-                >
-                  <div className="w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
-                    {n.type === 'like' ? (
-                      <Heart size={14} strokeWidth={1.5} />
-                    ) : n.type.includes('friend') ? (
-                      <Users size={14} strokeWidth={1.5} />
-                    ) : (
-                      <Sparkles size={14} strokeWidth={1.5} />
-                    )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs sm:text-sm text-[var(--text-primary)]">{n.message}</p>
-                    <p className="text-[11px] text-[var(--text-muted)] mt-1">
-                      {new Date(n.createdAt).toLocaleString()}
-                    </p>
-                  </div>
-                </div>
-              ))
-            )}
-          </section>
-        )}
+              <>
+                {friendActivity.map((act) => {
+                  const href =
+                    act.type === 'collection'
+                      ? '/library?tab=shelves'
+                      : act.contentType === 'tv'
+                      ? `/tv/${act.mediaId}`
+                      : `/movie/${act.mediaId}`;
+                  return (
+                    <Link
+                      key={act.id}
+                      href={href}
+                      className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors flex items-start gap-3"
+                    >
+                      {act.type === 'collection' ? (
+                        <div className="w-11 h-14 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center shrink-0">
+                          <FolderPlus size={18} className="text-[var(--accent)]" />
+                        </div>
+                      ) : act.artworkUrl ? (
+                        /* eslint-disable-next-line @next/next/no-img-element */
+                        <img
+                          src={act.artworkUrl}
+                          alt={act.title}
+                          className="w-11 h-14 rounded-lg object-cover border border-[var(--border-subtle)] shrink-0"
+                        />
+                      ) : (
+                        <div className="w-11 h-14 rounded-lg bg-[var(--surface-elevated)] flex items-center justify-center shrink-0">
+                          <Film size={16} className="text-[var(--text-muted)]" />
+                        </div>
+                      )}
 
-        {activeTab === 'requests' && friendRequests.length === 0 && (
-          <div className="py-14 text-center rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-2">
-            <UserPlus size={26} strokeWidth={1.5} className="mx-auto text-[var(--text-muted)]" />
-            <p className="text-sm font-medium text-[var(--text-primary)]">No pending friend requests</p>
-            <p className="text-xs text-[var(--text-muted)]">
-              Visit the Social Feed on Tea to discover and add friends.
-            </p>
+                      <div className="flex-1 min-w-0 space-y-1">
+                        <p className="text-xs sm:text-sm text-[var(--text-primary)]">
+                          <span className="font-medium">@{act.username}</span>{' '}
+                          {act.type === 'collection'
+                            ? `created collection "${act.title}" (${act.movieCount || 0} titles)`
+                            : act.type === 'rated'
+                            ? `rated "${act.title}" ★ ${act.rating}/5`
+                            : `logged "${act.title}"`}
+                        </p>
+                        {act.review && (
+                          <p className="text-xs text-[var(--text-secondary)] italic line-clamp-2">
+                            &ldquo;{act.review}&rdquo;
+                          </p>
+                        )}
+                        <p className="text-[11px] text-[var(--text-muted)]">
+                          {new Date(act.timestamp).toLocaleDateString()}
+                        </p>
+                      </div>
+                    </Link>
+                  );
+                })}
+
+                {hasMoreActivity && (
+                  <div className="pt-2 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextPage = activityPage + 1;
+                        setActivityPage(nextPage);
+                        loadInbox(nextPage, true);
+                      }}
+                      className="h-9 px-4 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] cursor-pointer"
+                    >
+                      Load more activity
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         )}
       </div>

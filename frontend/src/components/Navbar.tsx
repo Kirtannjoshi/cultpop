@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
@@ -12,6 +12,10 @@ import {
   User as UserIcon,
   LogOut,
   Bell,
+  BookOpen,
+  Library,
+  FolderHeart,
+  Shield,
 } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { isCategoryEnabled } from '@/config/features';
@@ -23,6 +27,25 @@ export function Navbar() {
   const [user, setUser] = useState<{ username: string; avatar: string; role?: string } | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const menuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showUserMenu) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+        setShowUserMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowUserMenu(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showUserMenu]);
 
   useEffect(() => {
     try {
@@ -215,12 +238,14 @@ export function Navbar() {
             </motion.button>
 
             {user ? (
-              <div className="relative">
+              <div className="relative" ref={menuRef}>
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.98 }}
                   transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
                   onClick={() => setShowUserMenu(!showUserMenu)}
+                  aria-expanded={showUserMenu}
+                  aria-haspopup="menu"
                   className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--accent)] hover:border-[var(--accent)] transition-colors duration-150 cursor-pointer overflow-hidden"
                   title={user.username}
                   aria-label="Account menu"
@@ -242,55 +267,62 @@ export function Navbar() {
                 <AnimatePresence>
                   {showUserMenu && (
                     <motion.div
+                      role="menu"
                       initial={{ opacity: 0, y: -6 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -6 }}
                       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute right-0 mt-2 w-48 rounded-[12px] bg-[var(--surface)] border border-[var(--border)] shadow-lg py-1 z-50 divide-y divide-[var(--border-subtle)]"
+                      className="absolute right-0 mt-2 w-52 rounded-[12px] bg-[var(--surface)] border border-[var(--border)] shadow-lg py-1 z-50 divide-y divide-[var(--border-subtle)]"
                     >
                       <div className="px-4 py-2.5">
                         <p className="text-xs font-medium text-[var(--text-primary)] truncate">
                           {user.username}
                         </p>
                         {user.role && (
-                          <span className="text-xs text-[var(--accent)] font-mono">
+                          <span className="text-[11px] text-[var(--accent)] font-mono">
                             {user.role}
                           </span>
                         )}
                       </div>
 
                       <div className="py-1">
-                        <Link
-                          href="/profile"
-                          onClick={() => setShowUserMenu(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors duration-150"
-                        >
-                          <UserIcon size={16} strokeWidth={1.5} />
-                          <span>Profile & logbook</span>
-                        </Link>
-                        <Link
-                          href="/library"
-                          onClick={() => setShowUserMenu(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors duration-150"
-                        >
-                          <UserIcon size={16} strokeWidth={1.5} />
-                          <span>Library & collections</span>
-                        </Link>
-                        <Link
-                          href="/settings"
-                          onClick={() => setShowUserMenu(false)}
-                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors duration-150"
-                        >
-                          <Settings size={16} strokeWidth={1.5} />
-                          <span>Settings</span>
-                        </Link>
+                        {[
+                          { label: 'My Profile', href: '/profile', icon: UserIcon, active: pathname === '/profile' },
+                          { label: 'My Logbook', href: '/profile#logbook', icon: BookOpen, active: false },
+                          { label: 'My Library', href: '/library', icon: Library, active: pathname === '/library' },
+                          { label: 'My Collections', href: '/library?tab=shelves', icon: FolderHeart, active: false },
+                          { label: 'Settings', href: '/settings', icon: Settings, active: pathname === '/settings' },
+                        ].map((item) => {
+                          const Icon = item.icon;
+                          return (
+                            <Link
+                              key={item.label}
+                              href={item.href}
+                              role="menuitem"
+                              onClick={() => setShowUserMenu(false)}
+                              className={`flex items-center gap-2.5 px-4 py-2 text-xs transition-colors duration-150 ${
+                                item.active
+                                  ? 'text-[var(--accent)] bg-[var(--surface-elevated)] font-medium'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)]'
+                              }`}
+                            >
+                              <Icon size={16} strokeWidth={1.5} />
+                              <span>{item.label}</span>
+                            </Link>
+                          );
+                        })}
                         {user.role === 'admin' && (
                           <Link
                             href="/admin"
+                            role="menuitem"
                             onClick={() => setShowUserMenu(false)}
-                            className="flex items-center gap-2.5 px-4 py-2 text-xs text-[var(--accent)] hover:bg-[var(--surface-elevated)] transition-colors duration-150"
+                            className={`flex items-center gap-2.5 px-4 py-2 text-xs transition-colors duration-150 ${
+                              pathname.startsWith('/admin')
+                                ? 'text-[var(--accent)] bg-[var(--surface-elevated)] font-medium'
+                                : 'text-[var(--accent)] hover:bg-[var(--surface-elevated)]'
+                            }`}
                           >
-                            <Settings size={16} strokeWidth={1.5} />
+                            <Shield size={16} strokeWidth={1.5} />
                             <span>Admin dashboard</span>
                           </Link>
                         )}

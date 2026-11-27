@@ -119,8 +119,18 @@ export default function LibraryPage() {
   // Sort By: recent, rating, alpha
   const [sortBy, setSortBy] = useState<'recent' | 'rating' | 'alpha'>('recent');
 
-  // Primary Tabs
+  // Primary Tabs (supports ?tab=shelves from Header Profile Dropdown)
   const [activeTab, setActiveTab] = useState<'all' | 'films' | 'games' | 'music' | 'books' | 'creators' | 'shelves'>('all');
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      const sp = new URLSearchParams(window.location.search);
+      const t = sp.get('tab');
+      if (t && ['all', 'films', 'games', 'music', 'books', 'creators', 'shelves'].includes(t)) {
+        setActiveTab(t as any);
+      }
+    }
+  }, []);
 
   // Sub Filters
   const [allSubFilter, setAllSubFilter] = useState<'all' | 'completed' | 'backlog'>('all');
@@ -897,7 +907,7 @@ export default function LibraryPage() {
                 placeholder="Search your titles..."
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[var(--surface)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-xl py-2 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder-[#9E968B] outline-none transition-colors"
+                className="w-full bg-[var(--surface)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-xl py-2 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition-colors"
               />
               <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[var(--text-secondary)]" />
             </div>

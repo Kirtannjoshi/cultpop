@@ -17,11 +17,20 @@ import {
   unfollowArtistById,
   FOLLOWED_ARTISTS_EVENT,
 } from '@/lib/services/followedArtistsService';
+import {
+  getCachedContentMeta,
+  resolveContentBatch,
+  formatActivityDescription,
+  EntertainmentContentType,
+} from '@/lib/services/contentResolver';
+import { FriendUser, toggleFollowUser } from '@/lib/services/friendsService';
 
 interface ActivityItem {
   id: string;
   mediaId: string | number;
   title: string;
+  creator?: string | null;
+  releaseYear?: string | null;
   posterUrl?: string;
   type: 'movie' | 'tv' | 'music' | 'book' | 'game';
   userRating?: number;
@@ -35,6 +44,9 @@ export default function ProfilePage() {
   const [user, setUser] = useState<any>(null);
   const [activities, setActivities] = useState<ActivityItem[]>([]);
   const [followedArtists, setFollowedArtists] = useState<FollowedArtist[]>([]);
+  const [followingList, setFollowingList] = useState<FriendUser[]>([]);
+  const [followersList, setFollowersList] = useState<FriendUser[]>([]);
+  const [socialTab, setSocialTab] = useState<'friends' | 'followers' | 'following' | 'artists'>('artists');
   const [friendsStats, setFriendsStats] = useState({ following: 0, followers: 0 });
   const [loading, setLoading] = useState(true);
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
@@ -86,16 +98,24 @@ export default function ProfilePage() {
       const ratedMusic = JSON.parse(localStorage.getItem('rated_music') || '{}');
       const reviewsStore = JSON.parse(localStorage.getItem('cultpop_reviews') || '{}');
 
-      // 2. Fetch Music (watched_albums)
+      // 2. Fetch Music (watched_albums) — resolve real title & artist, never display raw IDs
+      const unresolvedQueue: Array<{ id: string | number; type: EntertainmentContentType }> = [];
       const musicIds = JSON.parse(localStorage.getItem('watched_albums') || '[]');
       musicIds.forEach((id: string, index: number) => {
-        const meta = mediaMeta[String(id)];
+        const meta = mediaMeta[String(id)] || getCachedContentMeta(id);
         const rev = reviewsStore[`music_${id}`];
+        const resolvedTitle = meta?.title || rev?.title || '';
+        const resolvedCreator = meta?.creator || meta?.artistName || rev?.artistName || null;
+        if (!resolvedTitle || !resolvedCreator) {
+          unresolvedQueue.push({ id, type: 'music' });
+        }
         items.push({
           id: `mus-${id}-${index}`,
           mediaId: id,
-          title: meta?.title || `Album #${id}`,
-          posterUrl: meta?.posterUrl,
+          title: resolvedTitle || 'Music Album',
+          creator: resolvedCreator,
+          releaseYear: meta?.releaseYear || null,
+          posterUrl: meta?.posterUrl || meta?.artworkUrl,
           type: 'music',
           userRating: ratedMusic[String(id)] || (rev?.rating ?? undefined),
           reviewContent: rev?.review,
@@ -106,13 +126,17 @@ export default function ProfilePage() {
       // 3. Fetch Books (watched_books)
       const bookIds = JSON.parse(localStorage.getItem('watched_books') || '[]');
       bookIds.forEach((id: string, index: number) => {
-        const meta = mediaMeta[String(id)];
+        const meta = mediaMeta[String(id)] || getCachedContentMeta(id);
         const rev = reviewsStore[`book_${id}`];
+        const resolvedTitle = meta?.title || rev?.title || '';
+        if (!resolvedTitle) unresolvedQueue.push({ id, type: 'book' });
         items.push({
           id: `bk-${id}-${index}`,
           mediaId: id,
-          title: meta?.title || `Book #${id}`,
-          posterUrl: meta?.posterUrl,
+          title: resolvedTitle || 'Book',
+          creator: meta?.creator || meta?.author || null,
+          releaseYear: meta?.releaseYear || null,
+          posterUrl: meta?.posterUrl || meta?.artworkUrl,
           type: 'book',
           userRating: ratedBooks[String(id)] || (rev?.rating ?? undefined),
           reviewContent: rev?.review,
@@ -123,13 +147,17 @@ export default function ProfilePage() {
       // 4. Fetch Games (watched_games)
       const gameIds = JSON.parse(localStorage.getItem('watched_games') || '[]');
       gameIds.forEach((id: string, index: number) => {
-        const meta = mediaMeta[String(id)];
+        const meta = mediaMeta[String(id)] || getCachedContentMeta(id);
         const rev = reviewsStore[`game_${id}`];
+        const resolvedTitle = meta?.title || rev?.title || '';
+        if (!resolvedTitle) unresolvedQueue.push({ id, type: 'game' });
         items.push({
           id: `gm-${id}-${index}`,
           mediaId: id,
-          title: meta?.title || `Game #${id}`,
-          posterUrl: meta?.posterUrl,
+          title: resolvedTitle || 'Video Game',
+          creator: meta?.creator || null,
+          releaseYear: meta?.releaseYear || null,
+          posterUrl: meta?.posterUrl || meta?.artworkUrl,
           type: 'game',
           userRating: ratedGames[String(id)] || (rev?.rating ?? undefined),
           reviewContent: rev?.review,
@@ -140,6 +168,26 @@ export default function ProfilePage() {
       // Sort chronologically descending
       items.sort((a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime());
       setActivities(items);
+
+      // Hydrate any missing metadata in background from Content Resolver
+      if (unresolvedQueue.length > 0) {
+        resolveContentBatch(unresolvedQueue).then((resolvedMap) => {
+          if (Object.keys(resolvedMap).length === 0) return;
+          setActivities((prev) =>
+            prev.map((act) => {
+              const hit = resolvedMap[`${act.type}:${act.mediaId}`] || resolvedMap[String(act.mediaId)];
+              if (!hit) return act;
+              return {
+                ...act,
+                title: hit.title || act.title,
+                creator: hit.creator || act.creator,
+                releaseYear: hit.releaseYear || act.releaseYear,
+                posterUrl: hit.artworkUrl || act.posterUrl,
+              };
+            })
+          );
+        });
+      }
 
     } catch (e) {
       console.error('Failed to load profile timeline:', e);
@@ -184,9 +232,13 @@ export default function ProfilePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d) return;
+        const fg: FriendUser[] = Array.isArray(d.following) ? d.following : [];
+        const fr: FriendUser[] = Array.isArray(d.followers) ? d.followers : [];
+        setFollowingList(fg);
+        setFollowersList(fr);
         setFriendsStats({
-          following: Array.isArray(d.following) ? d.following.length : 0,
-          followers: Array.isArray(d.followers) ? d.followers.length : 0,
+          following: fg.length,
+          followers: fr.length,
         });
         if (Array.isArray(d.diary) && d.diary.length > 0) {
           setActivities((prev) => {
@@ -447,71 +499,186 @@ export default function ProfilePage() {
           </div>
         </div>
 
-        {/* Followed / Starred Artists — matches Cast & Crew portrait card representation */}
-        {followedArtists.length > 0 && (
-          <div className="space-y-3 pb-8">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-secondary)] flex items-center gap-1.5">
-                <Users size={14} strokeWidth={1.5} />
-                <span>Followed artists ({followedArtists.length})</span>
-              </span>
-            </div>
-            <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-              {followedArtists.map((artist) => {
-                const avatarSrc =
-                  getSafePosterUrl(artist.profile_path) ||
-                  (artist.avatar
-                    ? artist.avatar.replace('/w185/', '/w500/')
-                    : null);
-                return (
-                  <Link
-                    key={artist.id}
-                    href={`/person/${artist.id}`}
-                    className="relative flex-shrink-0 w-24 sm:w-28 bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors rounded-xl overflow-hidden group cursor-pointer"
+        {/* Social & Artists Hub (Mobile-First Responsive Tabs) */}
+        {(() => {
+          const followingIds = new Set(followingList.map((u) => u._id));
+          const mutualFriends = followersList.filter((u) => followingIds.has(u._id));
+          const socialTabs = [
+            { id: 'artists' as const, label: 'Followed artists', count: followedArtists.length },
+            { id: 'friends' as const, label: 'Friends', count: mutualFriends.length },
+            { id: 'followers' as const, label: 'Followers', count: followersList.length },
+            { id: 'following' as const, label: 'Following', count: followingList.length },
+          ];
+          return (
+            <div className="space-y-4 pb-8">
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide border-b border-[var(--border-subtle)] pb-2.5">
+                {socialTabs.map((t) => (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setSocialTab(t.id)}
+                    className={`h-9 px-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                      socialTab === t.id
+                        ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                        : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                    }`}
                   >
-                    <div className="aspect-[3/4] w-full bg-[var(--surface-elevated)] overflow-hidden relative">
-                      {avatarSrc ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={avatarSrc}
-                          alt={artist.name}
-                          loading="lazy"
-                          className="w-full h-full object-cover object-top"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-base font-medium text-[var(--text-muted)]">
-                          {artist.name[0]?.toUpperCase() || '?'}
+                    {t.label} ({t.count})
+                  </button>
+                ))}
+              </div>
+
+              {socialTab === 'artists' && (
+                followedArtists.length > 0 ? (
+                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                    {followedArtists.map((artist) => {
+                      const avatarSrc =
+                        getSafePosterUrl(artist.profile_path) ||
+                        (artist.avatar ? artist.avatar.replace('/w185/', '/w500/') : null);
+                      return (
+                        <Link
+                          key={artist.id}
+                          href={`/person/${artist.id}`}
+                          className="group relative flex flex-col bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] rounded-[12px] overflow-hidden transition-[border-color] duration-150"
+                        >
+                          <div className="aspect-[3/4] w-full bg-[var(--surface-elevated)] overflow-hidden relative">
+                            {avatarSrc ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img src={avatarSrc} alt={artist.name} loading="lazy" className="w-full h-full object-cover object-top" />
+                            ) : (
+                              <div className="w-full h-full flex items-center justify-center text-base font-medium text-[var(--text-muted)]">
+                                {artist.name[0]?.toUpperCase() || '?'}
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={async (e) => {
+                                e.preventDefault();
+                                e.stopPropagation();
+                                const updated = await unfollowArtistById(artist.id);
+                                setFollowedArtists(updated);
+                              }}
+                              aria-label={`Unfollow ${artist.name}`}
+                              className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] cursor-pointer"
+                            >
+                              <Star size={12} strokeWidth={1.75} fill="currentColor" />
+                            </button>
+                          </div>
+                          <div className="p-2.5 space-y-0.5 min-w-0">
+                            <span className="text-[11px] font-medium text-[var(--accent)] block truncate">
+                              {artist.role || 'Artist'}
+                            </span>
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
+                              {artist.name}
+                            </p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] py-4">
+                    No followed artists yet. Star any actor, director, or composer on a film page.
+                  </p>
+                )
+              )}
+
+              {socialTab === 'friends' && (
+                mutualFriends.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {mutualFriends.map((u) => (
+                      <div key={u._id} className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
+                            {u.username.slice(0, 2).toUpperCase()}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
+                            <span className="text-[11px] text-[var(--accent)]">Mutual friend</span>
+                          </div>
                         </div>
-                      )}
-                      <button
-                        type="button"
-                        onClick={async (e) => {
-                          e.preventDefault();
-                          e.stopPropagation();
-                          const updated = await unfollowArtistById(artist.id);
-                          setFollowedArtists(updated);
-                        }}
-                        aria-label={`Unfollow ${artist.name}`}
-                        title={`Unfollow ${artist.name}`}
-                        className="absolute top-1.5 right-1.5 p-1.5 rounded-full backdrop-blur-sm bg-[var(--accent)] text-[var(--accent-foreground)] border border-transparent hover:opacity-90 transition-opacity cursor-pointer"
-                      >
-                        <Star size={12} strokeWidth={1.75} fill="currentColor" />
-                      </button>
-                    </div>
-                    <div className="p-2 space-y-0.5">
-                      <span className="text-[11px] font-medium text-[var(--accent)] block truncate">
-                        {artist.role || 'Artist'}
-                      </span>
-                      <p className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors line-clamp-1 leading-tight">
-                        {artist.name}
-                      </p>
-                    </div>
-                  </Link>
-                );
-              })}
+                        <Link href="/inbox" className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0">
+                          Activity
+                        </Link>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] py-4">
+                    No mutual friends yet. Visit the Social tab on Tea to connect with others.
+                  </p>
+                )
+              )}
+
+              {socialTab === 'followers' && (
+                followersList.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {followersList.map((u) => {
+                      const isFollowingBack = followingIds.has(u._id);
+                      return (
+                        <div key={u._id} className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 min-w-0">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
+                              {u.username.slice(0, 2).toUpperCase()}
+                            </div>
+                            <p className="text-sm font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await toggleFollowUser(u);
+                              setFollowingList((prev) =>
+                                isFollowingBack ? prev.filter((x) => x._id !== u._id) : [...prev, u]
+                              );
+                            }}
+                            className={`h-8 px-3 rounded-lg text-xs font-medium shrink-0 cursor-pointer ${
+                              isFollowingBack
+                                ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)]'
+                                : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                            }`}
+                          >
+                            {isFollowingBack ? 'Following' : 'Follow back'}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] py-4">No followers yet.</p>
+                )
+              )}
+
+              {socialTab === 'following' && (
+                followingList.length > 0 ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {followingList.map((u) => (
+                      <div key={u._id} className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 min-w-0">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
+                            {u.username.slice(0, 2).toUpperCase()}
+                          </div>
+                          <p className="text-sm font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await toggleFollowUser(u);
+                            setFollowingList((prev) => prev.filter((x) => x._id !== u._id));
+                          }}
+                          className="h-8 px-3 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--error)] shrink-0 cursor-pointer"
+                        >
+                          Unfollow
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[var(--text-muted)] py-4">Not following anyone yet.</p>
+                )
+              )}
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Media Artwork Rail (Recent entries) */}
         {activities.some(a => a.posterUrl) && (
@@ -558,7 +725,7 @@ export default function ProfilePage() {
         )}
 
         {/* Activity Timeline */}
-        <div className="space-y-4 pt-2">
+        <div id="logbook" className="space-y-4 pt-2">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-3">
             <span className="text-xs font-medium text-[var(--text-secondary)] tabular-nums">
               Activity history ({filteredActivities.length})
@@ -636,10 +803,18 @@ export default function ProfilePage() {
 
                       <div className="min-w-0">
                         <Link href={mediaHref} className="text-sm font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors duration-150 truncate block">
-                          {item.title}
+                          {item.title}{item.releaseYear ? ` (${item.releaseYear})` : ''}
                         </Link>
+                        <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                          {formatActivityDescription({
+                            action: item.userRating ? 'rated' : item.type === 'music' ? 'added_library' : 'watched',
+                            title: item.title,
+                            creator: item.creator,
+                            rating: item.userRating,
+                          })}
+                        </p>
                         <div className="flex items-center gap-2 mt-0.5">
-                          <span className="text-xs text-[var(--text-muted)] capitalize">{item.type}</span>
+                          <span className="text-[11px] text-[var(--text-muted)] capitalize">{item.type}</span>
                           {item.userRating && (
                             <span className="text-xs text-[var(--rating)] flex items-center gap-1 font-medium tabular-nums">
                               <Star size={12} strokeWidth={1.5} fill="currentColor" />

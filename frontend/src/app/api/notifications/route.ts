@@ -26,7 +26,25 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
-    const [notifications, friendRequests, sentRequests] = await Promise.all([
+    const activityPage = Math.max(1, Number(request.nextUrl.searchParams.get('activityPage') || '1'));
+    const activityLimit = 15;
+    const activitySkip = (activityPage - 1) * activityLimit;
+
+    const meFull = await db.collection('users').findOne(
+      ObjectId.isValid(me.id) ? { _id: new ObjectId(me.id) } : { username: me.username },
+      { projection: { following: 1 } }
+    );
+    const followingIds = (meFull?.following || []).map((id: any) => String(id));
+    const followingMatch = followingIds.length > 0
+      ? {
+          $in: [
+            ...followingIds,
+            ...followingIds.filter((id: string) => ObjectId.isValid(id)).map((id: string) => new ObjectId(id)),
+          ],
+        }
+      : null;
+
+    const [notifications, friendRequests, sentRequests, friendDiaries, friendCollections] = await Promise.all([
       db
         .collection('notifications')
         .find({ recipientId: me.id })
@@ -46,7 +64,83 @@ export async function GET(request: NextRequest) {
         .sort({ createdAt: -1 })
         .toArray()
         .catch(() => []),
+      followingMatch
+        ? db
+            .collection('diaries')
+            .find({ userId: followingMatch })
+            .sort({ watchedAt: -1 })
+            .skip(activitySkip)
+            .limit(activityLimit)
+            .toArray()
+            .catch(() => [])
+        : Promise.resolve([]),
+      followingMatch
+        ? db
+            .collection('collections')
+            .find({ userId: followingMatch })
+            .sort({ createdAt: -1 })
+            .skip(activitySkip)
+            .limit(10)
+            .toArray()
+            .catch(() => [])
+        : Promise.resolve([]),
     ]);
+
+    // Map userIds to usernames & avatars for friend activity
+    const friendUserMap = new Map<string, { username: string; avatar?: string }>();
+    if (followingIds.length > 0) {
+      const friendDocs = await db
+        .collection('users')
+        .find(
+          { _id: { $in: followingIds.filter((id: string) => ObjectId.isValid(id)).map((id: string) => new ObjectId(id)) } },
+          { projection: { _id: 1, username: 1, avatar: 1 } }
+        )
+        .toArray()
+        .catch(() => []);
+      for (const f of friendDocs) {
+        friendUserMap.set(String(f._id), { username: f.username || 'Friend', avatar: f.avatar || '' });
+      }
+    }
+
+    const friendActivity = [
+      ...friendDiaries.map((d: any) => {
+        const u = friendUserMap.get(String(d.userId)) || { username: 'Friend', avatar: '' };
+        const rawPoster = d.poster_path || d.moviePoster || null;
+        const artworkUrl = rawPoster
+          ? rawPoster.startsWith('http')
+            ? rawPoster
+            : `https://image.tmdb.org/t/p/w500${rawPoster}`
+          : null;
+        return {
+          id: `act-d-${d._id}`,
+          type: d.userRating ? 'rated' : 'watched',
+          username: u.username,
+          avatar: u.avatar,
+          contentType: d.isTv ? 'tv' : 'movie',
+          mediaId: d.movieId,
+          title: d.title || d.movieTitle || 'Film',
+          artworkUrl,
+          rating: d.userRating || null,
+          review: d.reviewContent || null,
+          timestamp: d.watchedAt || d.createdAt || new Date().toISOString(),
+        };
+      }),
+      ...friendCollections.map((c: any) => {
+        const u = friendUserMap.get(String(c.userId)) || { username: 'Friend', avatar: '' };
+        return {
+          id: `act-c-${c._id}`,
+          type: 'collection',
+          username: u.username,
+          avatar: u.avatar,
+          contentType: 'collection',
+          mediaId: String(c._id),
+          title: c.name || 'Collection',
+          artworkUrl: null,
+          movieCount: Array.isArray(c.movies) ? c.movies.length : 0,
+          timestamp: c.createdAt || new Date().toISOString(),
+        };
+      }),
+    ].sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
     const unreadNotifications = notifications.filter((n: any) => !n.readAt).length;
     const unreadCount = unreadNotifications + friendRequests.length;
@@ -57,6 +151,8 @@ export async function GET(request: NextRequest) {
       notifications: notifications.map((n: any) => ({ ...n, _id: String(n._id) })),
       friendRequests: friendRequests.map((r: any) => ({ ...r, _id: String(r._id) })),
       sentRequests: sentRequests.map((r: any) => ({ ...r, _id: String(r._id) })),
+      friendActivity,
+      hasMoreActivity: friendDiaries.length >= activityLimit,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to load inbox' }, { status: 500 });
@@ -157,3 +253,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: err?.message || 'Failed to update inbox' }, { status: 500 });
   }
 }
+
