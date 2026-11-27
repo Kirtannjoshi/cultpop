@@ -25,20 +25,27 @@ export async function GET(request: NextRequest) {
     const searchQ = (request.nextUrl.searchParams.get('searchUsers') || '').trim();
 
     if (searchQ) {
+      const filter =
+        searchQ === '*'
+          ? {}
+          : { username: { $regex: searchQ, $options: 'i' } };
       const users = await db
         .collection('users')
-        .find(
-          {
-            username: { $regex: searchQ, $options: 'i' },
-          },
-          { projection: { _id: 1, username: 1, avatar: 1 } }
-        )
+        .find(filter, { projection: { _id: 1, username: 1, displayName: 1, bio: 1, avatar: 1, followers: 1 } })
+        .sort({ lastActiveAt: -1, createdAt: -1 })
         .limit(15)
         .toArray();
       return NextResponse.json({
         users: users
           .filter((u: any) => String(u._id) !== me.id && u.username !== me.username)
-          .map((u: any) => ({ id: String(u._id), username: u.username, avatar: u.avatar || '' })),
+          .map((u: any) => ({
+            id: String(u._id),
+            username: u.username,
+            displayName: u.displayName || u.username,
+            bio: u.bio || '',
+            avatar: u.avatar || '',
+            followersCount: Array.isArray(u.followers) ? u.followers.length : 0,
+          })),
       });
     }
 

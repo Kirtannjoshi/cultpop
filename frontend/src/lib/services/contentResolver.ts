@@ -118,3 +118,4 @@ export function formatActivityDescription(opts: {
       return `${actorPrefix}logged ${quotedTitle}${byCreator}.`;
   }
 }
+

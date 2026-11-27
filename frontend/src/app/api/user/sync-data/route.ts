@@ -93,6 +93,10 @@ export async function GET(request: NextRequest) {
         avatar: user.avatar || '',
         displayName: user.displayName || user.username,
         bio: user.bio || '',
+        bannerUrl: user.bannerUrl || '',
+        bannerGradient: user.bannerGradient || '',
+        profileBgPattern: user.profileBgPattern || 'doodle',
+        profileBgOpacity: typeof user.profileBgOpacity === 'number' ? user.profileBgOpacity : 0.08,
       },
       followedArtists: user.followedArtists || [],
       following: followingUsers.map((u: any) => ({ _id: String(u._id), username: u.username, avatar: u.avatar || '', role: u.role })),
@@ -116,6 +120,20 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const { action } = body;
+
+    if (action === 'updateProfile' && body.profile) {
+      const p = body.profile;
+      const updateFields: Record<string, any> = { lastActiveAt: new Date() };
+      if (p.username) updateFields.username = String(p.username).trim().slice(0, 40);
+      if (p.bio !== undefined) updateFields.bio = String(p.bio).slice(0, 280);
+      if (p.avatar !== undefined) updateFields.avatar = String(p.avatar);
+      if (p.bannerUrl !== undefined) updateFields.bannerUrl = String(p.bannerUrl || '');
+      if (p.bannerGradient !== undefined) updateFields.bannerGradient = String(p.bannerGradient || '');
+      if (p.profileBgPattern !== undefined) updateFields.profileBgPattern = String(p.profileBgPattern);
+      if (typeof p.profileBgOpacity === 'number') updateFields.profileBgOpacity = p.profileBgOpacity;
+      await db.collection('users').updateOne({ _id: user._id }, { $set: updateFields });
+      return NextResponse.json({ success: true });
+    }
 
     if (action === 'toggleFollowArtist' && body.artist) {
       const artistId = String(body.artist.id);

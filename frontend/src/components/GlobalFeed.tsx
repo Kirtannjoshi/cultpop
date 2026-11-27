@@ -66,7 +66,7 @@ export function GlobalFeed() {
   const [followers, setFollowers] = useState<FriendUser[]>([]);
   const [friendActivity, setFriendActivity] = useState<FriendActivityItem[]>([]);
   const [friendSearch, setFriendSearch] = useState('');
-  const [searchResults, setSearchResults] = useState<FriendUser[]>([]);
+  const [searchResults, setSearchResults] = useState<Array<FriendUser & { bio?: string; followersCount?: number }>>([]);
 
   const observerTarget = useRef<HTMLDivElement>(null);
 
@@ -77,6 +77,24 @@ export function GlobalFeed() {
       setFollowers(fr);
     });
     fetchFriendsActivity().then(setFriendActivity);
+
+    // Load suggested registered users immediately for Find Friends
+    fetch('/api/messages?searchUsers=*')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.users) {
+          setSearchResults(
+            d.users.map((u: any) => ({
+              _id: u.id,
+              username: u.username,
+              avatar: u.avatar,
+              bio: u.bio,
+              followersCount: u.followersCount || 0,
+            }))
+          );
+        }
+      })
+      .catch(() => {});
 
     // Cross-device sync
     fetch('/api/user/sync-data')
@@ -268,14 +286,9 @@ export function GlobalFeed() {
         </div>
 
         {primaryTab === 'social' && (
-          <button
-            type="button"
-            onClick={() => setShowComposer((prev) => !prev)}
-            className="h-9 px-3.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--accent)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
-          >
-            <Plus size={14} strokeWidth={1.5} />
-            <span>New post</span>
-          </button>
+          <span className="text-xs text-[var(--text-muted)] tabular-nums">
+            {following.length} following · {followers.length} followers
+          </span>
         )}
       </div>
 
@@ -284,12 +297,12 @@ export function GlobalFeed() {
         <div className="space-y-4">
           <div className="flex items-center justify-between gap-3">
             <p className="text-xs text-[var(--text-secondary)]">
-              Articles, artifacts, video essays, and community threads
+              Artifacts, video essays, and community threads
             </p>
             <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)]">
               {[
                 { id: 'all', label: 'All' },
-                { id: 'news', label: 'Articles' },
+                { id: 'news', label: 'Artifacts' },
                 { id: 'youtube', label: 'Videos' },
                 { id: 'reddit', label: 'Discussions' },
               ].map((item) => (
@@ -355,50 +368,54 @@ export function GlobalFeed() {
         </div>
       )}
 
-      {/* TAB 2: SOCIAL FEED (Friends, Requests, User Posts, Activity) */}
+      {/* TAB 2: SOCIAL FEED (Threads-style Direct Composer + Suggested Accounts + Activity) */}
       {primaryTab === 'social' && (
         <div className="space-y-5">
-          {showComposer && (
-            <form
-              onSubmit={handlePublishPost}
-              className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border)] space-y-3"
-            >
+          {/* Direct Twitter / Threads-style Post Composer */}
+          <form
+            onSubmit={handlePublishPost}
+            className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3"
+          >
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-xs font-semibold shrink-0">
+                {(session?.user?.name || 'C').slice(0, 2).toUpperCase()}
+              </div>
               <textarea
                 value={newPostText}
                 onChange={(e) => setNewPostText(e.target.value)}
-                placeholder="Share a quick review, hot take, or what you're watching..."
+                placeholder="Start a thread — what are you watching or listening to?"
                 rows={2}
-                className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-3.5 py-2.5 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none resize-none"
+                className="flex-1 bg-transparent text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none resize-none pt-1.5"
               />
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <input
-                  type="text"
-                  value={newPostMovie}
-                  onChange={(e) => setNewPostMovie(e.target.value)}
-                  placeholder="Tag a movie or album (optional)"
-                  className="flex-1 bg-[var(--background)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
-                />
-                <button
-                  type="submit"
-                  disabled={!newPostText.trim()}
-                  className="h-9 px-4 rounded-lg bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
-                >
-                  <Send size={13} strokeWidth={1.5} />
-                  <span>Post</span>
-                </button>
-              </div>
-            </form>
-          )}
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
+              <input
+                type="text"
+                value={newPostMovie}
+                onChange={(e) => setNewPostMovie(e.target.value)}
+                placeholder="Tag a movie, album, or artist (optional)"
+                className="flex-1 bg-[var(--background)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+              />
+              <button
+                type="submit"
+                disabled={!newPostText.trim()}
+                className="h-9 px-4 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer"
+              >
+                <Send size={13} strokeWidth={1.5} />
+                <span>Post thread</span>
+              </button>
+            </div>
+          </form>
 
-          {/* Find Friends & Social Stats */}
+          {/* Find Friends & Account Previews */}
           <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3">
             <div className="flex items-center justify-between text-xs">
               <span className="font-medium text-[var(--text-primary)] flex items-center gap-1.5">
                 <UserPlus size={14} strokeWidth={1.5} className="text-[var(--accent)]" />
-                <span>Find friends</span>
+                <span>Discover people on CultPop</span>
               </span>
               <span className="text-[var(--text-muted)] tabular-nums">
-                {following.length} following · {followers.length} followers
+                {searchResults.length} accounts
               </span>
             </div>
 
@@ -408,32 +425,47 @@ export function GlobalFeed() {
                 type="text"
                 value={friendSearch}
                 onChange={(e) => handleSearchFriends(e.target.value)}
-                placeholder="Search by username to send a friend request..."
+                placeholder="Filter by username..."
                 className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
               />
             </div>
 
             {searchResults.length > 0 && (
-              <div className="space-y-1.5 max-h-48 overflow-y-auto">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
                 {searchResults.map((u) => {
                   const isFriend = following.some((f) => f._id === u._id);
                   return (
                     <div
                       key={u._id}
-                      className="flex items-center justify-between p-2 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)]"
+                      className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border-subtle)] min-w-0"
                     >
-                      <span className="text-xs font-medium text-[var(--text-primary)]">@{u.username}</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0 overflow-hidden">
+                          {u.avatar && (u.avatar.startsWith('http') || u.avatar.startsWith('data:')) ? (
+                            /* eslint-disable-next-line @next/next/no-img-element */
+                            <img src={u.avatar} alt={u.username} className="w-full h-full object-cover" />
+                          ) : (
+                            u.username.slice(0, 2).toUpperCase()
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
+                          <p className="text-[11px] text-[var(--text-muted)] truncate">
+                            {u.bio ? u.bio : `${u.followersCount || 0} followers`}
+                          </p>
+                        </div>
+                      </div>
                       <button
                         type="button"
                         onClick={() => handleSendFriendRequest(u)}
-                        className={`px-2.5 py-1 rounded-md text-xs font-medium inline-flex items-center gap-1 cursor-pointer ${
+                        className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer ${
                           isFriend
                             ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)]'
                             : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                         }`}
                       >
                         {isFriend ? <UserCheck size={12} /> : <UserPlus size={12} />}
-                        <span>{isFriend ? 'Connected' : 'Add friend'}</span>
+                        <span>{isFriend ? 'Connected' : 'Add'}</span>
                       </button>
                     </div>
                   );

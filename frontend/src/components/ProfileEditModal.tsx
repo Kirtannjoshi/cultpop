@@ -207,6 +207,22 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
     localStorage.setItem('cultpop_user', JSON.stringify(updated));
     window.dispatchEvent(new Event('storage'));
     onSave(updated);
+    fetch('/api/user/sync-data', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        action: 'updateProfile',
+        profile: {
+          username: updated.username,
+          bio: updated.bio,
+          avatar: updated.avatar,
+          bannerUrl: updated.bannerUrl || '',
+          bannerGradient: updated.bannerGradient || '',
+          profileBgPattern: updated.profileBgPattern,
+          profileBgOpacity: updated.profileBgOpacity,
+        },
+      }),
+    }).catch(() => {});
     toast.success('Profile updated');
     onClose();
   };

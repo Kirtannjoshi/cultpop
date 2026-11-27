@@ -232,6 +232,26 @@ export default function ProfilePage() {
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (!d) return;
+        if (d.user) {
+          setUser((prev: any) => {
+            const merged = {
+              ...(prev || {}),
+              ...d.user,
+              avatar: d.user.avatar || prev?.avatar || '',
+              bannerUrl: d.user.bannerUrl || prev?.bannerUrl || undefined,
+              bannerGradient: d.user.bannerGradient || prev?.bannerGradient || undefined,
+              profileBgPattern: d.user.profileBgPattern || prev?.profileBgPattern || 'doodle',
+              profileBgOpacity:
+                typeof d.user.profileBgOpacity === 'number'
+                  ? d.user.profileBgOpacity
+                  : prev?.profileBgOpacity ?? 0.08,
+            };
+            try {
+              localStorage.setItem('cultpop_user', JSON.stringify(merged));
+            } catch {}
+            return merged;
+          });
+        }
         const fg: FriendUser[] = Array.isArray(d.following) ? d.following : [];
         const fr: FriendUser[] = Array.isArray(d.followers) ? d.followers : [];
         setFollowingList(fg);
@@ -530,49 +550,49 @@ export default function ProfilePage() {
 
               {socialTab === 'artists' && (
                 followedArtists.length > 0 ? (
-                  <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
                     {followedArtists.map((artist) => {
                       const avatarSrc =
                         getSafePosterUrl(artist.profile_path) ||
                         (artist.avatar ? artist.avatar.replace('/w185/', '/w500/') : null);
                       return (
-                        <Link
+                        <div
                           key={artist.id}
-                          href={`/person/${artist.id}`}
-                          className="group relative flex flex-col bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] rounded-[12px] overflow-hidden transition-[border-color] duration-150"
+                          className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors flex items-center justify-between gap-3 min-w-0"
                         >
-                          <div className="aspect-[3/4] w-full bg-[var(--surface-elevated)] overflow-hidden relative">
-                            {avatarSrc ? (
-                              /* eslint-disable-next-line @next/next/no-img-element */
-                              <img src={avatarSrc} alt={artist.name} loading="lazy" className="w-full h-full object-cover object-top" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-base font-medium text-[var(--text-muted)]">
-                                {artist.name[0]?.toUpperCase() || '?'}
-                              </div>
-                            )}
-                            <button
-                              type="button"
-                              onClick={async (e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                const updated = await unfollowArtistById(artist.id);
-                                setFollowedArtists(updated);
-                              }}
-                              aria-label={`Unfollow ${artist.name}`}
-                              className="absolute top-1.5 right-1.5 p-1.5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] cursor-pointer"
-                            >
-                              <Star size={12} strokeWidth={1.75} fill="currentColor" />
-                            </button>
-                          </div>
-                          <div className="p-2.5 space-y-0.5 min-w-0">
-                            <span className="text-[11px] font-medium text-[var(--accent)] block truncate">
-                              {artist.role || 'Artist'}
-                            </span>
-                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">
-                              {artist.name}
-                            </p>
-                          </div>
-                        </Link>
+                          <Link href={`/person/${artist.id}`} className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-12 h-12 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] overflow-hidden shrink-0">
+                              {avatarSrc ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img src={avatarSrc} alt={artist.name} loading="lazy" className="w-full h-full object-cover object-top" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-sm font-medium text-[var(--text-muted)]">
+                                  {artist.name[0]?.toUpperCase() || '?'}
+                                </div>
+                              )}
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-medium text-[var(--text-primary)] truncate">
+                                {artist.name}
+                              </p>
+                              <span className="text-[11px] text-[var(--accent)] block truncate">
+                                {artist.role || 'Artist'}
+                              </span>
+                            </div>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              const updated = await unfollowArtistById(artist.id);
+                              setFollowedArtists(updated);
+                            }}
+                            aria-label={`Unfollow ${artist.name}`}
+                            title={`Unfollow ${artist.name}`}
+                            className="p-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] hover:opacity-80 shrink-0 cursor-pointer"
+                          >
+                            <Star size={14} strokeWidth={1.75} fill="currentColor" />
+                          </button>
+                        </div>
                       );
                     })}
                   </div>

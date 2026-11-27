@@ -199,6 +199,20 @@ export default function LibraryPage() {
         }
       }
 
+      // Cross-device MongoDB sync (works on mobile & desktop via NextAuth cookie)
+      try {
+        const syncRes = await fetch('/api/user/sync-data');
+        if (syncRes.ok) {
+          const syncData = await syncRes.json();
+          if (Array.isArray(syncData.watchlist)) {
+            fetchedWatchlist = [...fetchedWatchlist, ...syncData.watchlist];
+          }
+          if (Array.isArray(syncData.diary)) {
+            fetchedDiary = [...fetchedDiary, ...syncData.diary];
+          }
+        }
+      } catch {}
+
       // Deduplicate fetched lists by movieId
       const uniqueWl = new Map<number, MovieItem>();
       fetchedWatchlist.forEach((m) => {
@@ -878,7 +892,7 @@ export default function LibraryPage() {
       case 'book':
         return 'text-amber-400 bg-amber-500/10 border-amber-400/20';
       default:
-        return 'text-zinc-400 bg-zinc-500/10 border-zinc-400/20';
+        return 'text-[var(--text-secondary)] bg-[var(--surface-elevated)] border-[var(--border-subtle)]';
     }
   };
 
@@ -1819,7 +1833,7 @@ export default function LibraryPage() {
                     className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                       selectedCol?._id === col._id
                         ? 'border-[var(--accent)] bg-[#1C1814]'
-                        : 'border-[var(--border-subtle)] bg-[var(--surface)] hover:border-white/20'
+                        : 'border-[var(--border-subtle)] bg-[var(--surface)] hover:border-[var(--border)]'
                     }`}
                   >
                     <div className="flex items-start justify-between">

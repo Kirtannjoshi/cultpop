@@ -16,6 +16,7 @@ import {
   Library,
   FolderHeart,
   Shield,
+  Compass,
 } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { isCategoryEnabled } from '@/config/features';
@@ -201,6 +202,22 @@ export function Navbar() {
 
           {/* Right: Search & Profile Avatar Menu */}
           <div className="flex items-center gap-2">
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.98 }}
+              transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              onClick={() => router.push('/explore')}
+              aria-label="Explore catalog"
+              title="Explore"
+              className={`w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors duration-150 cursor-pointer ${
+                pathname.startsWith('/explore')
+                  ? 'text-[var(--accent)] bg-[var(--surface-elevated)] border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)]'
+              }`}
+            >
+              <Compass size={18} strokeWidth={1.5} />
+            </motion.button>
+
             <motion.button
               type="button"
               whileTap={{ scale: 0.98 }}
