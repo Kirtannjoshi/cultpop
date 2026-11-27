@@ -1,8 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import Image from 'next/image';
-import { ExternalLink, Share2, Bookmark, Film, Newspaper, Globe, MessageCircle } from 'lucide-react';
+import { ExternalLink, Share2, Bookmark, Film, Newspaper, MessageCircle, Heart } from 'lucide-react';
 import { SutraPost } from '@/types/sutra';
 
 /* ── Source brand icons ── */
@@ -76,21 +76,48 @@ function timeAgo(timestamp: string): string {
 
 export function FeedCard({ post }: { post: SutraPost }) {
   const [liked, setLiked] = useState(false);
-  const [likeCount, setLikeCount] = useState(Math.floor(Math.random() * 42) + 14);
+  const [likeCount, setLikeCount] = useState(0);
+  const [likedBy, setLikedBy] = useState<string[]>([]);
   const [reposted, setReposted] = useState(false);
-  const [repostCount, setRepostCount] = useState(Math.floor(Math.random() * 18) + 3);
+  const [repostCount, setRepostCount] = useState(3);
   const [bookmarked, setBookmarked] = useState(false);
   const [copied, setCopied] = useState(false);
 
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/social/likes?targetId=${encodeURIComponent(post.id)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d && !cancelled) {
+          setLiked(Boolean(d.likedByMe));
+          setLikeCount(Number(d.count || 0));
+          setLikedBy((d.likedBy || []).map((x: any) => x.username));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [post.id]);
 
-  const handleLikeToggle = () => {
-    if (liked) {
-      setLiked(false);
-      setLikeCount(prev => prev - 1);
-    } else {
-      setLiked(true);
-      setLikeCount(prev => prev + 1);
-    }
+  const handleLikeToggle = async () => {
+    const prevLiked = liked;
+    const prevCount = likeCount;
+    setLiked(!prevLiked);
+    setLikeCount(prevLiked ? Math.max(0, prevCount - 1) : prevCount + 1);
+    try {
+      const res = await fetch('/api/social/likes', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ targetId: post.id, targetType: 'post' }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        setLiked(Boolean(data.liked));
+        setLikeCount(Number(data.count || 0));
+        setLikedBy((data.likedBy || []).map((x: any) => x.username));
+      }
+    } catch {}
   };
 
   const handleRepostToggle = () => {
@@ -273,17 +300,16 @@ export function FeedCard({ post }: { post: SutraPost }) {
             <span className="text-[11px] font-medium">{repostCount}</span>
           </button>
 
-          {/* Like */}
+          {/* Like (Persistent Heart) */}
           <button
             onClick={handleLikeToggle}
+            title={likedBy.length > 0 ? `Liked by ${likedBy.slice(0, 4).join(', ')}` : 'Like'}
             className={`flex items-center gap-1.5 transition-colors cursor-pointer group ${
               liked ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
             }`}
           >
-            <span className={`text-sm ${liked ? 'scale-125' : 'group-hover:scale-110'} transition-transform`}>
-              {liked ? '❤️' : '🤍'}
-            </span>
-            <span className="text-[11px] font-medium">{likeCount}</span>
+            <Heart className={`w-4 h-4 ${liked ? 'fill-current' : ''}`} strokeWidth={1.75} />
+            <span className="text-[11px] font-medium tabular-nums">{likeCount}</span>
           </button>
 
           {/* Bookmark */}

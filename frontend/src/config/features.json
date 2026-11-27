@@ -1,7 +1,7 @@
 {
   "categories": {
     "movies": true,
-    "music": false,
+    "music": true,
     "books": false,
     "games": false
   },

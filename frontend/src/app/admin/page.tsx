@@ -10,23 +10,21 @@ import {
   AlertTriangle,
   CheckCircle2,
   XCircle,
-  Clock,
-  Music2,
-  Gamepad2,
-  BookOpen,
-  Layers,
-  Sparkles,
-  Server,
   Lock,
   Unlock,
   Key,
   Users,
-  Film,
-  Flame,
-  ArrowRight,
-  TrendingUp,
+  Search,
+  Ban,
+  Trash2,
+  UserCog,
+  FileWarning,
+  Settings,
+  Layers,
+  ExternalLink,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { FEATURES } from '@/config/features';
 
 interface SystemStatus {
   database: {
@@ -43,23 +41,12 @@ interface SystemStatus {
       diary: number;
     };
   };
-  syncTimestamps: {
-    music: string | null;
-    games: string | null;
-    books: string | null;
-  };
-  staleAlerts: {
-    music: boolean;
-    games: boolean;
-    books: boolean;
-  };
   apiHealth: Array<{
     name: string;
-    category: 'music' | 'games' | 'books' | 'movies';
+    category: string;
     status: 'operational' | 'degraded' | 'offline';
     latencyMs: number;
     lastChecked: string;
-    endpoint: string;
   }>;
   syncLogs: Array<{
     id: string;
@@ -73,25 +60,59 @@ interface SystemStatus {
   serverTime: string;
 }
 
+interface AdminUserRecord {
+  _id: string;
+  username: string;
+  email: string;
+  role: 'user' | 'admin';
+  isBanned: boolean;
+  createdAt: string | null;
+  lastActiveAt: string | null;
+  followersCount: number;
+  followingCount: number;
+}
+
+interface AdminActivityRecord {
+  id: string;
+  type: 'diary' | 'review';
+  title: string;
+  rating: number | null;
+  userId: string;
+  timestamp: string;
+}
+
+interface AdminReportRecord {
+  _id: string;
+  reporterUsername: string;
+  targetType: string;
+  targetId: string;
+  reason: string;
+  details?: string;
+  status: 'open' | 'resolved' | 'dismissed';
+  createdAt: string;
+}
+
+type AdminSection = 'overview' | 'users' | 'activity' | 'reports' | 'content' | 'settings';
+
 export default function AdminPage() {
   const [vaultUnlocked, setVaultUnlocked] = useState(false);
   const [passkeyInput, setPasskeyInput] = useState('');
   const [unlockError, setUnlockError] = useState('');
+  const [activeSection, setActiveSection] = useState<AdminSection>('overview');
+
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<SystemStatus | null>(null);
-
-  // Syncing state per media type
-  const [syncing, setSyncing] = useState<{
-    music: boolean;
-    games: boolean;
-    books: boolean;
-    all: boolean;
-  }>({
-    music: false,
-    games: false,
-    books: false,
-    all: false,
+  const [users, setUsers] = useState<AdminUserRecord[]>([]);
+  const [userSummary, setUserSummary] = useState({
+    totalUsers: 0,
+    activeUsers: 0,
+    newRegistrations: 0,
+    suspendedUsers: 0,
   });
+  const [recentActivity, setRecentActivity] = useState<AdminActivityRecord[]>([]);
+  const [reports, setReports] = useState<AdminReportRecord[]>([]);
+  const [userSearch, setUserSearch] = useState('');
+  const [syncing, setSyncing] = useState<Record<string, boolean>>({});
 
   const loadSystemStatus = useCallback(async (showToast = false) => {
     try {
@@ -99,19 +120,40 @@ export default function AdminPage() {
       if (res.ok) {
         const data = await res.json();
         setStatus(data);
-        if (showToast) toast.success('Status dashboard updated');
-      } else {
-        toast.error('Failed to load status dashboard');
+        if (showToast) toast.success('Dashboard refreshed');
       }
     } catch (err) {
-      console.warn('Admin status fetch error:', err);
+      console.warn('Admin status error:', err);
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const loadUsersAndActivity = useCallback(async (query = '') => {
+    try {
+      const res = await fetch(`/api/admin/users?q=${encodeURIComponent(query)}`);
+      if (res.ok) {
+        const data = await res.json();
+        setUsers(data.users || []);
+        if (data.summary) setUserSummary(data.summary);
+        setRecentActivity(data.recentActivity || []);
+      }
+    } catch (err) {
+      console.warn('Admin users fetch error:', err);
+    }
+  }, []);
+
+  const loadReports = useCallback(async () => {
+    try {
+      const res = await fetch('/api/admin/reports');
+      if (res.ok) {
+        const data = await res.json();
+        setReports(data.reports || []);
+      }
+    } catch {}
+  }, []);
+
   useEffect(() => {
-    // Auto-unlock for signed-in admins, or check sessionStorage vault unlock
     let isAdminUser = false;
     try {
       const saved = localStorage.getItem('cultpop_user');
@@ -130,7 +172,9 @@ export default function AdminPage() {
       setVaultUnlocked(true);
     }
     loadSystemStatus();
-  }, [loadSystemStatus]);
+    loadUsersAndActivity();
+    loadReports();
+  }, [loadSystemStatus, loadUsersAndActivity, loadReports]);
 
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
@@ -143,106 +187,122 @@ export default function AdminPage() {
     ) {
       setVaultUnlocked(true);
       sessionStorage.setItem('cultpop_vault_unlocked', 'true');
-      toast.success('Admin Vault Access Granted');
+      toast.success('Admin access granted');
       setUnlockError('');
     } else {
-      setUnlockError('Invalid Administrative Master Key.');
-      toast.error('Access Denied');
+      setUnlockError('Invalid administrator passkey.');
+      toast.error('Access denied');
     }
   };
 
-  const handleLock = () => {
-    setVaultUnlocked(false);
-    sessionStorage.removeItem('cultpop_vault_unlocked');
-    toast('Vault Locked', { icon: '🔒' });
+  const handleUserAction = async (userId: string, action: 'toggleRole' | 'toggleBan') => {
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ userId, action }),
+      });
+      if (res.ok) {
+        toast.success(action === 'toggleRole' ? 'User role updated' : 'Account status updated');
+        loadUsersAndActivity(userSearch);
+      } else {
+        const d = await res.json();
+        toast.error(d.error || 'Action failed');
+      }
+    } catch {
+      toast.error('Request failed');
+    }
+  };
+
+  const handleDeleteUser = async (userId: string, username: string) => {
+    if (!confirm(`Permanently delete @${username} and their data?`)) return;
+    try {
+      const res = await fetch(`/api/admin/users?userId=${encodeURIComponent(userId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        toast.success(`Deleted @${username}`);
+        loadUsersAndActivity(userSearch);
+        loadSystemStatus();
+      } else {
+        toast.error('Failed to delete user');
+      }
+    } catch {
+      toast.error('Delete request failed');
+    }
+  };
+
+  const handleReportStatus = async (reportId: string, nextStatus: 'resolved' | 'dismissed' | 'open') => {
+    try {
+      const res = await fetch('/api/admin/reports', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reportId, status: nextStatus }),
+      });
+      if (res.ok) {
+        toast.success(`Report marked ${nextStatus}`);
+        loadReports();
+      }
+    } catch {
+      toast.error('Failed to update report');
+    }
   };
 
   const triggerSync = async (mediaType: 'music' | 'games' | 'books' | 'all') => {
     setSyncing((prev) => ({ ...prev, [mediaType]: true }));
-    const toastId = toast.loading(`Triggering ${mediaType.toUpperCase()} sync...`);
-
+    const toastId = toast.loading(`Syncing ${mediaType}...`);
     try {
       const res = await fetch('/api/admin/sync', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ mediaType }),
       });
-
       const data = await res.json();
       if (res.ok && data.success) {
-        toast.success(
-          `✓ ${mediaType.toUpperCase()} synced ${data.itemCount} records in ${(
-            data.durationMs / 1000
-          ).toFixed(1)}s`,
-          { id: toastId }
-        );
-        // Refresh status dashboard to reflect new row counts & logs
-        await loadSystemStatus();
+        toast.success(`${mediaType} synced (${data.itemCount} records)`, { id: toastId });
+        loadSystemStatus();
       } else {
-        toast.error(`Sync error: ${data.error || 'Operation failed'}`, { id: toastId });
+        toast.error(data.error || 'Sync failed', { id: toastId });
       }
     } catch (err: any) {
-      toast.error(`Sync request failed: ${err.message}`, { id: toastId });
+      toast.error(err?.message || 'Sync error', { id: toastId });
     } finally {
       setSyncing((prev) => ({ ...prev, [mediaType]: false }));
     }
   };
 
-  const formatRelativeTime = (isoString?: string | null) => {
-    if (!isoString) return 'Never';
-    try {
-      const date = new Date(isoString);
-      const diffMs = Date.now() - date.getTime();
-      const diffMins = Math.floor(diffMs / (60 * 1000));
-      if (diffMins < 1) return 'Just now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      const diffHours = Math.floor(diffMins / 60);
-      if (diffHours < 24) return `${diffHours}h ago`;
-      const diffDays = Math.floor(diffHours / 24);
-      return `${diffDays}d ago`;
-    } catch {
-      return 'Unknown';
-    }
-  };
-
-  // Locked Vault Screen
   if (!vaultUnlocked) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center p-4 bg-[var(--background)]">
-        <div className="max-w-md w-full p-8 rounded-3xl bg-[var(--surface)] border border-[var(--border)] shadow-xl text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center mx-auto text-[var(--accent)]">
-            <Lock className="w-8 h-8" />
+        <div className="max-w-md w-full p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border)] text-center space-y-6">
+          <div className="w-14 h-14 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center mx-auto text-[var(--accent)]">
+            <Lock size={24} strokeWidth={1.5} />
           </div>
-
           <div className="space-y-2">
-            <h1 className="text-2xl font-medium font-display tracking-tight text-[var(--text-primary)]">Operations Vault</h1>
+            <h1 className="text-2xl font-medium font-display text-[var(--text-primary)]">Admin console</h1>
             <p className="text-xs text-[var(--text-secondary)]">
-              Access to cron triggers, database synchronization, and system diagnostics requires an administrative passkey.
+              Enter your administrator passkey or sign in with an admin account to manage users and platform settings.
             </p>
           </div>
-
           <form onSubmit={handleUnlock} className="space-y-4">
             <div className="relative">
               <input
                 type="password"
                 value={passkeyInput}
                 onChange={(e) => setPasskeyInput(e.target.value)}
-                placeholder="Enter Administrator Key..."
-                className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition"
+                placeholder="Administrator passkey"
+                className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
                 autoFocus
               />
               <Key className="w-4 h-4 text-[var(--text-muted)] absolute right-4 top-3.5" />
             </div>
-
-            {unlockError && (
-              <p className="text-xs text-red-400 font-mono text-left">{unlockError}</p>
-            )}
-
+            {unlockError && <p className="text-xs text-[var(--error)]">{unlockError}</p>}
             <button
               type="submit"
-              className="w-full py-3 rounded-xl bg-[#E5A93C] hover:bg-[#f0b548] text-black font-bold text-xs uppercase tracking-wider transition-all cursor-pointer shadow-lg"
+              className="w-full py-3 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] text-sm font-medium hover:opacity-90 transition-opacity cursor-pointer flex items-center justify-center gap-2"
             >
-              Unlock Vault Console
+              <Unlock size={16} />
+              <span>Unlock console</span>
             </button>
           </form>
         </div>
@@ -250,431 +310,391 @@ export default function AdminPage() {
     );
   }
 
+  const sections: { id: AdminSection; label: string; icon: any }[] = [
+    { id: 'overview', label: 'Overview', icon: Activity },
+    { id: 'users', label: `All Users (${userSummary.totalUsers || status?.database?.counts?.users || 0})`, icon: Users },
+    { id: 'activity', label: 'User Activity', icon: RotateCw },
+    { id: 'reports', label: `Reports (${reports.filter((r) => r.status === 'open').length})`, icon: FileWarning },
+    { id: 'content', label: 'Content Management', icon: Layers },
+    { id: 'settings', label: 'Platform Settings', icon: Settings },
+  ];
+
   return (
-    <div className="space-y-8 animate-fadeIn">
-      {/* ── Top Bar: Vault Controls & Refresh ─────────────────────────────── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/5 pb-6">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-[#E5A93C] uppercase tracking-wider mb-1">
-            <Shield className="w-3.5 h-3.5" />
-            <span>Server Operations Control</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-            System & Sync Dashboard
-          </h1>
-          <p className="text-xs text-neutral-400 mt-1">
-            Monitor real-time database counts, trigger manual cron syncs, and review upstream API health.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => loadSystemStatus(true)}
-            disabled={loading}
-            className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-neutral-300 hover:text-white transition text-xs font-semibold flex items-center gap-2 cursor-pointer"
-          >
-            <RotateCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin text-[#E5A93C]' : ''}`} />
-            <span>Refresh Diagnostics</span>
-          </button>
-
-          <button
-            onClick={handleLock}
-            className="px-3 py-2 rounded-xl bg-white/5 hover:bg-red-500/10 border border-white/10 hover:border-red-500/30 text-neutral-400 hover:text-red-400 transition text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
-            title="Lock administrative console"
-          >
-            <Lock className="w-3.5 h-3.5" />
-            <span>Lock</span>
-          </button>
-        </div>
-      </div>
-
-      {/* ── Stale Data Warning Banner ────────────────────────────────────── */}
-      {status &&
-        (status.staleAlerts.music || status.staleAlerts.games || status.staleAlerts.books) && (
-          <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-300 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-xl">
-            <div className="flex items-center gap-3">
-              <div className="p-2 rounded-xl bg-amber-500/20 text-amber-400 flex-shrink-0">
-                <AlertTriangle className="w-5 h-5" />
-              </div>
-              <div className="space-y-0.5">
-                <h4 className="text-sm font-bold text-amber-200">Stale Data Alert Detected</h4>
-                <p className="text-xs text-amber-400/90">
-                  {status.staleAlerts.music && 'Music '}
-                  {status.staleAlerts.games && 'Games '}
-                  {status.staleAlerts.books && 'Books '}
-                  catalog data is older than 24 hours. Trigger manual sync or wait for next Vercel Cron execution.
-                </p>
-              </div>
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        {/* Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
+          <div>
+            <div className="flex items-center gap-2 text-xs font-medium text-[var(--accent)] mb-1">
+              <Shield size={14} strokeWidth={1.5} />
+              <span>CultPop Admin</span>
             </div>
-
+            <h1 className="text-2xl sm:text-3xl font-medium font-display text-[var(--text-primary)]">
+              Platform administration
+            </h1>
+          </div>
+          <div className="flex items-center gap-2">
             <button
-              onClick={() => triggerSync('all')}
-              disabled={syncing.all}
-              className="px-4 py-2 rounded-xl bg-[#E5A93C] hover:bg-[#f0b548] text-black font-bold text-xs uppercase tracking-wider transition-all flex items-center gap-2 flex-shrink-0 cursor-pointer shadow-md"
+              type="button"
+              onClick={() => {
+                loadSystemStatus(true);
+                loadUsersAndActivity(userSearch);
+                loadReports();
+              }}
+              className="h-9 px-3.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] hover:border-[var(--accent)] inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <RotateCw className={`w-3.5 h-3.5 ${syncing.all ? 'animate-spin' : ''}`} />
-              <span>Force Sync Everything</span>
+              <RotateCw size={14} className={loading ? 'animate-spin' : ''} />
+              <span>Refresh</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setVaultUnlocked(false);
+                sessionStorage.removeItem('cultpop_vault_unlocked');
+              }}
+              className="h-9 px-3.5 rounded-lg bg-[var(--surface)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 cursor-pointer"
+            >
+              <Lock size={14} />
+              <span>Lock</span>
             </button>
           </div>
-        )}
-
-      {/* ── Section 1: Database Row Counts & Metrics ──────────────────────── */}
-      <div className="space-y-4">
-        <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-neutral-400">
-          <Database className="w-4 h-4 text-[#E5A93C]" />
-          <span>MongoDB Cloud Warehouse Metrics</span>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
-          {/* Music Rows */}
-          <div className="p-5 rounded-2xl bg-neutral-950/70 border border-white/5 space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between text-xs text-neutral-400">
-              <span className="flex items-center gap-1.5 font-medium">
-                <Music2 className="w-4 h-4 text-emerald-400" />
-                <span>Music Catalog</span>
-              </span>
-              <span className="font-mono text-[10px] text-neutral-500">media_music</span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
-              {status?.database.counts.media_music.toLocaleString() || '—'}
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-1 border-t border-white/5">
-              <span>Last Fetched:</span>
-              <span className="font-mono text-neutral-300">
-                {formatRelativeTime(status?.syncTimestamps.music)}
-              </span>
-            </div>
-          </div>
-
-          {/* Games Rows */}
-          <div className="p-5 rounded-2xl bg-neutral-950/70 border border-white/5 space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between text-xs text-neutral-400">
-              <span className="flex items-center gap-1.5 font-medium">
-                <Gamepad2 className="w-4 h-4 text-blue-400" />
-                <span>Games Catalog</span>
-              </span>
-              <span className="font-mono text-[10px] text-neutral-500">media_games</span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
-              {status?.database.counts.media_games.toLocaleString() || '—'}
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-1 border-t border-white/5">
-              <span>Last Fetched:</span>
-              <span className="font-mono text-neutral-300">
-                {formatRelativeTime(status?.syncTimestamps.games)}
-              </span>
-            </div>
-          </div>
-
-          {/* Books Rows */}
-          <div className="p-5 rounded-2xl bg-neutral-950/70 border border-white/5 space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between text-xs text-neutral-400">
-              <span className="flex items-center gap-1.5 font-medium">
-                <BookOpen className="w-4 h-4 text-amber-400" />
-                <span>Books Catalog</span>
-              </span>
-              <span className="font-mono text-[10px] text-neutral-500">media_books</span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
-              {status?.database.counts.media_books.toLocaleString() || '—'}
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-1 border-t border-white/5">
-              <span>Last Fetched:</span>
-              <span className="font-mono text-neutral-300">
-                {formatRelativeTime(status?.syncTimestamps.books)}
-              </span>
-            </div>
-          </div>
-
-          {/* Total Normalized Media */}
-          <div className="p-5 rounded-2xl bg-neutral-950/70 border border-[#E5A93C]/20 space-y-2 relative overflow-hidden">
-            <div className="flex items-center justify-between text-xs text-neutral-400">
-              <span className="flex items-center gap-1.5 font-medium text-[#E5A93C]">
-                <Layers className="w-4 h-4" />
-                <span>Total Media Rows</span>
-              </span>
-              <span className="font-mono text-[10px] text-emerald-400 flex items-center gap-1">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                {status?.database.latencyMs || 0}ms
-              </span>
-            </div>
-            <div className="text-2xl sm:text-3xl font-extrabold text-white font-mono">
-              {status?.database.counts.total_media.toLocaleString() || '—'}
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-neutral-500 pt-1 border-t border-white/5">
-              <span>Database Status:</span>
-              <span className="font-mono text-emerald-400 uppercase font-semibold">Connected</span>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Section 2: Manual Sync Trigger Controls ───────────────────────── */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-neutral-400">
-            <RotateCw className="w-4 h-4 text-[#E5A93C]" />
-            <span>Manual Ingestion Triggers (Serverless Cron Handlers)</span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {/* Music Sync */}
-          <div className="p-5 rounded-2xl bg-neutral-950/60 border border-white/5 space-y-4 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-white flex items-center gap-2">
-                  <Music2 className="w-4 h-4 text-emerald-400" />
-                  <span>Music Sync</span>
-                </span>
-                <span className="text-[10px] font-mono text-neutral-500">Apple/Deezer</span>
-              </div>
-              <p className="text-xs text-neutral-400">
-                Fetches Apple Top 50 (US, IN, GB), Deezer Global charts, and Last.fm top tracks.
-              </p>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-white/5">
-              <div className="flex items-center justify-between text-[11px] text-neutral-500 font-mono">
-                <span>Last run:</span>
-                <span className="text-neutral-300">
-                  {formatRelativeTime(status?.syncTimestamps.music)}
-                </span>
-              </div>
-              <button
-                onClick={() => triggerSync('music')}
-                disabled={syncing.music}
-                className="w-full py-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-emerald-300 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <RotateCw className={`w-3.5 h-3.5 ${syncing.music ? 'animate-spin' : ''}`} />
-                <span>{syncing.music ? 'Syncing Music...' : 'Trigger Music Sync'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Games Sync */}
-          <div className="p-5 rounded-2xl bg-neutral-950/60 border border-white/5 space-y-4 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-white flex items-center gap-2">
-                  <Gamepad2 className="w-4 h-4 text-blue-400" />
-                  <span>Games Sync</span>
-                </span>
-                <span className="text-[10px] font-mono text-neutral-500">Steam/IGDB</span>
-              </div>
-              <p className="text-xs text-neutral-400">
-                Pulls Steam top sellers, Epic Games weekly free promotions, and IGDB trending.
-              </p>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-white/5">
-              <div className="flex items-center justify-between text-[11px] text-neutral-500 font-mono">
-                <span>Last run:</span>
-                <span className="text-neutral-300">
-                  {formatRelativeTime(status?.syncTimestamps.games)}
-                </span>
-              </div>
-              <button
-                onClick={() => triggerSync('games')}
-                disabled={syncing.games}
-                className="w-full py-2.5 rounded-xl bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/30 text-blue-300 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <RotateCw className={`w-3.5 h-3.5 ${syncing.games ? 'animate-spin' : ''}`} />
-                <span>{syncing.games ? 'Syncing Games...' : 'Trigger Games Sync'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Books Sync */}
-          <div className="p-5 rounded-2xl bg-neutral-950/60 border border-white/5 space-y-4 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-white flex items-center gap-2">
-                  <BookOpen className="w-4 h-4 text-amber-400" />
-                  <span>Books Sync</span>
-                </span>
-                <span className="text-[10px] font-mono text-neutral-500">NYT/Google</span>
-              </div>
-              <p className="text-xs text-neutral-400">
-                Pulls NYT Bestsellers, Google Books fiction charts, and Comic Vine graphic novels.
-              </p>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-white/5">
-              <div className="flex items-center justify-between text-[11px] text-neutral-500 font-mono">
-                <span>Last run:</span>
-                <span className="text-neutral-300">
-                  {formatRelativeTime(status?.syncTimestamps.books)}
-                </span>
-              </div>
-              <button
-                onClick={() => triggerSync('books')}
-                disabled={syncing.books}
-                className="w-full py-2.5 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-300 font-bold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-              >
-                <RotateCw className={`w-3.5 h-3.5 ${syncing.books ? 'animate-spin' : ''}`} />
-                <span>{syncing.books ? 'Syncing Books...' : 'Trigger Books Sync'}</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Master Sync All */}
-          <div className="p-5 rounded-2xl bg-neutral-950/60 border border-[#E5A93C]/30 space-y-4 flex flex-col justify-between">
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-bold text-[#E5A93C] flex items-center gap-2">
-                  <Sparkles className="w-4 h-4" />
-                  <span>Master Sync All</span>
-                </span>
-                <span className="text-[10px] font-mono text-[#E5A93C]">All 3 Feeds</span>
-              </div>
-              <p className="text-xs text-neutral-400">
-                Executes parallel pipeline sync across all media formats and refreshes timestamps.
-              </p>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-white/5">
-              <div className="flex items-center justify-between text-[11px] text-neutral-500 font-mono">
-                <span>Vercel Cron:</span>
-                <span className="text-neutral-300">Scheduled</span>
-              </div>
-              <button
-                onClick={() => triggerSync('all')}
-                disabled={syncing.all}
-                className="w-full py-2.5 rounded-xl bg-[#E5A93C] hover:bg-[#f0b548] text-black font-extrabold text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2 cursor-pointer shadow-lg disabled:opacity-50"
-              >
-                <RotateCw className={`w-3.5 h-3.5 ${syncing.all ? 'animate-spin' : ''}`} />
-                <span>{syncing.all ? 'Executing Full Sync...' : 'Sync All Pipelines'}</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* ── Section 3: External API Health Checks with Real Latency ────────── */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-neutral-400">
-            <Activity className="w-4 h-4 text-[#E5A93C]" />
-            <span>External Providers Health & Response Latency</span>
-          </div>
-          <span className="text-xs font-mono text-neutral-500">Live Ping Diagnostics</span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          {(status?.apiHealth || []).map((api) => {
-            const isOperational = api.status === 'operational';
-            const isDegraded = api.status === 'degraded';
-
+        {/* Navigation Tabs */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-1 scrollbar-hide">
+          {sections.map((sec) => {
+            const Icon = sec.icon;
+            const active = activeSection === sec.id;
             return (
-              <div
-                key={api.name}
-                className="p-4 rounded-xl bg-neutral-950/60 border border-white/5 space-y-2"
+              <button
+                key={sec.id}
+                type="button"
+                onClick={() => setActiveSection(sec.id)}
+                className={`px-3.5 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-transparent'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                }`}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white truncate">{api.name}</span>
-                  <span
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono font-medium ${
-                      isOperational
-                        ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                        : isDegraded
-                        ? 'bg-amber-500/10 text-amber-400 border border-amber-500/20'
-                        : 'bg-red-500/10 text-red-400 border border-red-500/20'
-                    }`}
-                  >
-                    <span
-                      className={`w-1.5 h-1.5 rounded-full ${
-                        isOperational
-                          ? 'bg-emerald-400'
-                          : isDegraded
-                          ? 'bg-amber-400'
-                          : 'bg-red-400'
-                      }`}
-                    />
-                    <span className="capitalize">{api.status}</span>
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-xs font-mono pt-1">
-                  <span className="text-neutral-500">Latency:</span>
-                  <span
-                    className={`font-semibold ${
-                      api.latencyMs < 500
-                        ? 'text-emerald-400'
-                        : api.latencyMs < 1500
-                        ? 'text-amber-400'
-                        : 'text-red-400'
-                    }`}
-                  >
-                    {api.latencyMs}ms
-                  </span>
-                </div>
-              </div>
+                <Icon size={14} strokeWidth={1.5} />
+                <span>{sec.label}</span>
+              </button>
             );
           })}
         </div>
-      </div>
 
-      {/* ── Section 4: Sync History Audit Log ──────────────────────────────── */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-neutral-400">
-            <Clock className="w-4 h-4 text-[#E5A93C]" />
-            <span>Ingestion Audit Log (Recent Sync History)</span>
-          </div>
-          <span className="text-xs font-mono text-neutral-500">Stored in MongoDB</span>
-        </div>
-
-        <div className="rounded-2xl border border-white/5 bg-neutral-950/60 overflow-hidden shadow-xl">
-          {(!status?.syncLogs || status.syncLogs.length === 0) ? (
-            <div className="py-12 text-center text-xs text-neutral-500">
-              No recent sync history logged. Trigger a sync above to create initial log entries.
+        {/* 1. OVERVIEW */}
+        {activeSection === 'overview' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
+              {[
+                { label: 'Total users', value: userSummary.totalUsers || status?.database?.counts?.users || 0 },
+                { label: 'Active (7d)', value: userSummary.activeUsers },
+                { label: 'New (7d)', value: userSummary.newRegistrations },
+                { label: 'Diary logs', value: status?.database?.counts?.diary || 0 },
+                { label: 'Watchlists', value: status?.database?.counts?.watchlist || 0 },
+                { label: 'Reviews', value: status?.database?.counts?.reviews || 0 },
+              ].map((kpi) => (
+                <div
+                  key={kpi.label}
+                  className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-1"
+                >
+                  <p className="text-xs text-[var(--text-secondary)]">{kpi.label}</p>
+                  <p className="text-2xl font-medium font-display tabular-nums text-[var(--text-primary)]">
+                    {kpi.value}
+                  </p>
+                </div>
+              ))}
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs font-mono">
-                <thead className="bg-white/[0.02] border-b border-white/5 text-neutral-400 uppercase text-[10px]">
+
+            {status?.apiHealth && (
+              <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3">
+                <h2 className="text-sm font-medium text-[var(--text-primary)] flex items-center gap-2">
+                  <Database size={16} className="text-[var(--accent)]" />
+                  <span>Database & external API health</span>
+                </h2>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {status.apiHealth.map((api) => (
+                    <div
+                      key={api.name}
+                      className="p-3 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)] flex items-center justify-between"
+                    >
+                      <div>
+                        <p className="text-xs font-medium text-[var(--text-primary)]">{api.name}</p>
+                        <p className="text-[11px] text-[var(--text-muted)] tabular-nums">{api.latencyMs}ms</p>
+                      </div>
+                      {api.status === 'operational' ? (
+                        <CheckCircle2 size={16} className="text-emerald-500" />
+                      ) : api.status === 'degraded' ? (
+                        <AlertTriangle size={16} className="text-amber-500" />
+                      ) : (
+                        <XCircle size={16} className="text-[var(--error)]" />
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 2. ALL USERS */}
+        {activeSection === 'users' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="relative flex-1 max-w-md">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="text"
+                  value={userSearch}
+                  onChange={(e) => {
+                    setUserSearch(e.target.value);
+                    loadUsersAndActivity(e.target.value);
+                  }}
+                  placeholder="Search by username or email..."
+                  className="w-full bg-[var(--surface)] border border-[var(--border)] focus:border-[var(--accent)] rounded-lg pl-9 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+                />
+              </div>
+              <p className="text-xs text-[var(--text-secondary)] tabular-nums">
+                Showing {users.length} of {userSummary.totalUsers} registered users · {userSummary.suspendedUsers} suspended
+              </p>
+            </div>
+
+            <div className="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)]">
+              <table className="w-full text-left text-xs">
+                <thead className="border-b border-[var(--border-subtle)] text-[var(--text-secondary)]">
                   <tr>
-                    <th className="px-4 py-3">Pipeline</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Items Synced</th>
-                    <th className="px-4 py-3">Duration</th>
-                    <th className="px-4 py-3">Executed At</th>
+                    <th className="py-3 px-4 font-medium">User</th>
+                    <th className="py-3 px-4 font-medium">Role</th>
+                    <th className="py-3 px-4 font-medium">Status</th>
+                    <th className="py-3 px-4 font-medium">Social</th>
+                    <th className="py-3 px-4 font-medium">Registered</th>
+                    <th className="py-3 px-4 font-medium">Last active</th>
+                    <th className="py-3 px-4 font-medium text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-white/5">
-                  {status.syncLogs.map((log) => (
-                    <tr key={log.id} className="hover:bg-white/[0.02] transition">
-                      <td className="px-4 py-3 font-semibold text-white uppercase">
-                        {log.mediaType}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span
-                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-bold uppercase ${
-                            log.status === 'success'
-                              ? 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
-                              : 'bg-red-500/10 text-red-400 border border-red-500/20'
-                          }`}
-                        >
-                          {log.status}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-neutral-300">
-                        {log.itemCount} records
-                      </td>
-                      <td className="px-4 py-3 text-neutral-400">
-                        {(log.durationMs / 1000).toFixed(2)}s
-                      </td>
-                      <td className="px-4 py-3 text-neutral-500">
-                        {new Date(log.timestamp).toLocaleString()}
+                <tbody className="divide-y divide-[var(--border-subtle)]">
+                  {users.length === 0 ? (
+                    <tr>
+                      <td colSpan={7} className="py-10 text-center text-[var(--text-muted)]">
+                        No matching users found.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    users.map((u) => (
+                      <tr key={u._id} className="hover:bg-[var(--surface-elevated)]/50">
+                        <td className="py-3 px-4">
+                          <p className="font-medium text-[var(--text-primary)]">@{u.username}</p>
+                          <p className="text-[11px] text-[var(--text-muted)]">{u.email}</p>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                              u.role === 'admin'
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent)]'
+                                : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)]'
+                            }`}
+                          >
+                            {u.role}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <span
+                            className={`px-2 py-0.5 rounded text-[11px] font-medium ${
+                              u.isBanned
+                                ? 'bg-red-500/15 text-red-400'
+                                : 'bg-emerald-500/15 text-emerald-400'
+                            }`}
+                          >
+                            {u.isBanned ? 'Suspended' : 'Active'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-[var(--text-secondary)] tabular-nums">
+                          {u.followersCount} followers · {u.followingCount} following
+                        </td>
+                        <td className="py-3 px-4 text-[var(--text-secondary)] tabular-nums">
+                          {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-[var(--text-secondary)] tabular-nums">
+                          {u.lastActiveAt ? new Date(u.lastActiveAt).toLocaleDateString() : '—'}
+                        </td>
+                        <td className="py-3 px-4 text-right space-x-1.5 whitespace-nowrap">
+                          <button
+                            type="button"
+                            onClick={() => handleUserAction(u._id, 'toggleRole')}
+                            title="Toggle role"
+                            className="p-1.5 rounded-md bg-[var(--background)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                          >
+                            <UserCog size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleUserAction(u._id, 'toggleBan')}
+                            title={u.isBanned ? 'Restore account' : 'Suspend account'}
+                            className="p-1.5 rounded-md bg-[var(--background)] border border-[var(--border-subtle)] text-amber-400 hover:border-amber-400 cursor-pointer"
+                          >
+                            <Ban size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteUser(u._id, u.username)}
+                            title="Delete user"
+                            className="p-1.5 rounded-md bg-[var(--background)] border border-[var(--border-subtle)] text-[var(--error)] hover:border-[var(--error)] cursor-pointer"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>
-          )}
-        </div>
+          </div>
+        )}
+
+        {/* 3. USER ACTIVITY */}
+        {activeSection === 'activity' && (
+          <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3">
+            <h2 className="text-sm font-medium text-[var(--text-primary)]">Recent user activity</h2>
+            {recentActivity.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">No recent diary or review activity found.</p>
+            ) : (
+              <div className="divide-y divide-[var(--border-subtle)]">
+                {recentActivity.map((act) => (
+                  <div key={act.id} className="py-3 flex items-center justify-between text-xs">
+                    <div>
+                      <span className="px-2 py-0.5 rounded bg-[var(--surface-elevated)] text-[var(--text-secondary)] mr-2">
+                        {act.type}
+                      </span>
+                      <span className="font-medium text-[var(--text-primary)]">{act.title}</span>
+                      {act.rating ? <span className="ml-2 text-[var(--rating)]">★ {act.rating}</span> : null}
+                    </div>
+                    <span className="text-[var(--text-muted)] tabular-nums">
+                      {new Date(act.timestamp).toLocaleDateString()}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 4. REPORTS */}
+        {activeSection === 'reports' && (
+          <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3">
+            <h2 className="text-sm font-medium text-[var(--text-primary)]">Moderation reports</h2>
+            {reports.length === 0 ? (
+              <p className="text-xs text-[var(--text-muted)]">No reports submitted yet.</p>
+            ) : (
+              <div className="space-y-3">
+                {reports.map((rep) => (
+                  <div
+                    key={rep._id}
+                    className="p-4 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                  >
+                    <div className="space-y-1 text-xs">
+                      <p className="font-medium text-[var(--text-primary)]">
+                        {rep.targetType} · {rep.targetId} — <span className="text-[var(--accent)]">{rep.reason}</span>
+                      </p>
+                      <p className="text-[var(--text-secondary)]">
+                        Reported by @{rep.reporterUsername} · Status: {rep.status}
+                      </p>
+                      {rep.details && <p className="text-[var(--text-muted)]">{rep.details}</p>}
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => handleReportStatus(rep._id, 'resolved')}
+                        className="px-3 py-1.5 rounded-md bg-emerald-500/15 text-emerald-400 text-xs font-medium cursor-pointer"
+                      >
+                        Resolve
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleReportStatus(rep._id, 'dismissed')}
+                        className="px-3 py-1.5 rounded-md bg-[var(--surface-elevated)] text-[var(--text-secondary)] text-xs font-medium cursor-pointer"
+                      >
+                        Dismiss
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 5. CONTENT MANAGEMENT & TEST LINKS */}
+        {activeSection === 'content' && (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-4">
+              <h2 className="text-sm font-medium text-[var(--text-primary)]">Catalog synchronization</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {(['music', 'games', 'books', 'all'] as const).map((type) => (
+                  <button
+                    key={type}
+                    type="button"
+                    disabled={syncing[type]}
+                    onClick={() => triggerSync(type)}
+                    className="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] hover:border-[var(--accent)] text-xs font-medium text-[var(--text-primary)] flex items-center justify-between cursor-pointer disabled:opacity-50"
+                  >
+                    <span>Sync {type}</span>
+                    <RotateCw size={14} className={syncing[type] ? 'animate-spin' : ''} />
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-4">
+              <h2 className="text-sm font-medium text-[var(--text-primary)]">Quick route test links</h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
+                {[
+                  { label: 'Homepage', href: '/' },
+                  { label: 'Sample Movie', href: '/movie/693134' },
+                  { label: 'Sample Person', href: '/person/1373737' },
+                  { label: 'Library', href: '/library' },
+                  { label: 'Tea Feed', href: '/tea' },
+                  { label: 'Inbox', href: '/inbox' },
+                  { label: 'Music Hub', href: '/music' },
+                  { label: 'Profile', href: '/profile' },
+                  { label: 'Settings', href: '/settings' },
+                ].map((link) => (
+                  <Link
+                    key={link.href}
+                    href={link.href}
+                    className="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)] hover:border-[var(--accent)] flex items-center justify-between text-[var(--text-primary)]"
+                  >
+                    <span>{link.label}</span>
+                    <ExternalLink size={12} className="text-[var(--text-muted)]" />
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 6. PLATFORM SETTINGS */}
+        {activeSection === 'settings' && (
+          <div className="p-5 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-4">
+            <h2 className="text-sm font-medium text-[var(--text-primary)]">Platform & domain configuration</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div className="p-4 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)] space-y-1.5">
+                <p className="font-medium text-[var(--text-primary)]">Primary domain</p>
+                <p className="text-[var(--accent)] font-mono">https://cultpop.me</p>
+                <p className="text-[var(--text-muted)]">
+                  Vercel host redirect enabled from cultpop.vercel.app → cultpop.me.
+                </p>
+              </div>
+              <div className="p-4 rounded-lg bg-[var(--background)] border border-[var(--border-subtle)] space-y-1.5">
+                <p className="font-medium text-[var(--text-primary)]">Enabled categories</p>
+                <p className="text-[var(--text-secondary)]">
+                  Movies: {String(FEATURES.categories.movies)} · Music: {String(FEATURES.categories.music)} · Books: {String(FEATURES.categories.books)} · Games: {String(FEATURES.categories.games)}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );

@@ -52,6 +52,42 @@ export default function SettingsPage() {
     setPosterSize,
   } = useTheme();
   const [hexInput, setHexInput] = useState(activeAccentHex);
+  const [privacy, setPrivacy] = useState({
+    isPublicProfile: true,
+    showActivity: true,
+    showWatchlist: true,
+    allowMessages: true,
+  });
+  const [notifications, setNotifications] = useState({
+    likes: true,
+    followers: true,
+    messages: true,
+    friendRequests: true,
+    announcements: true,
+  });
+
+  useEffect(() => {
+    fetch('/api/user/settings')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.privacy) setPrivacy(d.privacy);
+        if (d?.notifications) setNotifications(d.notifications);
+      })
+      .catch(() => {});
+  }, []);
+
+  const saveUserPrefs = async (nextPrivacy = privacy, nextNotifications = notifications) => {
+    try {
+      const res = await fetch('/api/user/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ privacy: nextPrivacy, notifications: nextNotifications }),
+      });
+      if (res.ok) toast.success('Preferences saved');
+    } catch {
+      toast.error('Failed to save preferences');
+    }
+  };
 
   useEffect(() => {
     setHexInput(activeAccentHex);
@@ -843,6 +879,68 @@ export default function SettingsPage() {
               <option value="AU">Australia (AU)</option>
               <option value="DE">Germany (DE)</option>
             </select>
+          </div>
+        </section>
+
+        {/* 3.5 PRIVACY, NOTIFICATIONS & ACCOUNT MANAGEMENT */}
+        <section className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div className="p-6 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] space-y-4">
+            <div>
+              <span className="text-sm font-medium text-[var(--text-primary)] block">Privacy</span>
+              <span className="text-xs text-[var(--text-secondary)]">Control who can see your profile, watchlist, and activity.</span>
+            </div>
+            <div className="space-y-3 text-xs">
+              {[
+                { key: 'isPublicProfile', label: 'Public profile' },
+                { key: 'showActivity', label: 'Show activity in friends feed' },
+                { key: 'showWatchlist', label: 'Public watchlist & library' },
+                { key: 'allowMessages', label: 'Allow direct messages' },
+              ].map((item) => (
+                <label key={item.key} className="flex items-center justify-between cursor-pointer">
+                  <span className="text-[var(--text-primary)]">{item.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={(privacy as any)[item.key]}
+                    onChange={(e) => {
+                      const next = { ...privacy, [item.key]: e.target.checked };
+                      setPrivacy(next);
+                      saveUserPrefs(next, notifications);
+                    }}
+                    className="accent-[var(--accent)] w-4 h-4 cursor-pointer"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="p-6 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] space-y-4">
+            <div>
+              <span className="text-sm font-medium text-[var(--text-primary)] block">Notifications</span>
+              <span className="text-xs text-[var(--text-secondary)]">Choose what updates notify you.</span>
+            </div>
+            <div className="space-y-3 text-xs">
+              {[
+                { key: 'likes', label: 'Likes on reviews & posts' },
+                { key: 'followers', label: 'New followers' },
+                { key: 'messages', label: 'Direct messages' },
+                { key: 'friendRequests', label: 'Friend activity' },
+                { key: 'announcements', label: 'Platform announcements' },
+              ].map((item) => (
+                <label key={item.key} className="flex items-center justify-between cursor-pointer">
+                  <span className="text-[var(--text-primary)]">{item.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={(notifications as any)[item.key]}
+                    onChange={(e) => {
+                      const next = { ...notifications, [item.key]: e.target.checked };
+                      setNotifications(next);
+                      saveUserPrefs(privacy, next);
+                    }}
+                    className="accent-[var(--accent)] w-4 h-4 cursor-pointer"
+                  />
+                </label>
+              ))}
+            </div>
           </div>
         </section>
 

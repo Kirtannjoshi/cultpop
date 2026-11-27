@@ -20,7 +20,7 @@ const fraunces = Fraunces({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL('https://cultpop.com'),
+  metadataBase: new URL('https://cultpop.me'),
   title: "CultPop — Log what you love, argue about it.",
   description: "Cult (niche obsession) × Pop (mainstream). The cultural logbook for movies, TV, music, games, and books.",
   manifest: "/manifest.json",
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "CultPop — Log what you love, argue about it.",
     description: "The cultural logbook for movies, TV, music, games, and books.",
-    url: "https://cultpop.com",
+    url: "https://cultpop.me",
     siteName: "CultPop",
     images: [
       {

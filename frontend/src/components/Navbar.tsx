@@ -11,6 +11,7 @@ import {
   Settings,
   User as UserIcon,
   LogOut,
+  Mail,
 } from 'lucide-react';
 import { useTheme } from '@/components/ThemeProvider';
 import { isCategoryEnabled } from '@/config/features';
@@ -21,6 +22,7 @@ export function Navbar() {
   const { resolvedTheme } = useTheme();
   const [user, setUser] = useState<{ username: string; avatar: string; role?: string } | null>(null);
   const [showUserMenu, setShowUserMenu] = useState(false);
+  const [unreadMessages, setUnreadMessages] = useState(0);
 
   useEffect(() => {
     try {
@@ -48,6 +50,29 @@ export function Navbar() {
       window.removeEventListener('open-login-modal', handleOpenModal);
     };
   }, [router]);
+
+  useEffect(() => {
+    if (!user) {
+      setUnreadMessages(0);
+      return;
+    }
+    let cancelled = false;
+    const fetchUnread = async () => {
+      try {
+        const res = await fetch('/api/messages');
+        if (res.ok && !cancelled) {
+          const data = await res.json();
+          setUnreadMessages(Number(data.unreadTotal || 0));
+        }
+      } catch {}
+    };
+    fetchUnread();
+    const timer = setInterval(fetchUnread, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [user]);
 
   if (pathname === '/auth' || pathname === '/login' || pathname === '/signup') {
     return null;
@@ -166,6 +191,26 @@ export function Navbar() {
               }`}
             >
               <Search size={18} strokeWidth={1.5} />
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.98 }}
+              transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              onClick={() => router.push('/inbox')}
+              aria-label="Inbox messages"
+              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors duration-150 cursor-pointer ${
+                pathname.startsWith('/inbox')
+                  ? 'text-[var(--accent)] bg-[var(--surface-elevated)] border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)]'
+              }`}
+            >
+              <Mail size={18} strokeWidth={1.5} />
+              {unreadMessages > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-[10px] font-semibold flex items-center justify-center tabular-nums">
+                  {unreadMessages > 9 ? '9+' : unreadMessages}
+                </span>
+              )}
             </motion.button>
 
             {user ? (

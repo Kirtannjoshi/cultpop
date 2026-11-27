@@ -33,6 +33,31 @@ const UserSchema = new mongoose.Schema({
     type: Boolean,
     default: false
   },
+  lastActiveAt: {
+    type: Date,
+    default: Date.now
+  },
+  displayName: {
+    type: String,
+    default: ''
+  },
+  bio: {
+    type: String,
+    default: ''
+  },
+  privacy: {
+    isPublicProfile: { type: Boolean, default: true },
+    showActivity: { type: Boolean, default: true },
+    showWatchlist: { type: Boolean, default: true },
+    allowMessages: { type: Boolean, default: true }
+  },
+  notifications: {
+    likes: { type: Boolean, default: true },
+    followers: { type: Boolean, default: true },
+    messages: { type: Boolean, default: true },
+    friendRequests: { type: Boolean, default: true },
+    announcements: { type: Boolean, default: true }
+  },
   // Genre affinity map: { "28": 12, "878": 8 } = watched 12 Action, 8 Sci-Fi movies
   genreAffinities: {
     type: Map,
