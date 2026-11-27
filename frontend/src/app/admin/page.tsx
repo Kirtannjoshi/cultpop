@@ -111,8 +111,22 @@ export default function AdminPage() {
   }, []);
 
   useEffect(() => {
-    // Check local session storage for vault unlock
-    if (typeof window !== 'undefined' && sessionStorage.getItem('cultpop_vault_unlocked') === 'true') {
+    // Auto-unlock for signed-in admins, or check sessionStorage vault unlock
+    let isAdminUser = false;
+    try {
+      const saved = localStorage.getItem('cultpop_user');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.role === 'admin' || parsed?.email?.toLowerCase() === 'kirtanjoshi2004@gmail.com') {
+          isAdminUser = true;
+        }
+      }
+    } catch {}
+
+    if (
+      isAdminUser ||
+      (typeof window !== 'undefined' && sessionStorage.getItem('cultpop_vault_unlocked') === 'true')
+    ) {
       setVaultUnlocked(true);
     }
     loadSystemStatus();
@@ -194,15 +208,15 @@ export default function AdminPage() {
   // Locked Vault Screen
   if (!vaultUnlocked) {
     return (
-      <div className="min-h-[70vh] flex items-center justify-center p-4">
-        <div className="max-w-md w-full p-8 rounded-3xl bg-neutral-950/80 border border-white/10 shadow-2xl backdrop-blur-xl text-center space-y-6">
-          <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center mx-auto text-amber-400">
+      <div className="min-h-[70vh] flex items-center justify-center p-4 bg-[var(--background)]">
+        <div className="max-w-md w-full p-8 rounded-3xl bg-[var(--surface)] border border-[var(--border)] shadow-xl text-center space-y-6">
+          <div className="w-16 h-16 rounded-2xl bg-[var(--accent-soft)] border border-[var(--accent)]/30 flex items-center justify-center mx-auto text-[var(--accent)]">
             <Lock className="w-8 h-8" />
           </div>
 
           <div className="space-y-2">
-            <h1 className="text-2xl font-bold tracking-tight text-white">Operations Vault</h1>
-            <p className="text-xs text-neutral-400">
+            <h1 className="text-2xl font-medium font-display tracking-tight text-[var(--text-primary)]">Operations Vault</h1>
+            <p className="text-xs text-[var(--text-secondary)]">
               Access to cron triggers, database synchronization, and system diagnostics requires an administrative passkey.
             </p>
           </div>
@@ -214,10 +228,10 @@ export default function AdminPage() {
                 value={passkeyInput}
                 onChange={(e) => setPasskeyInput(e.target.value)}
                 placeholder="Enter Administrator Key..."
-                className="w-full bg-neutral-900 border border-white/10 focus:border-[#E5A93C] rounded-xl px-4 py-3 text-sm text-white placeholder-neutral-500 outline-none transition"
+                className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl px-4 py-3 text-sm text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition"
                 autoFocus
               />
-              <Key className="w-4 h-4 text-neutral-500 absolute right-4 top-3.5" />
+              <Key className="w-4 h-4 text-[var(--text-muted)] absolute right-4 top-3.5" />
             </div>
 
             {unlockError && (

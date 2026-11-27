@@ -222,11 +222,13 @@ export function HomeClientLayout({
   const [feedGenreFilter, setFeedGenreFilter] = useState<string>('All');
   const [visibleFeedCount, setVisibleFeedCount] = useState<number>(12);
   const [isLoadingMore, setIsLoadingMore] = useState<boolean>(false);
+  const loadingMoreRef = useRef<boolean>(false);
+  const fetchedPagesRef = useRef<Set<number>>(new Set([1]));
   const catalogSentinelRef = useRef<HTMLDivElement | null>(null);
 
-  const markImageFailed = (key: string) => {
-    setFailedImages((prev) => ({ ...prev, [key]: true }));
-  };
+  const markImageFailed = useCallback((key: string) => {
+    setFailedImages((prev) => (prev[key] ? prev : { ...prev, [key]: true }));
+  }, []);
 
   // Consolidate all movie pools for discovery catalog
   const allDiscoverPool: CuratedMovie[] = Array.from(
@@ -253,15 +255,18 @@ export function HomeClientLayout({
   const hasMoreDiscover = hasMoreLocal || hasMoreRemoteCatalog;
 
   const handleLoadMore = useCallback(async () => {
-    if (isLoadingMore) return;
+    if (loadingMoreRef.current) return;
     if (visibleFeedCount + 12 <= filteredDiscoverPool.length) {
       setVisibleFeedCount((prev) => prev + 12);
       return;
     }
-    if (!hasMoreRemoteCatalog) {
+    if (!hasMoreRemoteCatalog || catalogPage > 10 || fetchedPagesRef.current.has(catalogPage)) {
       setVisibleFeedCount(filteredDiscoverPool.length);
+      if (catalogPage > 10) setHasMoreRemoteCatalog(false);
       return;
     }
+    loadingMoreRef.current = true;
+    fetchedPagesRef.current.add(catalogPage);
     setIsLoadingMore(true);
     try {
       const res = await fetch(`/api/movies/trending?page=${catalogPage}`);
@@ -272,12 +277,18 @@ export function HomeClientLayout({
           .filter((m: any) => m.poster_path)
           .map((m: any) => mapTmdbToCurated(m, 'recommended'));
         if (mapped.length > 0) {
+          let addedCount = 0;
           setExtraCatalogMovies((prev) => {
             const seen = new Set(prev.map((x) => x.id));
-            return [...prev, ...mapped.filter((x: CuratedMovie) => !seen.has(x.id))];
+            const unique = mapped.filter((x: CuratedMovie) => !seen.has(x.id));
+            addedCount = unique.length;
+            return [...prev, ...unique];
           });
           setCatalogPage((p) => p + 1);
           setVisibleFeedCount((prev) => prev + 12);
+          if (addedCount === 0 && results.length === 0) {
+            setHasMoreRemoteCatalog(false);
+          }
         } else {
           setHasMoreRemoteCatalog(false);
         }
@@ -287,9 +298,10 @@ export function HomeClientLayout({
     } catch {
       setHasMoreRemoteCatalog(false);
     } finally {
+      loadingMoreRef.current = false;
       setIsLoadingMore(false);
     }
-  }, [isLoadingMore, visibleFeedCount, filteredDiscoverPool.length, hasMoreRemoteCatalog, catalogPage]);
+  }, [visibleFeedCount, filteredDiscoverPool.length, hasMoreRemoteCatalog, catalogPage]);
 
   useEffect(() => {
     const sentinel = catalogSentinelRef.current;
@@ -619,9 +631,9 @@ export function HomeClientLayout({
                 </div>
               </div>
 
-              {/* Right Column: Hero Poster Frame (Desktop) */}
-              <div className="hidden lg:flex lg:col-span-5 justify-end">
-                <div className="relative aspect-[2/3] w-64 rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface)]">
+              {/* Right Column: Hero Poster Frame (Responsive Mobile + Desktop) */}
+              <div className="flex lg:col-span-5 justify-start lg:justify-end">
+                <div className="relative aspect-[2/3] w-36 sm:w-44 lg:w-64 rounded-[14px] lg:rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-md">
                   {heroPoster && !failedImages[heroMovie.id] ? (
                     <Image
                       src={heroPoster}

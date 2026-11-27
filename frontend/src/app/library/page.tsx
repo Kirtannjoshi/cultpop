@@ -30,6 +30,11 @@ import toast from 'react-hot-toast';
 import { API_URL } from '@/lib/config';
 import { MediaType } from '@/types/media';
 import { trackingService, UnifiedCollection } from '@/lib/services/trackingService';
+import {
+  isBackendToken,
+  getGuestWatchlist,
+  getGuestDiary,
+} from '@/lib/services/guestMediaService';
 import { QuickLogModal } from '@/components/QuickLogModal';
 
 interface MovieItem {
@@ -166,7 +171,7 @@ export default function LibraryPage() {
       let fetchedWatchlist: MovieItem[] = [];
       let fetchedDiary: DiaryEntry[] = [];
 
-      if (token) {
+      if (isBackendToken(token)) {
         const [wlRes, dyRes] = await Promise.all([
           fetch(`${API_URL}/api/watchlist?listType=watchlist`, {
             headers: { Authorization: `Bearer ${token}` },
@@ -196,6 +201,32 @@ export default function LibraryPage() {
       fetchedDiary.forEach((d) => {
         if (d.movieId && !uniqueDy.has(d.movieId)) {
           uniqueDy.set(d.movieId, d);
+        }
+      });
+
+      // Merge guestMediaService (local guest watchlist & diary)
+      getGuestWatchlist().forEach((g) => {
+        if (g.movieId && !uniqueWl.has(g.movieId)) {
+          uniqueWl.set(g.movieId, {
+            movieId: g.movieId,
+            title: g.title,
+            poster_path: g.poster_path || undefined,
+            vote_average: g.vote_average,
+            release_date: g.release_date,
+          });
+        }
+      });
+      getGuestDiary().forEach((g) => {
+        if (g.movieId && !uniqueDy.has(g.movieId)) {
+          uniqueDy.set(g.movieId, {
+            _id: `guest-${g.movieId}`,
+            movieId: g.movieId,
+            title: g.title,
+            poster_path: g.poster_path || undefined,
+            userRating: g.userRating,
+            reviewContent: g.reviewContent,
+            watchedAt: g.watchedAt || new Date().toISOString(),
+          });
         }
       });
 

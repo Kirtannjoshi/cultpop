@@ -294,7 +294,7 @@ export async function getTrendingMoviesLive(): Promise<CuratedMovie[]> {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1800);
+    const timeout = setTimeout(() => controller.abort(), 4500);
 
     const res = await fetch(
       `https://api.themoviedb.org/3/trending/movie/week?${query.toString()}`,
@@ -345,7 +345,7 @@ export async function getNowPlayingMoviesLive(): Promise<CuratedMovie[]> {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1800);
+    const timeout = setTimeout(() => controller.abort(), 4500);
 
     const res = await fetch(
       `https://api.themoviedb.org/3/movie/now_playing?${query.toString()}`,
@@ -397,7 +397,7 @@ export async function getRecommendedMoviesLive(): Promise<CuratedMovie[]> {
     }
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 1800);
+    const timeout = setTimeout(() => controller.abort(), 4500);
 
     const res = await fetch(
       `https://api.themoviedb.org/3/movie/top_rated?${query.toString()}`,

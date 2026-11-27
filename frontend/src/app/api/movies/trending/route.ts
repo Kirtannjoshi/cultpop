@@ -8,29 +8,32 @@ export const dynamic = 'force-dynamic';
 
 export async function GET(request: NextRequest) {
   try {
-    // 1. Try backend server first
+    const rawPage = Number(request.nextUrl.searchParams.get('page') || '1');
+    const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+
+    // 1. Try backend server first (only for page 1 unless backend supports ?page=)
     try {
-      const res = await fetch(`${API_BASE_URL}/api/movies/trending`, {
+      const res = await fetch(`${API_BASE_URL}/api/movies/trending?page=${page}`, {
         headers: { Accept: 'application/json' },
         next: { revalidate: 1800 },
       });
       if (res.ok) {
         const data = await res.json();
-        if (Array.isArray(data.results) && data.results.length > 0) {
+        if (Array.isArray(data.results) && data.results.length > 0 && (page === 1 || data.page === page)) {
           return NextResponse.json(data);
         }
       }
     } catch {}
 
-    // 2. Direct TMDB fallback
+    // 2. Direct TMDB fallback (supports pagination)
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (TMDB_TOKEN) {
       headers['Authorization'] = `Bearer ${TMDB_TOKEN}`;
     }
 
     const tmdbUrl = TMDB_TOKEN
-      ? `https://api.themoviedb.org/3/trending/movie/week`
-      : `https://api.themoviedb.org/3/trending/movie/week?api_key=${TMDB_API_KEY}`;
+      ? `https://api.themoviedb.org/3/trending/movie/week?page=${page}`
+      : `https://api.themoviedb.org/3/trending/movie/week?api_key=${TMDB_API_KEY}&page=${page}`;
 
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3500);

@@ -14,6 +14,20 @@ import SpotifyArtistCard from './SpotifyArtistCard';
 import { FranchiseEcosystem } from './FranchiseEcosystem';
 import { API_URL } from '../lib/config';
 import { getSafePosterUrl, getSafeBackdropUrl } from '@/lib/utils/movieImage';
+import { BackButton } from '@/components/BackButton';
+import {
+  isBackendToken,
+  isInGuestWatchlist,
+  toggleGuestWatchlist,
+  isInGuestLikes,
+  toggleGuestLike,
+  getGuestDiaryEntry,
+  saveGuestDiaryEntry,
+  removeGuestDiaryEntry,
+  getGuestCollections,
+  createGuestCollection,
+  addMovieToGuestCollection,
+} from '@/lib/services/guestMediaService';
 import {
   getLocalFollowedArtists,
   syncFollowedArtistsFromBackend,
@@ -432,7 +446,10 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   useEffect(() => {
     async function checkWatchlist() {
       const token = localStorage.getItem('cultpop_token');
-      if (!token) return;
+      if (!isBackendToken(token)) {
+        setIsWatchlisted(isInGuestWatchlist(movie.id));
+        return;
+      }
       try {
         const res = await fetch(`${API_URL}/api/watchlist/check/${movie.id}?listType=watchlist`, {
           headers: { 'Authorization': `Bearer ${token}` }
@@ -440,14 +457,19 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         if (res.ok) {
           const data = await res.json();
           setIsWatchlisted(data.isWatchlisted);
+        } else {
+          setIsWatchlisted(isInGuestWatchlist(movie.id));
         }
-      } catch (err) {
-        console.error('Failed to check watchlist status:', err);
+      } catch {
+        setIsWatchlisted(isInGuestWatchlist(movie.id));
       }
     }
     async function checkLiked() {
       const token = localStorage.getItem('cultpop_token');
-      if (!token) return;
+      if (!isBackendToken(token)) {
+        setIsLiked(isInGuestLikes(movie.id));
+        return;
+      }
       try {
         const res = await fetch(`${API_URL}/api/watchlist/check/${movie.id}?listType=likes`, {
           headers: { 'Authorization': `Bearer ${token}` }
@@ -455,14 +477,19 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         if (res.ok) {
           const data = await res.json();
           setIsLiked(data.isWatchlisted);
+        } else {
+          setIsLiked(isInGuestLikes(movie.id));
         }
-      } catch (err) {
-        console.error('Failed to check liked status:', err);
+      } catch {
+        setIsLiked(isInGuestLikes(movie.id));
       }
     }
     async function fetchCollections() {
       const token = localStorage.getItem('cultpop_token');
-      if (!token) return;
+      if (!isBackendToken(token)) {
+        setCollections(getGuestCollections());
+        return;
+      }
       try {
         const res = await fetch(`${API_URL}/api/collections`, {
           headers: { 'Authorization': `Bearer ${token}` }
@@ -470,8 +497,12 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         if (res.ok) {
           const data = await res.json();
           setCollections(data);
+        } else {
+          setCollections(getGuestCollections());
         }
-      } catch {}
+      } catch {
+        setCollections(getGuestCollections());
+      }
     }
     async function fetchCredits() {
       try {
@@ -510,7 +541,16 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
     }
     async function checkWatched() {
       const token = localStorage.getItem('cultpop_token');
-      if (!token) return;
+      if (!isBackendToken(token)) {
+        const guestEntry = getGuestDiaryEntry(movie.id);
+        if (guestEntry) {
+          setIsWatched(true);
+          setDiaryEntry(guestEntry);
+          setLogRating(guestEntry.userRating || 0);
+          setLogThoughts(guestEntry.reviewContent || '');
+        }
+        return;
+      }
       try {
         const res = await fetch(`${API_URL}/api/diary/check/${movie.id}`, {
           headers: { 'Authorization': `Bearer ${token}` }
@@ -526,8 +566,14 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             setDiaryEntry(null);
           }
         }
-      } catch (err) {
-        console.error('Failed to check watched status:', err);
+      } catch {
+        const guestEntry = getGuestDiaryEntry(movie.id);
+        if (guestEntry) {
+          setIsWatched(true);
+          setDiaryEntry(guestEntry);
+          setLogRating(guestEntry.userRating || 0);
+          setLogThoughts(guestEntry.reviewContent || '');
+        }
       }
     }
     checkWatchlist();
@@ -579,8 +625,27 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   const handleSaveLog = async () => {
     const token = localStorage.getItem('cultpop_token');
-    if (!token) return;
     setWatchedLoading(true);
+    const payload = {
+      movieId: movie.id,
+      title: movie.title,
+      poster_path: movie.poster_path,
+      vote_average: movie.vote_average,
+      release_date: movie.release_date,
+      genres: movie.genres || [],
+      userRating: logRating > 0 ? logRating : undefined,
+      reviewContent: logThoughts.trim() || undefined,
+      isTv,
+    };
+    if (!isBackendToken(token)) {
+      const saved = saveGuestDiaryEntry(payload);
+      setIsWatched(true);
+      setDiaryEntry(saved);
+      setShowLogModal(false);
+      setWatchedLoading(false);
+      toast.success('Logged to your diary!');
+      return;
+    }
     try {
       const res = await fetch(`${API_URL}/api/diary`, {
         method: 'POST',
@@ -588,28 +653,28 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({
-          movieId: movie.id,
-          title: movie.title,
-          poster_path: movie.poster_path,
-          vote_average: movie.vote_average,
-          release_date: movie.release_date,
-          genres: movie.genres || [],
-          userRating: logRating > 0 ? logRating : undefined,
-          reviewContent: logThoughts.trim() || undefined
-        })
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         const data = await res.json();
         setIsWatched(true);
         setDiaryEntry(data.item);
         setShowLogModal(false);
-        toast.success(data.updated ? 'Log entry updated!' : 'Logged to diary!', { style: { background: '#18181b', color: '#fff' } });
+        toast.success(data.updated ? 'Log entry updated!' : 'Logged to diary!');
+      } else {
+        const saved = saveGuestDiaryEntry(payload);
+        setIsWatched(true);
+        setDiaryEntry(saved);
+        setShowLogModal(false);
+        toast.success('Saved to local diary!');
       }
       window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.error('Failed to save log entry:', err);
-      toast.error('Failed to save log entry');
+    } catch {
+      const saved = saveGuestDiaryEntry(payload);
+      setIsWatched(true);
+      setDiaryEntry(saved);
+      setShowLogModal(false);
+      toast.success('Saved to local diary!');
     } finally {
       setWatchedLoading(false);
     }
@@ -617,9 +682,18 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   const handleRemoveLog = async () => {
     const token = localStorage.getItem('cultpop_token');
-    if (!token) return;
     if (!confirm('Are you sure you want to remove this log entry?')) return;
     setWatchedLoading(true);
+    if (!isBackendToken(token)) {
+      removeGuestDiaryEntry(movie.id);
+      setIsWatched(false);
+      setDiaryEntry(null);
+      setLogRating(0);
+      setLogThoughts('');
+      setWatchedLoading(false);
+      toast.success('Removed log entry');
+      return;
+    }
     try {
       const res = await fetch(`${API_URL}/api/diary/${movie.id}`, {
         method: 'DELETE',
@@ -630,23 +704,22 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         setDiaryEntry(null);
         setLogRating(0);
         setLogThoughts('');
-        toast.success('Removed log entry', { style: { background: '#18181b', color: '#fff' } });
+        toast.success('Removed log entry');
       }
       window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.error('Failed to delete log entry:', err);
-      toast.error('Failed to remove log entry');
+    } catch {
+      removeGuestDiaryEntry(movie.id);
+      setIsWatched(false);
+      setDiaryEntry(null);
+      setLogRating(0);
+      setLogThoughts('');
+      toast.success('Removed log entry');
     } finally {
       setWatchedLoading(false);
     }
   };
 
   const handleWatchedToggle = async () => {
-    const token = localStorage.getItem('cultpop_token');
-    if (!token) {
-      window.dispatchEvent(new CustomEvent('open-login-modal'));
-      return;
-    }
     if (isWatched) {
       handleRemoveLog();
     } else {
@@ -656,12 +729,26 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   const handleInlineRate = async (star: number) => {
     const token = localStorage.getItem('cultpop_token');
-    if (!token) {
-      window.dispatchEvent(new CustomEvent('open-login-modal'));
-      return;
-    }
     const nextRating = logRating === star ? 0 : star;
     setLogRating(nextRating);
+    const payload = {
+      movieId: movie.id,
+      title: movie.title,
+      poster_path: movie.poster_path,
+      vote_average: movie.vote_average,
+      release_date: movie.release_date,
+      genres: movie.genres || [],
+      userRating: nextRating > 0 ? nextRating : undefined,
+      reviewContent: logThoughts.trim() || undefined,
+      isTv,
+    };
+    if (!isBackendToken(token)) {
+      const saved = saveGuestDiaryEntry(payload);
+      setIsWatched(true);
+      setDiaryEntry(saved);
+      toast.success(nextRating > 0 ? `Rated ${nextRating}★` : 'Rating cleared');
+      return;
+    }
     try {
       const res = await fetch(`${API_URL}/api/diary`, {
         method: 'POST',
@@ -669,39 +756,42 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
-        body: JSON.stringify({
-          movieId: movie.id,
-          title: movie.title,
-          poster_path: movie.poster_path,
-          vote_average: movie.vote_average,
-          release_date: movie.release_date,
-          genres: movie.genres || [],
-          userRating: nextRating > 0 ? nextRating : undefined,
-          reviewContent: logThoughts.trim() || undefined
-        })
+        body: JSON.stringify(payload)
       });
       if (res.ok) {
         const data = await res.json();
         setIsWatched(true);
         setDiaryEntry(data.item);
-        toast.success(nextRating > 0 ? `Rated ${nextRating}★` : 'Rating cleared', {
-          style: { background: '#18181b', color: '#fff' }
-        });
+        toast.success(nextRating > 0 ? `Rated ${nextRating}★` : 'Rating cleared');
+      } else {
+        const saved = saveGuestDiaryEntry(payload);
+        setIsWatched(true);
+        setDiaryEntry(saved);
+        toast.success(nextRating > 0 ? `Rated ${nextRating}★` : 'Rating cleared');
       }
       window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.error('Failed to rate:', err);
-      toast.error('Failed to save rating');
+    } catch {
+      const saved = saveGuestDiaryEntry(payload);
+      setIsWatched(true);
+      setDiaryEntry(saved);
+      toast.success(nextRating > 0 ? `Rated ${nextRating}★` : 'Rating cleared');
     }
   };
-
-
-
 
   const handleAddToCollection = async (colId: string) => {
     if (!colId) return;
     const token = localStorage.getItem('cultpop_token');
-    if (!token) return;
+    if (!isBackendToken(token) || colId.startsWith('local-')) {
+      const updated = addMovieToGuestCollection(colId, {
+        movieId: movie.id,
+        title: movie.title,
+        poster_path: movie.poster_path,
+      });
+      setCollections(updated);
+      toast.success('Added to collection!');
+      setSelectedColId('');
+      return;
+    }
     try {
       const res = await fetch(`${API_URL}/api/collections/${colId}/movies`, {
         method: 'POST',
@@ -716,21 +806,32 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         })
       });
       if (res.ok) {
-        toast.success('Added to collection!', { style: { background: '#18181b', color: '#fff' } });
+        toast.success('Added to collection!');
         setSelectedColId('');
       } else {
         const d = await res.json();
-        toast.error(d.error || 'Failed to add to collection', { style: { background: '#18181b', color: '#fff' } });
+        toast.error(d.error || 'Failed to add to collection');
       }
     } catch {
-      toast.error('Error adding to collection', { style: { background: '#18181b', color: '#fff' } });
+      toast.error('Error adding to collection');
     }
   };
 
   const handleCreateInlineCollection = async () => {
     if (!newCollectionName.trim()) return;
     const token = localStorage.getItem('cultpop_token');
-    if (!token) return;
+    if (!isBackendToken(token)) {
+      const created = createGuestCollection(newCollectionName.trim());
+      const updated = addMovieToGuestCollection(created._id, {
+        movieId: movie.id,
+        title: movie.title,
+        poster_path: movie.poster_path,
+      });
+      setCollections(updated);
+      setNewCollectionName('');
+      toast.success(`Added to "${created.name}"`);
+      return;
+    }
     try {
       const res = await fetch(`${API_URL}/api/collections`, {
         method: 'POST',
@@ -744,21 +845,29 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         const newCol = await res.json();
         setCollections(prev => [...prev, newCol]);
         setNewCollectionName('');
-        // Instantly add this movie to the newly created collection!
         handleAddToCollection(newCol._id);
       } else {
-        toast.error('Failed to create collection', { style: { background: '#18181b', color: '#fff' } });
+        toast.error('Failed to create collection');
       }
-    } catch (err) {
-      console.error('Failed to create inline collection:', err);
-      toast.error('Error creating collection', { style: { background: '#18181b', color: '#fff' } });
+    } catch {
+      toast.error('Error creating collection');
     }
   };
 
   const handleWatchlistToggle = async () => {
     const token = localStorage.getItem('cultpop_token');
-    if (!token) {
-      window.dispatchEvent(new CustomEvent('open-login-modal'));
+    const payload = {
+      movieId: movie.id,
+      title: movie.title,
+      poster_path: movie.poster_path,
+      vote_average: movie.vote_average,
+      release_date: movie.release_date,
+      isTv,
+    };
+    if (!isBackendToken(token)) {
+      const next = toggleGuestWatchlist(payload);
+      setIsWatchlisted(next);
+      toast.success(next ? 'Saved to Watchlist' : 'Removed from Watchlist');
       return;
     }
     setWatchlistLoading(true);
@@ -770,6 +879,10 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
         });
         if (res.ok) {
           setIsWatchlisted(false);
+          toast.success('Removed from Watchlist');
+        } else {
+          const next = toggleGuestWatchlist(payload);
+          setIsWatchlisted(next);
         }
       } else {
         const res = await fetch(`${API_URL}/api/watchlist`, {
@@ -778,22 +891,22 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
           },
-          body: JSON.stringify({
-            movieId: movie.id,
-            title: movie.title,
-            poster_path: movie.poster_path,
-            vote_average: movie.vote_average,
-            release_date: movie.release_date,
-            listType: 'watchlist'
-          })
+          body: JSON.stringify({ ...payload, listType: 'watchlist' })
         });
         if (res.ok) {
           setIsWatchlisted(true);
+          toast.success('Saved to Watchlist');
+        } else {
+          const next = toggleGuestWatchlist(payload);
+          setIsWatchlisted(next);
+          toast.success('Saved to Watchlist');
         }
       }
       window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.error('Failed to toggle watchlist:', err);
+    } catch {
+      const next = toggleGuestWatchlist(payload);
+      setIsWatchlisted(next);
+      toast.success(next ? 'Saved to Watchlist' : 'Removed from Watchlist');
     } finally {
       setWatchlistLoading(false);
     }
@@ -801,8 +914,18 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   const handleLikeToggle = async () => {
     const token = localStorage.getItem('cultpop_token');
-    if (!token) {
-      window.dispatchEvent(new CustomEvent('open-login-modal'));
+    const payload = {
+      movieId: movie.id,
+      title: movie.title,
+      poster_path: movie.poster_path,
+      vote_average: movie.vote_average,
+      release_date: movie.release_date,
+      isTv,
+    };
+    if (!isBackendToken(token)) {
+      const next = toggleGuestLike(payload);
+      setIsLiked(next);
+      toast.success(next ? 'Liked!' : 'Removed like');
       return;
     }
     setLikeLoading(true);
@@ -822,22 +945,16 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             'Content-Type': 'application/json',
             'Authorization': `Bearer ${token}`
           },
-          body: JSON.stringify({
-            movieId: movie.id,
-            title: movie.title,
-            poster_path: movie.poster_path,
-            vote_average: movie.vote_average,
-            release_date: movie.release_date,
-            listType: 'likes'
-          })
+          body: JSON.stringify({ ...payload, listType: 'likes' })
         });
         if (res.ok) {
           setIsLiked(true);
         }
       }
       window.dispatchEvent(new Event('storage'));
-    } catch (err) {
-      console.error('Failed to toggle like:', err);
+    } catch {
+      const next = toggleGuestLike(payload);
+      setIsLiked(next);
     } finally {
       setLikeLoading(false);
     }
@@ -850,22 +967,14 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] relative">
-      {/* Back button — fixed pill, top-left below navbar */}
-      <button
-        onClick={() => router.back()}
-        className="fixed top-[4.25rem] left-3 z-50 flex items-center gap-1.5 h-8 px-3 rounded-[8px] bg-[var(--surface)]/95 backdrop-blur-md border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--accent)] text-xs font-medium transition-colors duration-150 cursor-pointer"
-        aria-label="Go back"
-        title="Go back"
-        style={{ WebkitTapHighlightColor: 'transparent' }}
-      >
-        <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={1.75} viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-        </svg>
-        <span>Back</span>
-      </button>
-
       {/* Backdrop Header */}
-      <div className="relative w-full h-[32vh] min-h-[220px] max-h-[360px] sm:h-[40vh] md:h-[50vh] overflow-hidden bg-[var(--surface-deepest)]">
+      <div className="relative w-full h-[28vh] min-h-[200px] max-h-[360px] sm:h-[40vh] md:h-[48vh] overflow-hidden bg-[var(--surface-deepest)]">
+        {/* Clean Back navigation inside hero */}
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 relative z-30">
+          <div className="inline-flex items-center px-3 py-1.5 rounded-[8px] bg-[var(--surface)]/90 backdrop-blur-md border border-[var(--border)] shadow-sm">
+            <BackButton label="Back" />
+          </div>
+        </div>
         {getSafeBackdropUrl(movie.backdrop_path) ? (
           <div
             className="absolute inset-0 bg-cover bg-center opacity-35"
@@ -957,7 +1066,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
               )}
             </div>
 
-            {/* Actions: Primary row = Log, Rate (inline stars), Watchlist. More menu = Trailer, Like, Rewatch, Add to list */}
+            {/* Actions: Responsive clean action bar with Log, Rate, Watchlist, Trailer, Like, and More */}
             <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 my-4" role="group" aria-label="Movie actions">
               {/* Primary: Log */}
               <button
@@ -966,9 +1075,9 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 disabled={watchedLoading}
                 aria-label={isWatched ? 'Logged as watched. Click to manage diary entry.' : 'Log this movie as watched'}
                 title={isWatched ? 'Logged (Click to manage)' : 'Log movie'}
-                className={`h-9 px-3.5 font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer ${
+                className={`h-10 sm:h-9 px-3.5 font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer ${
                   isWatched
-                    ? 'bg-[var(--accent)] text-white border border-[var(--accent)] hover:bg-[var(--primary-hover)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border border-[var(--accent)] hover:opacity-90'
                     : 'bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)]'
                 }`}
               >
@@ -976,9 +1085,57 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 <span>{isWatched ? 'Logged' : 'Log'}</span>
               </button>
 
+              {/* Primary: Watchlist */}
+              <button
+                type="button"
+                onClick={handleWatchlistToggle}
+                disabled={watchlistLoading}
+                aria-label={isWatchlisted ? 'Remove from Watchlist' : 'Add to Watchlist'}
+                title={isWatchlisted ? 'In Watchlist (Click to remove)' : 'Add to Watchlist'}
+                className={`h-10 sm:h-9 px-3.5 font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer ${
+                  isWatchlisted
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border border-[var(--accent)] hover:opacity-90'
+                    : 'bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)]'
+                }`}
+              >
+                <Plus size={14} strokeWidth={1.5} className={`transition-transform duration-150 ${isWatchlisted ? 'rotate-45' : ''}`} />
+                <span>{isWatchlisted ? 'In watchlist' : 'Watchlist'}</span>
+              </button>
+
+              {/* Primary: Watch Trailer (directly accessible on mobile & desktop) */}
+              {trailerId && (
+                <button
+                  type="button"
+                  onClick={() => setShowTrailerModal(true)}
+                  aria-label="Watch Trailer"
+                  title="Watch official trailer"
+                  className="h-10 sm:h-9 px-3.5 bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)] hover:border-[var(--accent)] font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Play size={14} strokeWidth={1.5} className="fill-[var(--accent)] text-[var(--accent)]" />
+                  <span>Trailer</span>
+                </button>
+              )}
+
+              {/* Primary: Like */}
+              <button
+                type="button"
+                onClick={handleLikeToggle}
+                disabled={likeLoading}
+                aria-label={isLiked ? 'Unlike movie' : 'Like movie'}
+                title={isLiked ? 'Unlike movie' : 'Like movie'}
+                className={`h-10 sm:h-9 px-3 font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer border ${
+                  isLiked
+                    ? 'bg-[var(--accent-soft)] text-[var(--accent)] border-[var(--accent)]/40'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border)] hover:bg-[var(--surface-elevated)]'
+                }`}
+              >
+                <Heart size={14} strokeWidth={1.5} className={isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : ''} />
+                <span>{isLiked ? 'Liked' : 'Like'}</span>
+              </button>
+
               {/* Primary: Rate (inline stars) */}
               <div
-                className="flex items-center gap-1.5 h-9 px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px]"
+                className="flex items-center gap-1.5 h-10 sm:h-9 px-3 bg-[var(--surface)] border border-[var(--border)] rounded-[8px]"
                 role="group"
                 aria-label="Rate this movie"
               >
@@ -1019,24 +1176,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                 )}
               </div>
 
-              {/* Primary: Watchlist */}
-              <button
-                type="button"
-                onClick={handleWatchlistToggle}
-                disabled={watchlistLoading}
-                aria-label={isWatchlisted ? 'Remove from Watchlist' : 'Add to Watchlist'}
-                title={isWatchlisted ? 'In Watchlist (Click to remove)' : 'Add to Watchlist'}
-                className={`h-9 px-3.5 font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer ${
-                  isWatchlisted
-                    ? 'bg-[var(--accent)] text-white border border-[var(--accent)] hover:bg-[var(--primary-hover)]'
-                    : 'bg-[var(--surface)] text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)]'
-                }`}
-              >
-                <Plus size={14} strokeWidth={1.5} className={`transition-transform duration-150 ${isWatchlisted ? 'rotate-45' : ''}`} />
-                <span>{isWatchlisted ? 'In watchlist' : 'Watchlist'}</span>
-              </button>
-
-              {/* More Menu Dropdown */}
+              {/* More Menu Dropdown (Rewatch, Add to collection) */}
               <div className="relative" ref={moreMenuRef}>
                 <button
                   type="button"
@@ -1044,7 +1184,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                   aria-label="More actions"
                   title="More actions"
                   aria-expanded={showMoreMenu}
-                  className="h-9 px-3 bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)] font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer"
+                  className="h-10 sm:h-9 px-3 bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-[var(--border)] hover:bg-[var(--surface-elevated)] font-medium text-xs rounded-[8px] transition-colors duration-150 flex items-center gap-1.5 cursor-pointer"
                 >
                   <MoreHorizontal size={16} strokeWidth={1.5} />
                   <span className="hidden sm:inline">More</span>
@@ -1052,37 +1192,6 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
                 {showMoreMenu && (
                   <div className="absolute right-0 sm:left-0 sm:right-auto top-full mt-2 w-52 bg-[var(--surface)] border border-[var(--border)] rounded-[12px] p-1.5 shadow-lg z-40 animate-fadeIn space-y-1">
-                    {trailerId && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setShowMoreMenu(false);
-                          setShowTrailerModal(true);
-                        }}
-                        aria-label="Watch Trailer"
-                        title="Watch official trailer"
-                        className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] rounded-[8px] transition-colors duration-150 flex items-center gap-2 cursor-pointer"
-                      >
-                        <Play size={14} strokeWidth={1.5} className="fill-[var(--accent)] text-[var(--accent)]" />
-                        <span>Watch trailer</span>
-                      </button>
-                    )}
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowMoreMenu(false);
-                        handleLikeToggle();
-                      }}
-                      disabled={likeLoading}
-                      aria-label={isLiked ? 'Unlike movie' : 'Like movie'}
-                      title={isLiked ? 'Unlike movie' : 'Like movie'}
-                      className="w-full text-left px-3 py-2 text-xs font-medium text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] rounded-[8px] transition-colors duration-150 flex items-center gap-2 cursor-pointer"
-                    >
-                      <Heart size={14} strokeWidth={1.5} className={isLiked ? 'fill-[var(--accent)] text-[var(--accent)]' : 'text-[var(--text-muted)]'} />
-                      <span>{isLiked ? 'Liked' : 'Like'}</span>
-                    </button>
-
                     {isWatched && (
                       <button
                         type="button"

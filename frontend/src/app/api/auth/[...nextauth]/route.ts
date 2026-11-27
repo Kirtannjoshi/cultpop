@@ -125,6 +125,27 @@ const authOptions: AuthOptions = {
       }
       return session;
     },
+
+    async redirect({ url, baseUrl }) {
+      // Keep sign-in / sign-out redirects on the active domain (e.g. cultpop.me instead of *.vercel.app)
+      if (url.startsWith('/')) {
+        return `${baseUrl}${url}`;
+      }
+      try {
+        const parsed = new URL(url);
+        const allowedHosts = new Set([
+          'cultpop.me',
+          'www.cultpop.me',
+          'cultpop.vercel.app',
+          'localhost',
+          '127.0.0.1',
+        ]);
+        if (allowedHosts.has(parsed.hostname) || parsed.origin === baseUrl) {
+          return url;
+        }
+      } catch {}
+      return baseUrl;
+    },
   },
 
   pages: {

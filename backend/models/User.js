@@ -51,6 +51,14 @@ const UserSchema = new mongoose.Schema({
       }
     ],
     default: []
+  },
+  following: {
+    type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    default: []
+  },
+  followers: {
+    type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'User' }],
+    default: []
   }
 });
 

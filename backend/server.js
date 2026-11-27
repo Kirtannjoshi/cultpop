@@ -1338,6 +1338,135 @@ app.delete('/api/user/follow-artist/:artistId', auth, async (req, res) => {
   }
 });
 
+// ─── Friends / Followers / Following & Activity Routes ───────────────────────
+
+// Search users by username to add as friends
+app.get('/api/users/search', auth, async (req, res) => {
+  try {
+    const q = String(req.query.q || '').trim();
+    const filter = q
+      ? { username: { $regex: q, $options: 'i' }, _id: { $ne: req.user.id } }
+      : { _id: { $ne: req.user.id } };
+    const users = await User.find(filter)
+      .select('_id username avatar role followers following createdAt')
+      .limit(20)
+      .lean();
+    res.json({ users });
+  } catch (error) {
+    console.error('Error searching users:', error.message);
+    res.status(500).json({ error: 'Failed to search users' });
+  }
+});
+
+// Get current user's following & followers lists
+app.get('/api/users/friends', auth, async (req, res) => {
+  try {
+    const user = await User.findById(req.user.id)
+      .populate('following', '_id username avatar role')
+      .populate('followers', '_id username avatar role')
+      .lean();
+    if (!user) return res.status(404).json({ error: 'User not found' });
+    res.json({
+      following: user.following || [],
+      followers: user.followers || [],
+    });
+  } catch (error) {
+    console.error('Error fetching friends:', error.message);
+    res.status(500).json({ error: 'Failed to fetch friends' });
+  }
+});
+
+// Follow or unfollow another user
+app.post('/api/users/:id/follow', auth, async (req, res) => {
+  const targetId = req.params.id;
+  if (String(targetId) === String(req.user.id)) {
+    return res.status(400).json({ error: 'You cannot follow yourself' });
+  }
+  try {
+    const [me, target] = await Promise.all([
+      User.findById(req.user.id),
+      User.findById(targetId),
+    ]);
+    if (!me || !target) {
+      return res.status(404).json({ error: 'User not found' });
+    }
+    const alreadyFollowing = (me.following || []).some((id) => String(id) === String(targetId));
+    if (alreadyFollowing) {
+      me.following = (me.following || []).filter((id) => String(id) !== String(targetId));
+      target.followers = (target.followers || []).filter((id) => String(id) !== String(req.user.id));
+    } else {
+      me.following = [...(me.following || []), target._id];
+      target.followers = [...(target.followers || []), me._id];
+    }
+    await Promise.all([me.save(), target.save()]);
+    res.json({
+      following: !alreadyFollowing,
+      followingCount: me.following.length,
+      followersCount: target.followers.length,
+    });
+  } catch (error) {
+    console.error('Error toggling follow:', error.message);
+    res.status(500).json({ error: 'Failed to toggle follow' });
+  }
+});
+
+// Get friends activity (watched/rated movies + newly created collections)
+app.get('/api/friends/activity', auth, async (req, res) => {
+  try {
+    const me = await User.findById(req.user.id).select('following').lean();
+    const followingIds = me?.following || [];
+    if (followingIds.length === 0) {
+      return res.json({ activity: [] });
+    }
+
+    const [recentDiary, recentCollections] = await Promise.all([
+      Diary.find({ userId: { $in: followingIds } })
+        .populate('userId', 'username avatar')
+        .sort({ watchedAt: -1 })
+        .limit(20)
+        .lean(),
+      Collection.find({ userId: { $in: followingIds } })
+        .populate('userId', 'username avatar')
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .lean(),
+    ]);
+
+    const diaryEvents = recentDiary.map((d) => ({
+      id: `diary-${d._id}`,
+      type: 'watched',
+      username: d.userId?.username || 'Friend',
+      avatar: d.userId?.avatar || '',
+      movieId: d.movieId,
+      title: d.title,
+      poster_path: d.poster_path,
+      rating: d.userRating,
+      review: d.reviewContent,
+      timestamp: d.watchedAt || d.createdAt,
+    }));
+
+    const collectionEvents = recentCollections.map((c) => ({
+      id: `col-${c._id}`,
+      type: 'collection',
+      username: c.userId?.username || 'Friend',
+      avatar: c.userId?.avatar || '',
+      collectionId: c._id,
+      collectionName: c.name,
+      movieCount: (c.movies || []).length,
+      timestamp: c.createdAt,
+    }));
+
+    const activity = [...diaryEvents, ...collectionEvents].sort(
+      (a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime()
+    );
+
+    res.json({ activity });
+  } catch (error) {
+    console.error('Error fetching friends activity:', error.message);
+    res.status(500).json({ error: 'Failed to fetch friends activity' });
+  }
+});
+
 const Review = require('./models/Review');
 
 // Get all reviews (for stats, public)

@@ -212,7 +212,8 @@ function LoginForm() {
 
   const handleGoogleSignIn = () => {
     setLoadingGoogle(true);
-    signIn('google', { callbackUrl: '/profile' });
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    signIn('google', { callbackUrl: origin ? `${origin}/profile` : '/profile' });
   };
 
   const displayedError = authError || friendlyError;

@@ -88,6 +88,11 @@ export function Navbar() {
         ]
       : []),
     {
+      label: 'Library',
+      href: '/library',
+      isActive: pathname.startsWith('/library') || pathname.startsWith('/watchlist'),
+    },
+    {
       label: 'Tea',
       href: '/tea',
       isActive: pathname.startsWith('/tea') || pathname.startsWith('/feed'),
@@ -218,6 +223,14 @@ export function Navbar() {
                           <span>Profile & logbook</span>
                         </Link>
                         <Link
+                          href="/library"
+                          onClick={() => setShowUserMenu(false)}
+                          className="flex items-center gap-2.5 px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors duration-150"
+                        >
+                          <UserIcon size={16} strokeWidth={1.5} />
+                          <span>Library & collections</span>
+                        </Link>
+                        <Link
                           href="/settings"
                           onClick={() => setShowUserMenu(false)}
                           className="flex items-center gap-2.5 px-4 py-2 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors duration-150"
@@ -225,6 +238,16 @@ export function Navbar() {
                           <Settings size={16} strokeWidth={1.5} />
                           <span>Settings</span>
                         </Link>
+                        {user.role === 'admin' && (
+                          <Link
+                            href="/admin"
+                            onClick={() => setShowUserMenu(false)}
+                            className="flex items-center gap-2.5 px-4 py-2 text-xs text-[var(--accent)] hover:bg-[var(--surface-elevated)] transition-colors duration-150"
+                          >
+                            <Settings size={16} strokeWidth={1.5} />
+                            <span>Admin dashboard</span>
+                          </Link>
+                        )}
                       </div>
 
                       <div className="py-1">

@@ -67,24 +67,24 @@ export function SessionSync() {
       }
 
       // Fallback: populate client user from NextAuth session so UI never bounce-redirects
+      const fallbackUser = {
+        id: (session?.user as any)?.id || email || name,
+        username: (session?.user as any)?.username || name,
+        email: email || undefined,
+        role: (session?.user as any)?.role || 'user',
+        avatar: session?.user?.image || name.slice(0, 2).toUpperCase(),
+        authProvider: session?.provider || 'google',
+      };
       if (!existingUser) {
-        const fallbackUser = {
-          id: (session?.user as any)?.id || email || name,
-          username: (session?.user as any)?.username || name,
-          email: email || undefined,
-          role: (session?.user as any)?.role || 'user',
-          avatar: session?.user?.image || name.slice(0, 2).toUpperCase(),
-          authProvider: session?.provider || 'google',
-        };
         localStorage.setItem('cultpop_user', JSON.stringify(fallbackUser));
-        if (!existingToken) {
-          localStorage.setItem('cultpop_token', 'nextauth_session');
-        }
-        if (email) {
-          localStorage.setItem('cultpop_conn_google', email);
-        }
-        window.dispatchEvent(new Event('storage'));
       }
+      if (!existingToken) {
+        localStorage.setItem('cultpop_token', 'nextauth_session');
+      }
+      if (email) {
+        localStorage.setItem('cultpop_conn_google', email);
+      }
+      window.dispatchEvent(new Event('storage'));
     }
 
     syncWithBackend();
