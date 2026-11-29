@@ -69,7 +69,9 @@ export function GlobalFeed() {
   const [followers, setFollowers] = useState<FriendUser[]>([]);
   const [friendActivity, setFriendActivity] = useState<FriendActivityItem[]>([]);
   const [friendSearch, setFriendSearch] = useState('');
-  const [searchResults, setSearchResults] = useState<Array<FriendUser & { bio?: string; followersCount?: number }>>([]);
+  const [searchResults, setSearchResults] = useState<
+    Array<FriendUser & { bio?: string; followersCount?: number; tasteMatchPct?: number; sharedArtists?: string[] }>
+  >([]);
 
   const observerTarget = useRef<HTMLDivElement>(null);
 
@@ -92,18 +94,20 @@ export function GlobalFeed() {
     });
     fetchFriendsActivity().then(setFriendActivity);
 
-    // Load suggested registered users immediately for Find Friends
-    fetch('/api/messages?searchUsers=*')
+    // Load taste-matched registered users immediately for Social Discovery
+    fetch('/api/social/discover')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
-        if (d?.users) {
+        if (Array.isArray(d?.matches) && d.matches.length > 0) {
           setSearchResults(
-            d.users.map((u: any) => ({
+            d.matches.map((u: any) => ({
               _id: u.id,
               username: u.username,
               avatar: u.avatar,
               bio: u.bio,
               followersCount: u.followersCount || 0,
+              tasteMatchPct: u.tasteMatchPct,
+              sharedArtists: Array.isArray(u.sharedArtists) ? u.sharedArtists : [],
             }))
           );
         }
@@ -504,14 +508,25 @@ export function GlobalFeed() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <Link
-                            href={`/u/${encodeURIComponent(u.username)}`}
-                            className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] truncate block"
-                          >
-                            @{u.username}
-                          </Link>
+                          <div className="flex items-center gap-1.5">
+                            <Link
+                              href={`/u/${encodeURIComponent(u.username)}`}
+                              className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] truncate"
+                            >
+                              @{u.username}
+                            </Link>
+                            {u.tasteMatchPct && (
+                              <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-medium tabular-nums shrink-0">
+                                {u.tasteMatchPct}% match
+                              </span>
+                            )}
+                          </div>
                           <p className="text-[11px] text-[var(--text-muted)] truncate">
-                            {u.bio ? u.bio : `${u.followersCount || 0} followers`}
+                            {u.sharedArtists && u.sharedArtists.length > 0
+                              ? `Shared: ${u.sharedArtists.join(', ')}`
+                              : u.bio
+                              ? u.bio
+                              : `${u.followersCount || 0} followers`}
                           </p>
                         </div>
                       </div>

@@ -174,6 +174,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'recipientId and text are required' }, { status: 400 });
     }
 
+    const { ObjectId } = await import('mongodb');
+    if (ObjectId.isValid(String(recipientId))) {
+      const recipientUser = await db.collection('users').findOne(
+        { _id: new ObjectId(String(recipientId)) },
+        { projection: { privacy: 1, following: 1, followers: 1 } }
+      );
+      if (recipientUser && recipientUser.privacy?.allowMessages === false) {
+        const isConnected =
+          (Array.isArray(recipientUser.following) && recipientUser.following.map(String).includes(me.id)) ||
+          (Array.isArray(recipientUser.followers) && recipientUser.followers.map(String).includes(me.id));
+        if (!isConnected) {
+          return NextResponse.json(
+            { error: 'This user only accepts messages from connected friends' },
+            { status: 403 }
+          );
+        }
+      }
+    }
+
     const doc = {
       senderId: me.id,
       senderUsername: me.username,
