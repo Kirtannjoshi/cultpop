@@ -36,5 +36,6 @@ const WatchlistSchema = new mongoose.Schema({
 
 // Enforce unique movie per user per list type
 WatchlistSchema.index({ userId: 1, movieId: 1, listType: 1 }, { unique: true });
+WatchlistSchema.index({ userId: 1, listType: 1, addedAt: -1 });
 
 module.exports = mongoose.model('Watchlist', WatchlistSchema);

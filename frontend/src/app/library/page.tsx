@@ -35,6 +35,7 @@ import {
   getGuestWatchlist,
   getGuestDiary,
 } from '@/lib/services/guestMediaService';
+import { resolveContentBatch } from '@/lib/services/contentResolver';
 import { QuickLogModal } from '@/components/QuickLogModal';
 
 interface MovieItem {
@@ -294,44 +295,7 @@ export default function LibraryPage() {
         return !hasTitle || !hasPoster;
       });
 
-      if (needsEnrichment.length > 0) {
-        const uniqueIds = Array.from(new Set(needsEnrichment.map((m) => m.movieId)));
-        await Promise.all(
-          uniqueIds.slice(0, 30).map(async (id) => {
-            try {
-              let res = await fetch(`/api/movies/${id}`).catch(() => null);
-              if (!res || !res.ok) {
-                res = await fetch(`${API_URL}/api/movies/${id}`).catch(() => null);
-              }
-              if (!res || !res.ok) {
-                const tmdbKey = process.env.NEXT_PUBLIC_TMDB_API_KEY;
-                if (tmdbKey) {
-                  res = await fetch(`https://api.themoviedb.org/3/movie/${id}?api_key=${tmdbKey}`).catch(() => null);
-                }
-              }
-              if (res && res.ok) {
-                const data = await res.json();
-                if (data && (data.title || data.original_title || data.poster_path || data.posterUrl)) {
-                  metaStore[String(id)] = {
-                    title: data.title || data.original_title,
-                    posterUrl: data.posterUrl || (data.poster_path
-                      ? (data.poster_path.startsWith('http')
-                          ? data.poster_path
-                          : `https://image.tmdb.org/t/p/w500${data.poster_path.startsWith('/') ? '' : '/'}${data.poster_path}`)
-                      : null),
-                    releaseYear: data.releaseYear || (data.release_date ? new Date(data.release_date).getFullYear() : null),
-                  };
-                }
-              }
-            } catch {}
-          })
-        );
-        if (typeof window !== 'undefined') {
-          localStorage.setItem('cultpop_media_metadata', JSON.stringify(metaStore));
-        }
-      }
-
-      // Attach enriched metadata directly to state items
+      // Attach cached/DB metadata immediately so UI renders without blocking
       const enrichedWatchlist: MovieItem[] = fetchedWatchlist.map((m) => {
         const cached = metaStore[String(m.movieId)] || {};
         return {
@@ -353,11 +317,42 @@ export default function LibraryPage() {
 
       setMoviesWatchlist(enrichedWatchlist);
       setMoviesHistory(enrichedDiary);
+      setLoading(false);
 
-      await loadMediaStores();
+      // Background non-blocking batch resolution for any missing titles/posters (replaces N+1 waterfall)
+      if (needsEnrichment.length > 0) {
+        const uniqueIds = Array.from(new Set(needsEnrichment.map((m) => m.movieId))).slice(0, 30);
+        resolveContentBatch(uniqueIds.map((id) => ({ id, type: 'movie' }))).then((resolvedMap) => {
+          if (Object.keys(resolvedMap).length === 0) return;
+          setMoviesWatchlist((prev) =>
+            prev.map((m) => {
+              const hit = resolvedMap[String(m.movieId)];
+              if (!hit) return m;
+              return {
+                ...m,
+                title: m.title || hit.title,
+                poster_path: m.poster_path || hit.artworkUrl || undefined,
+                release_date: m.release_date || hit.releaseYear || undefined,
+              };
+            })
+          );
+          setMoviesHistory((prev) =>
+            prev.map((d) => {
+              const hit = resolvedMap[String(d.movieId)];
+              if (!hit) return d;
+              return {
+                ...d,
+                title: d.title || hit.title,
+                poster_path: d.poster_path || hit.artworkUrl || undefined,
+              };
+            })
+          );
+        });
+      }
+
+      loadMediaStores().catch(() => {});
     } catch (e) {
       console.error('Error loading library:', e);
-    } finally {
       setLoading(false);
     }
   };
