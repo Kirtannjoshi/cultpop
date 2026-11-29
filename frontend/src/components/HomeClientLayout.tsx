@@ -194,6 +194,8 @@ export function HomeClientLayout({
   const [catalogPage, setCatalogPage] = useState<number>(2);
   const [hasMoreRemoteCatalog, setHasMoreRemoteCatalog] = useState<boolean>(true);
   const [heroIndex, setHeroIndex] = useState<number>(0);
+  const [heroTouchStartX, setHeroTouchStartX] = useState<number | null>(null);
+  const [heroPaused, setHeroPaused] = useState<boolean>(false);
   const [liveRecommended] = useState<CuratedMovie[]>(recommendedMovies);
 
   // QuickLog Modal state
@@ -483,7 +485,18 @@ export function HomeClientLayout({
   const safeHeroIdx = heroCandidates.length > 0 ? heroIndex % heroCandidates.length : 0;
   const heroMovie = heroCandidates[safeHeroIdx] || liveTrending[0] || liveNowPlaying[0];
   const heroBackdrop = heroMovie ? getSafeBackdropUrl(heroMovie.backdrop_path) : null;
-  const heroPoster = heroMovie ? getSafePosterUrl(heroMovie.poster_path) : null;
+  const upNextCandidates = heroCandidates
+    .map((movie, idx) => ({ movie, idx }))
+    .filter(({ idx }) => idx !== safeHeroIdx)
+    .slice(0, 2);
+
+  useEffect(() => {
+    if (heroCandidates.length <= 1 || heroPaused) return;
+    const timer = setInterval(() => {
+      setHeroIndex((i) => (i + 1) % heroCandidates.length);
+    }, 7000);
+    return () => clearInterval(timer);
+  }, [heroCandidates.length, heroPaused]);
 
   // Derived real-data discovery collections (no invented ratings or stats)
   const watchedIdSet = new Set(loggedMovies.map((l) => String(l.id)));
@@ -499,162 +512,201 @@ export function HomeClientLayout({
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] w-full pb-24 md:pb-16">
       
-      {/* 1. HERO SPOTLIGHT — Widescreen Film Scene & Editorial Meta */}
+      {/* 1. HERO SPOTLIGHT — Split Showcase Stage (Desktop) + Clean Framed Card (Mobile) */}
       {heroMovie && (
-        <section className="relative w-full overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-deepest)]">
-          
-          {/* Mobile Hero Backdrop */}
-          <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] lg:hidden overflow-hidden bg-[var(--surface-deepest)]">
-            {heroBackdrop && !failedImages['hero-backdrop-mobile'] ? (
-              <Image
-                src={heroBackdrop}
-                alt={heroMovie.title}
-                fill
-                priority
-                unoptimized
-                onError={() => markImageFailed('hero-backdrop-mobile')}
-                sizes="100vw"
-                className="object-cover object-center"
-              />
-            ) : (
-              <div className="w-full h-full bg-[var(--surface)]" />
-            )}
-            <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-transparent" />
-            <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/75 to-transparent" />
-          </div>
+        <section
+          aria-label="Featured spotlight"
+          className="relative w-full border-b border-[var(--border-subtle)] bg-[var(--background)]"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          onTouchStart={(e) => setHeroTouchStartX(e.touches[0].clientX)}
+          onTouchEnd={(e) => {
+            if (heroTouchStartX === null || heroCandidates.length <= 1) return;
+            const diff = heroTouchStartX - e.changedTouches[0].clientX;
+            if (diff > 45) setHeroIndex((i) => (i + 1) % heroCandidates.length);
+            else if (diff < -45) setHeroIndex((i) => (i - 1 + heroCandidates.length) % heroCandidates.length);
+            setHeroTouchStartX(null);
+          }}
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 sm:pt-6 pb-5 sm:pb-7">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
 
-          {/* Desktop Hero Widescreen Backdrop */}
-          <div className="hidden lg:block absolute inset-0 overflow-hidden pointer-events-none">
-            {heroBackdrop && !failedImages['hero-backdrop-desktop'] ? (
-              <Image
-                src={heroBackdrop}
-                alt={heroMovie.title}
-                fill
-                priority
-                unoptimized
-                onError={() => markImageFailed('hero-backdrop-desktop')}
-                sizes="100vw"
-                className="object-cover opacity-35"
-              />
-            ) : null}
-            <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/80 to-[var(--background)]/35" />
-            <div className="absolute inset-0 bg-gradient-to-r from-[var(--background)] via-[var(--background)]/75 to-transparent" />
-          </div>
-
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-12 sm:-mt-16 lg:mt-0 pb-6 sm:pb-10 lg:py-16 relative z-10">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-              
-              {/* Left Column: Hero Meta & Actions */}
-              <div className="lg:col-span-7 space-y-4">
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[var(--text-secondary)]">
-                  {heroMovie.release_date && (
-                    <span className="font-medium text-[var(--text-primary)] tabular-nums">
-                      {new Date(heroMovie.release_date).getFullYear()}
-                    </span>
-                  )}
-                  {heroMovie.vote_average && heroMovie.vote_average > 0 && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium tabular-nums text-[var(--rating)] bg-[var(--surface)] px-2 py-0.5 rounded-[4px] border border-[var(--border-subtle)]">
-                      <Star size={12} strokeWidth={1.5} fill="currentColor" />
-                      <span>{heroMovie.vote_average.toFixed(1)}</span>
-                    </span>
-                  )}
-                  {heroMovie.genres && heroMovie.genres.length > 0 && (
-                    <span className="text-[var(--text-secondary)]">
-                      {heroMovie.genres.map((g) => g.name).join(' · ')}
-                    </span>
-                  )}
-                </div>
-
-                <h1 className="text-3xl sm:text-4xl lg:text-5xl font-medium tracking-[-0.02em] text-[var(--text-primary)] font-display leading-[1.08]">
-                  {heroMovie.title}
-                </h1>
-
-                {heroMovie.overview && (
-                  <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3 sm:line-clamp-4 max-w-2xl">
-                    {heroMovie.overview}
-                  </p>
-                )}
-
-                {/* Primary & Secondary CTAs */}
-                <div className="flex flex-wrap items-center gap-3 pt-2">
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
-                    onClick={() => openLogModal(heroMovie)}
-                    className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors duration-150 cursor-pointer"
-                  >
-                    <BookMarked size={16} strokeWidth={1.5} />
-                    <span>Log & Rate</span>
-                  </motion.button>
-
-                  <Link
-                    href={`/movie/${heroMovie.id}`}
-                    className="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-[8px] bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm transition-colors duration-150"
-                  >
-                    <Film size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
-                    <span>Film details</span>
-                  </Link>
-
-                  {heroCandidates.length > 1 && (
-                    <div className="flex items-center gap-1.5 ml-auto sm:ml-2">
-                      <button
-                        type="button"
-                        onClick={() => setHeroIndex((i) => (i - 1 + heroCandidates.length) % heroCandidates.length)}
-                        aria-label="Previous featured title"
-                        className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                      >
-                        <ChevronLeft size={15} strokeWidth={1.5} />
-                      </button>
-                      <div className="flex items-center gap-1 px-1">
-                        {heroCandidates.map((c, idx) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            onClick={() => setHeroIndex(idx)}
-                            aria-label={`Feature ${c.title}`}
-                            className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                              idx === safeHeroIdx ? 'w-4 bg-[var(--accent)]' : 'w-1.5 bg-[var(--border)] hover:bg-[var(--text-muted)]'
-                            }`}
-                          />
-                        ))}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setHeroIndex((i) => (i + 1) % heroCandidates.length)}
-                        aria-label="Next featured title"
-                        className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                      >
-                        <ChevronRight size={15} strokeWidth={1.5} />
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Right Column: Hero Poster Frame (Desktop) */}
-              <div className="hidden lg:flex lg:col-span-5 justify-end">
-                <div className="relative aspect-[2/3] w-64 rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface)] shadow-md">
-                  {heroPoster && !failedImages[heroMovie.id] ? (
+              {/* Left 8 Cols: Widescreen Scene Card (Steam + Prime Video inspired) */}
+              <div className="lg:col-span-8 relative rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface-deepest)] aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[410px] group">
+                <Link href={`/movie/${heroMovie.id}`} className="block w-full h-full relative">
+                  {heroBackdrop && !failedImages[`hero-backdrop-${heroMovie.id}`] ? (
                     <Image
-                      src={heroPoster}
+                      src={heroBackdrop}
                       alt={heroMovie.title}
                       fill
                       priority
                       unoptimized
-                      onError={() => markImageFailed(String(heroMovie.id))}
-                      sizes="256px"
-                      className="object-cover"
+                      onError={() => markImageFailed(`hero-backdrop-${heroMovie.id}`)}
+                      sizes="(max-width: 1024px) 100vw, 66vw"
+                      className="object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02]"
                     />
                   ) : (
-                    <div className="w-full h-full flex flex-col items-center justify-center p-4 text-center bg-[var(--surface-elevated)]">
-                      <Film size={28} strokeWidth={1.5} className="text-[var(--text-muted)] mb-2" />
-                      <span className="text-xs font-medium text-[var(--text-primary)]">{heroMovie.title}</span>
+                    <div className="w-full h-full bg-[var(--surface)]" />
+                  )}
+
+                  {/* Scrims for legible overlay typography */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-black/20" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-transparent to-transparent" />
+
+                  {/* Top Genre Pills */}
+                  {heroMovie.genres && heroMovie.genres.length > 0 && (
+                    <div className="absolute top-3.5 left-3.5 right-3.5 flex flex-wrap items-center gap-1.5 z-10">
+                      {heroMovie.genres.slice(0, 3).map((g) => (
+                        <span
+                          key={g.id || g.name}
+                          className="px-2.5 py-1 rounded-[6px] bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white/90"
+                        >
+                          {g.name}
+                        </span>
+                      ))}
+                      {heroMovie.vote_average && heroMovie.vote_average > 0 && (
+                        <span className="ml-auto inline-flex items-center gap-1 px-2.5 py-1 rounded-[6px] bg-black/65 backdrop-blur-md border border-white/15 text-[11px] font-medium tabular-nums text-[var(--rating)]">
+                          <Star size={11} strokeWidth={1.5} fill="currentColor" />
+                          <span>{heroMovie.vote_average.toFixed(1)}</span>
+                        </span>
+                      )}
                     </div>
                   )}
-                </div>
+
+                  {/* Bottom Title + Year Overlay */}
+                  <div className="absolute bottom-4 left-4 right-4 sm:bottom-6 sm:left-6 sm:right-6 z-10 space-y-1.5">
+                    {heroMovie.release_date && (
+                      <div className="text-xs font-medium text-white/75 tabular-nums">
+                        {new Date(heroMovie.release_date).getFullYear()} · Featured cinema
+                      </div>
+                    )}
+                    <h1 className="text-2xl sm:text-4xl lg:text-[42px] font-medium tracking-[-0.02em] text-white font-display leading-[1.08] max-w-2xl">
+                      {heroMovie.title}
+                    </h1>
+                  </div>
+                </Link>
               </div>
 
+              {/* Right 4 Cols: Editorial Info Card + Up Next Stills (Desktop) / Compact Actions (Mobile) */}
+              <div className="lg:col-span-4 rounded-[16px] bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 flex flex-col justify-between gap-4">
+                <div className="space-y-3">
+                  <div className="hidden lg:flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-[var(--text-muted)]">
+                      Now spotlighted
+                    </span>
+                    {heroMovie.release_date && (
+                      <span className="text-xs font-medium tabular-nums text-[var(--text-secondary)]">
+                        {new Date(heroMovie.release_date).getFullYear()}
+                      </span>
+                    )}
+                  </div>
+
+                  {heroMovie.overview && (
+                    <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-2 sm:line-clamp-3 lg:line-clamp-4">
+                      {heroMovie.overview}
+                    </p>
+                  )}
+
+                  {/* Primary & Secondary CTAs */}
+                  <div className="flex items-center gap-2.5 pt-1">
+                    <motion.button
+                      whileTap={{ scale: 0.98 }}
+                      transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+                      onClick={() => openLogModal(heroMovie)}
+                      className="flex-1 inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors duration-150 cursor-pointer"
+                    >
+                      <BookMarked size={16} strokeWidth={1.5} />
+                      <span>Log & Rate</span>
+                    </motion.button>
+
+                    <Link
+                      href={`/movie/${heroMovie.id}`}
+                      className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm transition-colors duration-150"
+                    >
+                      <Film size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
+                      <span>Details</span>
+                    </Link>
+                  </div>
+                </div>
+
+                {/* Up Next 2-Tile Preview Strip (Steam / Apple TV+ inspired) */}
+                {upNextCandidates.length > 0 && (
+                  <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                      Up next in spotlight
+                    </div>
+                    <div className="grid grid-cols-2 gap-2.5">
+                      {upNextCandidates.map(({ movie, idx }) => {
+                        const thumb = getSafeBackdropUrl(movie.backdrop_path) || getSafePosterUrl(movie.poster_path);
+                        return (
+                          <button
+                            key={movie.id}
+                            type="button"
+                            onClick={() => setHeroIndex(idx)}
+                            className="group relative aspect-[16/10] rounded-[10px] overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--border)] bg-[var(--surface-elevated)] text-left transition-colors cursor-pointer"
+                          >
+                            {thumb && (
+                              <Image
+                                src={thumb}
+                                alt={movie.title}
+                                fill
+                                unoptimized
+                                sizes="180px"
+                                className="object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                            )}
+                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
+                            <span className="absolute bottom-1.5 left-2 right-2 text-[11px] font-medium text-white line-clamp-1">
+                              {movie.title}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
+
+            {/* Bottom Carousel Controls: Centered Progress Pills + Circular Prev/Next */}
+            {heroCandidates.length > 1 && (
+              <div className="flex items-center justify-between gap-4 mt-3.5">
+                <div className="flex items-center gap-1.5 mx-auto sm:mx-0">
+                  {heroCandidates.map((c, idx) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => setHeroIndex(idx)}
+                      aria-label={`Feature ${c.title}`}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        idx === safeHeroIdx
+                          ? 'w-7 bg-[var(--accent)]'
+                          : 'w-2 bg-[var(--border)] hover:bg-[var(--text-muted)]'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <div className="hidden sm:flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setHeroIndex((i) => (i - 1 + heroCandidates.length) % heroCandidates.length)}
+                    aria-label="Previous featured title"
+                    className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    <ChevronLeft size={16} strokeWidth={1.5} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setHeroIndex((i) => (i + 1) % heroCandidates.length)}
+                    aria-label="Next featured title"
+                    className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border)] hover:border-[var(--text-muted)] flex items-center justify-center text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+                  >
+                    <ChevronRight size={16} strokeWidth={1.5} />
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </section>
       )}
