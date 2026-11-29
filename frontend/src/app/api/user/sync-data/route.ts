@@ -62,9 +62,10 @@ export async function GET(request: NextRequest) {
       ? { $in: [userIdStr, new ObjectId(userIdStr)] }
       : userIdStr;
 
-    const [watchlist, diary, collections] = await Promise.all([
+    const [watchlist, diary, entertainmentLogs, collections] = await Promise.all([
       db.collection('watchlists').find({ userId: userIdMatch, listType: { $ne: 'likes' } }).sort({ addedAt: -1 }).toArray().catch(() => []),
       db.collection('diaries').find({ userId: userIdMatch }).sort({ watchedAt: -1 }).toArray().catch(() => []),
+      db.collection('entertainmentlogs').find({ userId: userIdMatch }).sort({ loggedAt: -1 }).toArray().catch(() => []),
       db.collection('collections').find({ userId: userIdMatch }).sort({ createdAt: -1 }).toArray().catch(() => []),
     ]);
 
@@ -103,6 +104,7 @@ export async function GET(request: NextRequest) {
       followers: followerUsers.map((u: any) => ({ _id: String(u._id), username: u.username, avatar: u.avatar || '', role: u.role })),
       watchlist,
       diary,
+      entertainmentLogs,
       collections,
     });
   } catch (err: any) {

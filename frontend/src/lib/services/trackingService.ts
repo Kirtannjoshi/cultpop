@@ -175,6 +175,24 @@ class TrackingService {
       }
     }
 
+    // Unified cross-media MongoDB sync (works via NextAuth session cookie for all media types)
+    fetch('/api/entertainment-logs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        mediaId: strId,
+        mediaType: item.type,
+        title: item.title,
+        subtitle: item.subtitle || '',
+        posterUrl: item.posterUrl || '',
+        releaseYear: item.releaseYear ? String(item.releaseYear) : '',
+        status: 'completed',
+        rating: rating && rating > 0 ? rating : undefined,
+        review: review || undefined,
+        genres: item.genres || [],
+      }),
+    }).catch(() => {});
+
     // 2. Local storage sync
     const key =
       item.type === 'game'
@@ -241,6 +259,10 @@ class TrackingService {
         console.warn('Backend diary delete failed', e);
       }
     }
+
+    fetch(`/api/entertainment-logs/${encodeURIComponent(type)}/${encodeURIComponent(strId)}`, {
+      method: 'DELETE',
+    }).catch(() => {});
 
     const key =
       type === 'game'
@@ -437,6 +459,57 @@ class TrackingService {
     localStorage.setItem('collections', JSON.stringify(cols));
     this.notifyChange({ action: 'remove_from_collection', colId, itemId });
     return true;
+  }
+
+  // Hydrate local tracking stores from MongoDB unified EntertainmentLog records
+  public async syncUnifiedLogsFromServer(): Promise<TrackedItem[]> {
+    if (typeof window === 'undefined') return [];
+    try {
+      const res = await fetch('/api/entertainment-logs');
+      if (!res.ok) return [];
+      const data = await res.json();
+      const serverLogs: any[] = Array.isArray(data?.logs) ? data.logs : [];
+
+      const items: TrackedItem[] = serverLogs.map((l: any) => ({
+        id: l.mediaId,
+        type: l.mediaType,
+        title: l.title,
+        subtitle: l.subtitle || '',
+        posterUrl: l.posterUrl || null,
+        releaseYear: l.releaseYear || null,
+        isLogged: true,
+        isLiked: Boolean(l.isLiked),
+        userRating: typeof l.rating === 'number' ? l.rating : null,
+        reviewContent: l.review || null,
+        loggedAt: l.loggedAt ? String(l.loggedAt) : undefined,
+        genres: Array.isArray(l.genres) ? l.genres : [],
+      }));
+
+      items.forEach((item) => {
+        this.saveMetadata(item);
+        const key =
+          item.type === 'game'
+            ? 'watched_games'
+            : item.type === 'book'
+            ? 'watched_books'
+            : item.type === 'music'
+            ? 'watched_albums'
+            : 'watched_movies';
+        const list = JSON.parse(localStorage.getItem(key) || '[]');
+        const strId = String(item.id);
+        if (!list.map(String).includes(strId)) {
+          list.push(item.type === 'movie' || item.type === 'tv' || item.type === 'game' ? (isNaN(Number(strId)) ? strId : Number(strId)) : strId);
+          localStorage.setItem(key, JSON.stringify(list));
+        }
+      });
+
+      if (items.length > 0) {
+        this.notifyChange({ action: 'sync_unified_logs', count: items.length });
+      }
+      return items;
+    } catch {
+      return [];
+    }
   }
 }
 

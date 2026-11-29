@@ -36,6 +36,8 @@ const jwt = require('jsonwebtoken');
 const User = require('./models/User');
 const auth = require('./middleware/auth');
 const Collection = require('./models/Collection');
+const EntertainmentLog = require('./models/EntertainmentLog');
+const Person = require('./models/Person');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'cultpop_secret_key_123';
 
@@ -1266,6 +1268,116 @@ app.delete('/api/diary/:movieId', auth, async (req, res) => {
   } catch (error) {
     console.error('Error removing from diary:', error.message);
     res.status(500).json({ error: 'Failed to remove from diary log' });
+  }
+});
+
+// Unified cross-media EntertainmentLog endpoints
+app.get('/api/entertainment-logs', auth, async (req, res) => {
+  try {
+    const query = { userId: req.user.id };
+    if (req.query.mediaType) {
+      query.mediaType = String(req.query.mediaType);
+    }
+    const logs = await EntertainmentLog.find(query).sort({ loggedAt: -1 }).lean();
+    res.json({ logs });
+  } catch (error) {
+    console.error('Error fetching entertainment logs:', error.message);
+    res.status(500).json({ error: 'Failed to fetch entertainment logs' });
+  }
+});
+
+app.post('/api/entertainment-logs', auth, async (req, res) => {
+  const {
+    mediaId,
+    mediaType,
+    title,
+    subtitle,
+    posterUrl,
+    releaseYear,
+    status,
+    rating,
+    review,
+    isLiked,
+    isRevisit,
+    genres,
+    externalIds,
+  } = req.body;
+
+  if (!mediaId || !mediaType || !title) {
+    return res.status(400).json({ error: 'mediaId, mediaType, and title are required' });
+  }
+
+  try {
+    const update = {
+      title: String(title).trim(),
+      subtitle: subtitle ? String(subtitle).trim() : '',
+      posterUrl: posterUrl || '',
+      releaseYear: releaseYear ? String(releaseYear) : '',
+      status: status || 'completed',
+      isLiked: Boolean(isLiked),
+      isRevisit: Boolean(isRevisit),
+      genres: Array.isArray(genres) ? genres.map((g) => (typeof g === 'string' ? g : g?.name)).filter(Boolean) : [],
+      externalIds: externalIds && typeof externalIds === 'object' ? externalIds : {},
+      loggedAt: new Date(),
+    };
+    if (typeof rating === 'number' && rating >= 0.5 && rating <= 5) {
+      update.rating = rating;
+    }
+    if (typeof review === 'string') {
+      update.review = review;
+    }
+
+    const log = await EntertainmentLog.findOneAndUpdate(
+      { userId: req.user.id, mediaType: String(mediaType), mediaId: String(mediaId) },
+      { $set: update, $setOnInsert: { userId: req.user.id, mediaType: String(mediaType), mediaId: String(mediaId) } },
+      { new: true, upsert: true }
+    );
+
+    // Backwards-compatible dual-write to Diary for numeric movie IDs
+    if (mediaType === 'movie' && /^\d+$/.test(String(mediaId))) {
+      await Diary.findOneAndUpdate(
+        { userId: req.user.id, movieId: parseInt(mediaId, 10) },
+        {
+          $set: {
+            title: update.title,
+            poster_path: update.posterUrl,
+            release_date: update.releaseYear,
+            username: req.user.username,
+            ...(update.rating !== undefined ? { userRating: update.rating } : {}),
+            ...(update.review !== undefined ? { reviewContent: update.review } : {}),
+            watchedAt: update.loggedAt,
+          },
+          $setOnInsert: { userId: req.user.id, movieId: parseInt(mediaId, 10) },
+        },
+        { upsert: true }
+      ).catch(() => {});
+    }
+
+    res.json({ success: true, log });
+  } catch (error) {
+    console.error('Error saving entertainment log:', error.message);
+    res.status(500).json({ error: 'Failed to save entertainment log' });
+  }
+});
+
+app.delete('/api/entertainment-logs/:mediaType/:mediaId', auth, async (req, res) => {
+  const { mediaType, mediaId } = req.params;
+  try {
+    const deleted = await EntertainmentLog.findOneAndDelete({
+      userId: req.user.id,
+      mediaType: String(mediaType),
+      mediaId: String(mediaId),
+    });
+    if (mediaType === 'movie' && /^\d+$/.test(String(mediaId))) {
+      await Diary.findOneAndDelete({ userId: req.user.id, movieId: parseInt(mediaId, 10) }).catch(() => {});
+    }
+    if (!deleted) {
+      return res.status(404).json({ error: 'Log entry not found' });
+    }
+    res.json({ success: true });
+  } catch (error) {
+    console.error('Error deleting entertainment log:', error.message);
+    res.status(500).json({ error: 'Failed to delete entertainment log' });
   }
 });
 
