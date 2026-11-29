@@ -23,6 +23,7 @@ import {
   formatActivityDescription,
   EntertainmentContentType,
 } from '@/lib/services/contentResolver';
+import { trackingService } from '@/lib/services/trackingService';
 import { FriendUser, toggleFollowUser } from '@/lib/services/friendsService';
 
 interface ActivityItem {
@@ -228,6 +229,7 @@ export default function ProfilePage() {
     syncFollowedArtistsFromBackend().then((list) => {
       setFollowedArtists(list);
     });
+    trackingService.syncUnifiedLogsFromServer().catch(() => {});
     fetch('/api/user/sync-data')
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {

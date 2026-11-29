@@ -202,7 +202,10 @@ export default function LibraryPage() {
 
       // Cross-device MongoDB sync (works on mobile & desktop via NextAuth cookie)
       try {
-        const syncRes = await fetch('/api/user/sync-data');
+        const [syncRes] = await Promise.all([
+          fetch('/api/user/sync-data'),
+          trackingService.syncUnifiedLogsFromServer(),
+        ]);
         if (syncRes.ok) {
           const syncData = await syncRes.json();
           if (Array.isArray(syncData.watchlist)) {

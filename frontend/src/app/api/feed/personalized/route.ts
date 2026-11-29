@@ -1,58 +1,60 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { ObjectId } from 'mongodb';
 import { scraperService } from '@/lib/services/scraper';
 import { SutraPost, SutraSource, SutraPostType } from '@/types/sutra';
 import { sutraService } from '@/lib/services/sutra';
+import { resolveSessionUser } from '@/lib/auth/resolveSessionUser';
+
+export const dynamic = 'force-dynamic';
 
 function getRandomElements<T>(arr: T[], num: number): T[] {
   const shuffled = [...arr].sort(() => 0.5 - Math.random());
   return shuffled.slice(0, num);
 }
 
-// In a real app we'd decode the JWT and fetch from DB. 
-// For this mock we will just use the standard backend URL to fetch the user profile if possible, 
-// or default to some general trending queries if no token is provided.
 export async function GET(req: NextRequest) {
   try {
-    const authHeader = req.headers.get('authorization');
     let userTags: string[] = [];
-    
-    // We will attempt to fetch user preferences if token is provided.
-    if (authHeader) {
-      try {
-        const isAbsolute = (url?: string) => !!(url && (url.startsWith('http://') || url.startsWith('https://')));
-        const apiUrl = isAbsolute(process.env.INTERNAL_API_URL)
-          ? process.env.INTERNAL_API_URL!
-          : isAbsolute(process.env.BACKEND_URL)
-          ? process.env.BACKEND_URL!
-          : isAbsolute(process.env.NEXT_PUBLIC_API_URL)
-          ? process.env.NEXT_PUBLIC_API_URL!
-          : 'http://localhost:5000';
 
-        const meRes = await fetch(`${apiUrl}/api/auth/me`, {
-          headers: { 'Authorization': authHeader }
-        });
-        
-        if (meRes.ok) {
-          const user = await meRes.json();
-          const movies = (user.watchedMovies?.map((m: any) => String(m.title)) || []) as string[];
-          const actors = (user.followedActors?.map((a: any) => String(a.name)) || []) as string[];
-          const watchlist = (user.watchlist?.map((m: any) => String(m.title)) || []) as string[];
+    try {
+      const auth = await resolveSessionUser(req);
+      if (auth) {
+        const { db, user, userIdStr } = auth;
+        const userIdMatch = ObjectId.isValid(userIdStr)
+          ? { $in: [userIdStr, new ObjectId(userIdStr)] }
+          : userIdStr;
 
-          // Sample 2 watched movies, 1 watchlist movie, and 1 followed actor
-          const sampledMovies = getRandomElements(movies, 2);
-          const sampledWatchlist = getRandomElements(watchlist, 1);
-          const sampledActors = getRandomElements(actors, 1);
+        const [unifiedLogs, diaries, watchlist] = await Promise.all([
+          db.collection('entertainmentlogs').find({ userId: userIdMatch }).sort({ loggedAt: -1 }).limit(12).toArray().catch(() => []),
+          db.collection('diaries').find({ userId: userIdMatch }).sort({ watchedAt: -1 }).limit(8).toArray().catch(() => []),
+          db.collection('watchlists').find({ userId: userIdMatch }).sort({ addedAt: -1 }).limit(8).toArray().catch(() => []),
+        ]);
 
-          userTags = [...sampledMovies, ...sampledWatchlist, ...sampledActors];
-        }
-      } catch (err) {
-        console.warn('Failed to fetch user profile for personalized feed, falling back', err);
+        const loggedTitles = Array.from(
+          new Set([
+            ...unifiedLogs.map((l: any) => String(l.title || '')).filter(Boolean),
+            ...diaries.map((d: any) => String(d.title || '')).filter(Boolean),
+          ])
+        );
+        const watchlistTitles = watchlist.map((w: any) => String(w.title || '')).filter(Boolean);
+        const artistNames = Array.isArray(user.followedArtists)
+          ? user.followedArtists.map((a: any) => String(a?.name || '')).filter(Boolean)
+          : [];
+
+        userTags = Array.from(
+          new Set([
+            ...getRandomElements(loggedTitles, 2),
+            ...getRandomElements(watchlistTitles, 1),
+            ...getRandomElements(artistNames, 1),
+          ])
+        );
       }
+    } catch (err) {
+      console.warn('Failed to fetch user profile for personalized feed, falling back', err);
     }
 
     if (userTags.length === 0) {
-      // Fallback if not logged in or no history
-      userTags = ['Movies', 'Pop Culture'];
+      userTags = ['Cinema', 'Pop Culture', 'Music'];
     }
 
     let allPosts: SutraPost[] = [];
