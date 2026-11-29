@@ -54,13 +54,33 @@ export function computeHybridRecommendations(
       typeof window !== 'undefined'
         ? JSON.parse(localStorage.getItem('cultpop_watchlist') || '[]')
         : [];
+    const guestWatchlistRaw: any[] =
+      typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('cultpop_guest_watchlist') || '[]')
+        : [];
+    const guestDiaryRaw: any[] =
+      typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('cultpop_guest_diary') || '[]')
+        : [];
+    const watchedAlbumsRaw: any[] =
+      typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('watched_albums') || '[]')
+        : [];
+    const followedArtistsRaw: any[] =
+      typeof window !== 'undefined'
+        ? JSON.parse(localStorage.getItem('cultpop_followed_artists') || '[]')
+        : [];
 
     // Deduplicate candidates
     const uniqueCandidates = Array.from(
       new Map(candidatePool.map((m) => [m.id, m])).values()
     );
 
-    const watchedIds = new Set(logs.map((l) => String(l.id)));
+    const watchedIds = new Set([
+      ...logs.map((l) => String(l.id)),
+      ...guestDiaryRaw.map((l: any) => String(l?.id || l?.mediaId || '')).filter(Boolean),
+      ...watchedAlbumsRaw.map((a: any) => String(typeof a === 'object' ? a?.id || a?.collectionId || '' : a)).filter(Boolean),
+    ]);
     const unwatchedCandidates = uniqueCandidates.filter(
       (m) => !watchedIds.has(String(m.id))
     );
@@ -72,14 +92,23 @@ export function computeHybridRecommendations(
     const genreAffinities: Record<string, number> = {};
     const creatorAffinities: Record<string, number> = {};
 
-    // Collect starred creators (producers, directors, actors)
-    const starredNames = starredCreators.map((c) => c.name.toLowerCase().trim());
-    starredCreators.forEach((c) => {
-      creatorAffinities[c.name.toLowerCase().trim()] = 25; // Massive initial affinity for starred people
+    // Collect starred creators + followed artists (producers, directors, actors, musicians)
+    const mergedStarred: StarredCreator[] = [
+      ...starredCreators,
+      ...followedArtistsRaw
+        .filter((a: any) => a?.name)
+        .map((a: any) => ({ id: a.id || a.name, name: a.name, role: a.role || 'artist' })),
+    ];
+    const starredNames = Array.from(
+      new Set(mergedStarred.map((c) => c.name.toLowerCase().trim()).filter(Boolean))
+    );
+    starredNames.forEach((name) => {
+      creatorAffinities[name] = 25; // Massive initial affinity for starred people
     });
 
     // YouTube-style recency weighting: reverse logs so recent is first
-    const recentLogs = [...logs].reverse();
+    const combinedLogs = [...logs, ...guestDiaryRaw];
+    const recentLogs = [...combinedLogs].reverse();
 
     recentLogs.forEach((log, index) => {
       const strId = String(log.id);
@@ -134,23 +163,25 @@ export function computeHybridRecommendations(
       }
     });
 
-    // Incorporate watchlist signals (moderate positive intent, without overriding rated logs)
+    // Incorporate watchlist + guest watchlist signals (moderate positive intent, without overriding rated logs)
     const watchlistIds = new Set<string>();
-    if (Array.isArray(watchlistRaw)) {
-      watchlistRaw.forEach((item: any) => {
-        const wId = String(item?.id || item?.movieId || '');
-        if (!wId) return;
-        watchlistIds.add(wId);
-        const wMeta = metadata[wId] || {};
-        const genres = Array.isArray(item?.genres) ? item.genres : Array.isArray(wMeta.genres) ? wMeta.genres : [];
-        genres.forEach((g: any) => {
-          const name = typeof g === 'string' ? g : g?.name;
-          if (name) {
-            genreAffinities[name] = (genreAffinities[name] || 0) + 3;
-          }
-        });
+    const allWatchlistItems = [
+      ...(Array.isArray(watchlistRaw) ? watchlistRaw : []),
+      ...(Array.isArray(guestWatchlistRaw) ? guestWatchlistRaw : []),
+    ];
+    allWatchlistItems.forEach((item: any) => {
+      const wId = String(item?.id || item?.movieId || item?.mediaId || '');
+      if (!wId) return;
+      watchlistIds.add(wId);
+      const wMeta = metadata[wId] || {};
+      const genres = Array.isArray(item?.genres) ? item.genres : Array.isArray(wMeta.genres) ? wMeta.genres : [];
+      genres.forEach((g: any) => {
+        const name = typeof g === 'string' ? g : g?.name;
+        if (name) {
+          genreAffinities[name] = (genreAffinities[name] || 0) + 3;
+        }
       });
-    }
+    });
 
     const sortedGenres = Object.entries(genreAffinities)
       .sort((a, b) => b[1] - a[1])

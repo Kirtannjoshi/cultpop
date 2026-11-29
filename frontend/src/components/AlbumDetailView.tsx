@@ -363,10 +363,10 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex items-center justify-center">
-        <div className="animate-pulse flex flex-col items-center gap-4">
-          <div className="w-12 h-12 rounded-full border-4 border-t-[#FF4B2B] border-zinc-800 animate-spin" />
-          <span className="text-xs uppercase tracking-widest text-zinc-500 font-bold">Loading Album Details</span>
+      <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] flex items-center justify-center">
+        <div className="flex flex-col items-center gap-4">
+          <div className="w-10 h-10 rounded-full border-2 border-t-[var(--accent)] border-[var(--border)] animate-spin" />
+          <span className="text-xs font-medium text-[var(--text-secondary)]">Loading album details</span>
         </div>
       </div>
     );
@@ -374,9 +374,9 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
 
   if (error || !album) {
     return (
-      <div className="min-h-screen bg-zinc-950 text-white flex flex-col items-center justify-center gap-4">
-        <p className="text-zinc-400 text-sm">{error || 'Album not found.'}</p>
-        <button onClick={() => router.back()} className="px-4 py-2 border border-zinc-800 hover:border-[#FF4B2B] text-xs font-bold uppercase tracking-widest rounded-lg transition-colors cursor-pointer">
+      <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] flex flex-col items-center justify-center gap-4">
+        <p className="text-[var(--text-secondary)] text-sm">{error || 'Album not found.'}</p>
+        <button onClick={() => router.back()} className="px-4 py-2 border border-[var(--border)] hover:border-[var(--accent)] text-xs font-medium rounded-lg transition-colors cursor-pointer">
           Back
         </button>
       </div>
