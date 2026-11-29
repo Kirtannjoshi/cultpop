@@ -212,7 +212,32 @@ export default function LibraryPage() {
             fetchedWatchlist = [...fetchedWatchlist, ...syncData.watchlist];
           }
           if (Array.isArray(syncData.diary)) {
-            fetchedDiary = [...fetchedDiary, ...syncData.diary];
+            const legacyMusicIds: string[] = [];
+            const filmDiaries = syncData.diary.filter((entry: any) => {
+              const isMusic =
+                entry?.mediaType === 'music' ||
+                String(entry?.poster_path || '').includes('mzstatic.com') ||
+                (Array.isArray(entry?.genres) && entry.genres.some((g: any) => Number(g?.id) === 9999));
+              if (isMusic && entry?.movieId) {
+                legacyMusicIds.push(String(entry.movieId));
+                return false;
+              }
+              return true;
+            });
+            fetchedDiary = [...fetchedDiary, ...filmDiaries];
+            if (legacyMusicIds.length > 0) {
+              const prevWatched = JSON.parse(localStorage.getItem('watched_albums') || '[]').map(String);
+              const merged = Array.from(new Set([...prevWatched, ...legacyMusicIds]));
+              localStorage.setItem('watched_albums', JSON.stringify(merged));
+            }
+          }
+          if (Array.isArray(syncData.entertainmentLogs)) {
+            const musicLogs = syncData.entertainmentLogs.filter((l: any) => l?.mediaType === 'music' && l?.mediaId);
+            if (musicLogs.length > 0) {
+              const prevWatched = JSON.parse(localStorage.getItem('watched_albums') || '[]').map(String);
+              const merged = Array.from(new Set([...prevWatched, ...musicLogs.map((l: any) => String(l.mediaId))]));
+              localStorage.setItem('watched_albums', JSON.stringify(merged));
+            }
           }
         }
       } catch {}
@@ -450,20 +475,24 @@ export default function LibraryPage() {
     if (listenedAlbumIds.length > 0) {
       try {
         const res = await fetch(
-          `https://itunes.apple.com/lookup?id=${listenedAlbumIds.slice(0, 24).join(',')}&entity=song`
+          `https://itunes.apple.com/lookup?id=${listenedAlbumIds.slice(0, 24).join(',')}&entity=album`
         );
         if (res.ok) {
           const json = await res.json();
-          const albums = (json.results || [])
+          const fetchedMap = new Map<string, any>();
+          (json.results || [])
             .filter((item: any) => item.wrapperType === 'collection')
-            .map((item: any) => ({
-              id: item.collectionId,
-              title: item.collectionName,
-              artistName: item.artistName,
-              artworkUrl: item.artworkUrl100
-                ? item.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg')
-                : null,
-            }));
+            .forEach((item: any) => {
+              fetchedMap.set(String(item.collectionId), {
+                id: item.collectionId,
+                title: item.collectionName,
+                artistName: item.artistName,
+                artworkUrl: item.artworkUrl100
+                  ? item.artworkUrl100.replace('100x100bb.jpg', '600x600bb.jpg')
+                  : null,
+              });
+            });
+          const albums = listenedAlbumIds.map((id) => fetchedMap.get(id) || metaStore[id] || { id, title: `Album #${id}` });
           setMusicListenedAlbums(albums);
         }
       } catch (err) {
@@ -976,7 +1005,7 @@ export default function LibraryPage() {
             { id: 'all', label: 'All', icon: Sparkles, count: universalItems.length },
             { id: 'films', label: 'Cinema', icon: Film, count: moviesWatchlist.length + moviesHistory.length },
             { id: 'games', label: 'Games', icon: Gamepad2, count: gamesBacklog.length + gamesPlayed.length },
-            { id: 'music', label: 'Music', icon: Music, count: musicLikedAlbums.length + musicLikedTracks.length },
+            { id: 'music', label: 'Music', icon: Music, count: new Set([...musicLikedAlbums.map((a) => String(a.id)), ...musicListenedAlbums.map((a) => String(a.id))]).size + musicLikedTracks.length },
             { id: 'books', label: 'Books', icon: BookOpen, count: booksTBR.length + booksRead.length },
             { id: 'creators', label: 'Creators', icon: Users, count: starredCreators.length },
             { id: 'shelves', label: 'Shelves', icon: Layers, count: collections.length },

@@ -8,6 +8,7 @@ import { Play, Pause, Music, ArrowLeft, Heart, Plus, Check, ShoppingBag } from '
 import toast from 'react-hot-toast';
 import { API_URL } from '../lib/config';
 import { FranchiseEcosystem } from './FranchiseEcosystem';
+import { trackingService } from '../lib/services/trackingService';
 
 interface Track {
   trackId: number;
@@ -72,21 +73,28 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
   const checkWatchedStatus = async () => {
-    const token = localStorage.getItem('cultpop_token');
-    if (!token) return;
     try {
-      const res = await fetch(`${API_URL}/api/diary/check/${albumId}`, {
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setIsWatched(data.isWatched);
-        if (data.entry) {
-          setDiaryEntry(data.entry);
-          setLogRating(data.entry.userRating || 0);
-          setLogThoughts(data.entry.reviewContent || '');
-        } else {
-          setDiaryEntry(null);
+      const localWatched = JSON.parse(localStorage.getItem('watched_albums') || '[]').map(String);
+      const localRatings = JSON.parse(localStorage.getItem('rated_music') || '{}');
+      const localReviews = JSON.parse(localStorage.getItem('cultpop_reviews') || '{}');
+      const localRev = localReviews[`music_${albumId}`];
+
+      if (localWatched.includes(String(albumId))) {
+        setIsWatched(true);
+        if (localRatings[String(albumId)]) setLogRating(localRatings[String(albumId)]);
+        if (localRev?.review) setLogThoughts(localRev.review);
+      }
+
+      const unifiedRes = await fetch('/api/entertainment-logs?mediaType=music').catch(() => null);
+      if (unifiedRes?.ok) {
+        const data = await unifiedRes.json();
+        const match = (data.logs || []).find((l: any) => String(l.mediaId) === String(albumId));
+        if (match) {
+          setIsWatched(true);
+          setDiaryEntry({ watchedAt: match.loggedAt, userRating: match.rating, reviewContent: match.review });
+          if (typeof match.rating === 'number') setLogRating(match.rating);
+          if (match.review) setLogThoughts(match.review);
+          return;
         }
       }
     } catch (err) {
@@ -257,44 +265,44 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
   const handleSaveLog = async () => {
     if (!album) return;
     const token = localStorage.getItem('cultpop_token');
-    if (!token) {
+    const userStr = localStorage.getItem('cultpop_user');
+    if (!token && !userStr) {
       window.dispatchEvent(new CustomEvent('open-login-modal'));
       return;
     }
     setWatchedLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/diary`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({
-          movieId: album.collectionId,
+      await trackingService.logMedia(
+        {
+          id: String(album.collectionId || albumId),
+          type: 'music',
           title: album.collectionName,
-          poster_path: album.artworkUrl,
-          release_date: album.releaseDate,
-          genres: [{ id: 9999, name: album.primaryGenreName }],
-          userRating: logRating > 0 ? logRating : undefined,
-          reviewContent: logThoughts.trim() || undefined
-        })
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setIsWatched(true);
-        setDiaryEntry(data.item);
-        setShowLogModal(false);
-        
-        persistMusicPreference();
-        const watched = JSON.parse(localStorage.getItem('watched_albums') || '[]');
-        if (!watched.includes(albumId)) {
-          const updated = [...watched, albumId];
-          localStorage.setItem('watched_albums', JSON.stringify(updated));
-        }
+          subtitle: album.artistName,
+          posterUrl: album.artworkUrl,
+          releaseYear: album.releaseDate ? String(album.releaseDate).slice(0, 4) : '',
+          genres: album.primaryGenreName ? [album.primaryGenreName] : [],
+        },
+        logRating > 0 ? logRating : undefined,
+        logThoughts.trim() || undefined
+      );
 
-        toast.success(data.updated ? 'Album log updated!' : 'Album marked as listened!', { style: { background: '#18181b', color: '#fff' } });
-        window.dispatchEvent(new Event('storage'));
+      // Clean up any legacy movie-diary entry if this album was previously logged to /api/diary
+      if (token && token !== 'nextauth_session') {
+        fetch(`${API_URL}/api/diary/${albumId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
       }
+
+      setIsWatched(true);
+      setDiaryEntry({
+        watchedAt: new Date().toISOString(),
+        userRating: logRating > 0 ? logRating : undefined,
+        reviewContent: logThoughts.trim() || undefined,
+      });
+      setShowLogModal(false);
+      persistMusicPreference();
+      toast.success('Album logged to Music!');
     } catch (err) {
       console.error('Failed to save album log:', err);
       toast.error('Failed to log album');
@@ -304,28 +312,22 @@ export default function AlbumDetailView({ albumId, isEmbed = false }: { albumId:
   };
 
   const handleRemoveLog = async () => {
-    const token = localStorage.getItem('cultpop_token');
-    if (!token) return;
     if (!confirm('Are you sure you want to remove this album log entry?')) return;
     setWatchedLoading(true);
     try {
-      const res = await fetch(`${API_URL}/api/diary/${albumId}`, {
-        method: 'DELETE',
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      if (res.ok) {
-        setIsWatched(false);
-        setDiaryEntry(null);
-        setLogRating(0);
-        setLogThoughts('');
-
-        const watched = JSON.parse(localStorage.getItem('watched_albums') || '[]');
-        const updated = watched.filter((id: string) => id !== albumId);
-        localStorage.setItem('watched_albums', JSON.stringify(updated));
-
-        toast.success('Removed album log', { style: { background: '#18181b', color: '#fff' } });
-        window.dispatchEvent(new Event('storage'));
+      await trackingService.unlogMedia(String(albumId), 'music');
+      const token = localStorage.getItem('cultpop_token');
+      if (token && token !== 'nextauth_session') {
+        fetch(`${API_URL}/api/diary/${albumId}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        }).catch(() => {});
       }
+      setIsWatched(false);
+      setDiaryEntry(null);
+      setLogRating(0);
+      setLogThoughts('');
+      toast.success('Removed album log');
     } catch (err) {
       console.error('Failed to delete album log:', err);
       toast.error('Failed to remove log');

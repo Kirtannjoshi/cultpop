@@ -77,6 +77,10 @@ export default function ProfilePage() {
         const dyData = await dyRes.json();
         dyData.forEach((entry: any) => {
           const rawPoster = entry.moviePoster || entry.poster_path;
+          const isMusicEntry =
+            entry.mediaType === 'music' ||
+            String(rawPoster || '').includes('mzstatic.com') ||
+            (Array.isArray(entry.genres) && entry.genres.some((g: any) => Number(g?.id) === 9999));
           const posterUrl = rawPoster
             ? (rawPoster.startsWith('/') ? `https://image.tmdb.org/t/p/w300${rawPoster}` : rawPoster)
             : undefined;
@@ -86,7 +90,7 @@ export default function ProfilePage() {
             mediaId: entry.movieId,
             title: entry.movieTitle || entry.title,
             posterUrl,
-            type: entry.isTv ? 'tv' : 'movie',
+            type: isMusicEntry ? 'music' : entry.isTv ? 'tv' : 'movie',
             userRating: entry.userRating,
             reviewContent: entry.reviewContent,
             loggedAt: entry.watchedAt || new Date().toISOString()
@@ -262,26 +266,61 @@ export default function ProfilePage() {
           following: fg.length,
           followers: fr.length,
         });
-        if (Array.isArray(d.diary) && d.diary.length > 0) {
+        const syncedDiaryList = Array.isArray(d.diary) ? d.diary : [];
+        const syncedEntertainmentLogs = Array.isArray(d.entertainmentLogs) ? d.entertainmentLogs : [];
+        if (syncedDiaryList.length > 0 || syncedEntertainmentLogs.length > 0) {
           setActivities((prev) => {
-            const seen = new Set(prev.map((p) => String(p.mediaId)));
-            const syncedDiary: ActivityItem[] = d.diary
-              .filter((entry: any) => !seen.has(String(entry.movieId)))
-              .map((entry: any) => ({
-                id: `sync-movie-${entry.movieId}`,
-                type: 'movie',
+            const seen = new Set(prev.map((p) => `${p.type}:${String(p.mediaId)}`));
+            const nextItems: ActivityItem[] = [];
+
+            syncedEntertainmentLogs.forEach((log: any) => {
+              const rawType = String(log.mediaType || 'movie');
+              const t = (rawType === 'album' ? 'music' : rawType) as ActivityItem['type'];
+              const key = `${t}:${String(log.mediaId)}`;
+              if (seen.has(key)) return;
+              seen.add(key);
+              nextItems.push({
+                id: `ulog-${t}-${log.mediaId}`,
+                type: t,
+                mediaId: log.mediaId,
+                title: log.title || 'Untitled',
+                creator: log.subtitle || null,
+                releaseYear: log.releaseYear || null,
+                posterUrl: log.posterUrl || undefined,
+                userRating: log.rating,
+                reviewContent: log.review,
+                loggedAt: log.loggedAt || new Date().toISOString(),
+              });
+            });
+
+            syncedDiaryList.forEach((entry: any) => {
+              const isMusicEntry =
+                entry.mediaType === 'music' ||
+                String(entry.poster_path || '').includes('mzstatic.com') ||
+                (Array.isArray(entry.genres) && entry.genres.some((g: any) => Number(g?.id) === 9999));
+              const t: ActivityItem['type'] = isMusicEntry ? 'music' : 'movie';
+              const key = `${t}:${String(entry.movieId)}`;
+              if (seen.has(key)) return;
+              seen.add(key);
+              nextItems.push({
+                id: `sync-${t}-${entry.movieId}`,
+                type: t,
                 mediaId: entry.movieId,
-                title: entry.title || `Movie #${entry.movieId}`,
+                title: entry.title || (isMusicEntry ? 'Music Album' : `Movie #${entry.movieId}`),
                 posterUrl: entry.poster_path
                   ? entry.poster_path.startsWith('http')
                     ? entry.poster_path
                     : `https://image.tmdb.org/t/p/w500${entry.poster_path}`
-                  : null,
-                rating: entry.userRating,
-                review: entry.reviewContent,
+                  : undefined,
+                userRating: entry.userRating,
+                reviewContent: entry.reviewContent,
                 loggedAt: entry.watchedAt || new Date().toISOString(),
-              }));
-            return [...prev, ...syncedDiary];
+              });
+            });
+
+            return [...nextItems, ...prev].sort(
+              (a, b) => new Date(b.loggedAt).getTime() - new Date(a.loggedAt).getTime()
+            );
           });
         }
       })
