@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { FeedCard } from './FeedCard';
+import { SocialPostInteractions } from './SocialPostInteractions';
 import { SutraPost } from '@/types/sutra';
 import {
   Flame,
@@ -72,6 +73,17 @@ export function GlobalFeed() {
 
   useEffect(() => {
     setUserPosts(getLocalUserTeaPosts());
+    fetch('/api/social/posts')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (Array.isArray(d?.posts) && d.posts.length > 0) {
+          setUserPosts((prev) => {
+            const seen = new Set(d.posts.map((p: any) => p.id));
+            return [...d.posts, ...prev.filter((p) => !seen.has(p.id))];
+          });
+        }
+      })
+      .catch(() => {});
     fetchFriendsLists().then(({ following: fg, followers: fr }) => {
       setFollowing(fg);
       setFollowers(fr);
@@ -172,7 +184,7 @@ export function GlobalFeed() {
     };
   }, [fetchFeed, loading, loadingMore, hasMore, primaryTab]);
 
-  const handlePublishPost = (e: React.FormEvent) => {
+  const handlePublishPost = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newPostText.trim()) return;
     let username = 'cinephile';
@@ -186,12 +198,35 @@ export function GlobalFeed() {
       }
     } catch {}
 
+    const content = newPostText.trim();
+    const movieTitle = newPostMovie.trim() || undefined;
+    const tags = movieTitle ? [movieTitle.replace(/\s+/g, '')] : ['CultPop'];
+
+    try {
+      const res = await fetch('/api/social/posts', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, mediaTitle: movieTitle, tags }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.post) {
+          setUserPosts((prev) => [data.post, ...prev]);
+          setNewPostText('');
+          setNewPostMovie('');
+          setShowComposer(false);
+          toast.success('Posted to Social Feed');
+          return;
+        }
+      }
+    } catch {}
+
     const created = addLocalUserTeaPost({
       author: username,
       avatar,
-      content: newPostText.trim(),
-      movieTitle: newPostMovie.trim() || undefined,
-      tags: newPostMovie.trim() ? [newPostMovie.trim().replace(/\s+/g, '')] : ['CultPop'],
+      content,
+      movieTitle,
+      tags,
     });
     setUserPosts((prev) => [created, ...prev]);
     setNewPostText('');
@@ -478,10 +513,15 @@ export function GlobalFeed() {
           {userPosts.map((up) => (
             <div
               key={up.id}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-2"
+              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-2.5"
             >
               <div className="flex items-center justify-between text-xs">
-                <span className="font-medium text-[var(--text-primary)]">@{up.author}</span>
+                <Link
+                  href={`/u/${encodeURIComponent(up.author)}`}
+                  className="font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                >
+                  @{up.author}
+                </Link>
                 <span className="text-[var(--text-muted)]">
                   {new Date(up.timestamp).toLocaleDateString()}
                 </span>
@@ -492,6 +532,7 @@ export function GlobalFeed() {
                   {up.movieTitle}
                 </span>
               )}
+              <SocialPostInteractions targetId={`post:${up.id}`} />
             </div>
           ))}
 
@@ -558,6 +599,7 @@ export function GlobalFeed() {
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {new Date(act.timestamp).toLocaleDateString()}
                     </p>
+                    <SocialPostInteractions targetId={`act:${act.id}`} />
                   </div>
                 </div>
               );
