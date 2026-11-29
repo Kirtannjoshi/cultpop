@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { FeedCard } from './FeedCard';
 import { SocialPostInteractions } from './SocialPostInteractions';
+import { CommunitiesPanel, CommunityItem } from './CommunitiesPanel';
 import { SutraPost } from '@/types/sutra';
 import {
   Flame,
@@ -61,6 +62,7 @@ export function GlobalFeed() {
   const [showComposer, setShowComposer] = useState(false);
   const [newPostText, setNewPostText] = useState('');
   const [newPostMovie, setNewPostMovie] = useState('');
+  const [selectedCommunity, setSelectedCommunity] = useState<CommunityItem | null>(null);
 
   // Friends & Activity state
   const [following, setFollowing] = useState<FriendUser[]>([]);
@@ -206,7 +208,13 @@ export function GlobalFeed() {
       const res = await fetch('/api/social/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ content, mediaTitle: movieTitle, tags }),
+        body: JSON.stringify({
+          content,
+          mediaTitle: movieTitle,
+          tags,
+          communityId: selectedCommunity?.id || undefined,
+          communityName: selectedCommunity?.name || undefined,
+        }),
       });
       if (res.ok) {
         const data = await res.json();
@@ -424,13 +432,25 @@ export function GlobalFeed() {
               />
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
-              <input
-                type="text"
-                value={newPostMovie}
-                onChange={(e) => setNewPostMovie(e.target.value)}
-                placeholder="Tag a movie, album, or artist (optional)"
-                className="flex-1 bg-[var(--background)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
-              />
+              <div className="flex-1 flex items-center gap-2">
+                {selectedCommunity && (
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCommunity(null)}
+                    className="px-2 py-1 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-medium shrink-0 cursor-pointer"
+                    title="Clear community filter"
+                  >
+                    #{selectedCommunity.name} ×
+                  </button>
+                )}
+                <input
+                  type="text"
+                  value={newPostMovie}
+                  onChange={(e) => setNewPostMovie(e.target.value)}
+                  placeholder="Tag a movie, album, or artist (optional)"
+                  className="flex-1 bg-[var(--background)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+                />
+              </div>
               <button
                 type="submit"
                 disabled={!newPostText.trim()}
@@ -514,19 +534,34 @@ export function GlobalFeed() {
             )}
           </div>
 
+          {/* Communities Creation & Discovery */}
+          <CommunitiesPanel
+            selectedCommunityId={selectedCommunity?.id || null}
+            onSelectCommunity={setSelectedCommunity}
+          />
+
           {/* User Posts */}
-          {userPosts.map((up) => (
+          {userPosts
+            .filter((up: any) => !selectedCommunity || up.communityId === selectedCommunity.id)
+            .map((up: any) => (
             <div
               key={up.id}
               className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-2.5"
             >
               <div className="flex items-center justify-between text-xs">
-                <Link
-                  href={`/u/${encodeURIComponent(up.author)}`}
-                  className="font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
-                >
-                  @{up.author}
-                </Link>
+                <div className="flex items-center gap-2">
+                  <Link
+                    href={`/u/${encodeURIComponent(up.author)}`}
+                    className="font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
+                  >
+                    @{up.author}
+                  </Link>
+                  {up.communityName && (
+                    <span className="px-2 py-0.5 rounded bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-secondary)]">
+                      {up.communityName}
+                    </span>
+                  )}
+                </div>
                 <span className="text-[var(--text-muted)]">
                   {new Date(up.timestamp).toLocaleDateString()}
                 </span>
