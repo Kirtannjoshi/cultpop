@@ -74,7 +74,21 @@ export async function GET(request: NextRequest) {
       });
     }
 
-    // Otherwise return conversation list + total unread count
+    // Otherwise return conversation list + message requests + total unread count
+    const { ObjectId } = await import('mongodb');
+    const meUser = ObjectId.isValid(me.id)
+      ? await db.collection('users').findOne(
+          { _id: new ObjectId(me.id) },
+          { projection: { following: 1, followers: 1, acceptedMessagePeers: 1 } }
+        )
+      : null;
+
+    const connectedSet = new Set<string>([
+      ...(Array.isArray(meUser?.following) ? meUser.following.map(String) : []),
+      ...(Array.isArray(meUser?.followers) ? meUser.followers.map(String) : []),
+      ...(Array.isArray(meUser?.acceptedMessagePeers) ? meUser.acceptedMessagePeers.map(String) : []),
+    ]);
+
     const allMsgs = await messagesCol
       .find({ $or: [{ senderId: me.id }, { recipientId: me.id }] })
       .sort({ createdAt: -1 })
@@ -82,9 +96,11 @@ export async function GET(request: NextRequest) {
       .toArray();
 
     const convMap = new Map<string, any>();
+    const sentToSet = new Set<string>();
     let unreadTotal = 0;
 
     for (const m of allMsgs) {
+      if (m.senderId === me.id) sentToSet.add(String(m.recipientId));
       const isIncoming = m.recipientId === me.id;
       if (isIncoming && !m.readAt) unreadTotal += 1;
       const otherId = isIncoming ? m.senderId : m.recipientId;
@@ -103,10 +119,21 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    const conversations: any[] = [];
+    const requests: any[] = [];
+    convMap.forEach((conv, peerKey) => {
+      if (connectedSet.has(peerKey) || sentToSet.has(peerKey)) {
+        conversations.push(conv);
+      } else {
+        requests.push(conv);
+      }
+    });
+
     return NextResponse.json({
       me,
       unreadTotal,
-      conversations: Array.from(convMap.values()),
+      conversations,
+      requests,
     });
   } catch (err: any) {
     return NextResponse.json({ error: err?.message || 'Failed to load messages' }, { status: 500 });
@@ -120,12 +147,33 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const { recipientId, recipientUsername, text } = await request.json();
+    const body = await request.json();
+    const db = await getDb();
+
+    if (body?.action === 'acceptRequest' && body?.peerId) {
+      const { ObjectId } = await import('mongodb');
+      if (ObjectId.isValid(me.id)) {
+        await db.collection('users').updateOne(
+          { _id: new ObjectId(me.id) },
+          { $addToSet: { acceptedMessagePeers: String(body.peerId) } }
+        );
+      }
+      return NextResponse.json({ success: true });
+    }
+
+    if (body?.action === 'declineRequest' && body?.peerId) {
+      await db.collection('messages').deleteMany({
+        senderId: String(body.peerId),
+        recipientId: me.id,
+      });
+      return NextResponse.json({ success: true });
+    }
+
+    const { recipientId, recipientUsername, text } = body;
     if (!recipientId || !text || !String(text).trim()) {
       return NextResponse.json({ error: 'recipientId and text are required' }, { status: 400 });
     }
 
-    const db = await getDb();
     const doc = {
       senderId: me.id,
       senderUsername: me.username,

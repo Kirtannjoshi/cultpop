@@ -14,8 +14,10 @@ import {
   Activity,
   Film,
   FolderPlus,
+  MessageSquare,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import { InboxMessagesPanel } from '@/components/InboxMessagesPanel';
 
 interface FriendRequestItem {
   _id: string;
@@ -55,7 +57,7 @@ export default function InboxPage() {
   const [activityPage, setActivityPage] = useState(1);
   const [hasMoreActivity, setHasMoreActivity] = useState(false);
 
-  const [primaryTab, setPrimaryTab] = useState<'notifications' | 'activity'>('notifications');
+  const [primaryTab, setPrimaryTab] = useState<'notifications' | 'messages' | 'activity'>('notifications');
   const [loading, setLoading] = useState(true);
   const [unauthenticated, setUnauthenticated] = useState(false);
 
@@ -86,6 +88,11 @@ export default function InboxPage() {
 
   useEffect(() => {
     loadInbox(1, false);
+    const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.hidden) return;
+      loadInbox(1, false);
+    }, 15000);
+    return () => clearInterval(timer);
   }, [loadInbox]);
 
   const handleRespondRequest = async (requestId: string, decision: 'accepted' | 'declined') => {
@@ -179,6 +186,18 @@ export default function InboxPage() {
           </button>
           <button
             type="button"
+            onClick={() => setPrimaryTab('messages')}
+            className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              primaryTab === 'messages'
+                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            <MessageSquare size={14} strokeWidth={1.5} />
+            <span>Messages</span>
+          </button>
+          <button
+            type="button"
             onClick={() => setPrimaryTab('activity')}
             className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
               primaryTab === 'activity'
@@ -190,6 +209,8 @@ export default function InboxPage() {
             <span>Activity ({friendActivity.length})</span>
           </button>
         </div>
+
+        {primaryTab === 'messages' && <InboxMessagesPanel />}
 
         {/* TAB 1: NOTIFICATIONS & FRIEND REQUESTS */}
         {primaryTab === 'notifications' && (
