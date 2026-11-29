@@ -323,6 +323,7 @@ export function InboxMessagesPanel() {
                       <button
                         type="button"
                         onClick={() => handleRequestAction(r.peerId, 'declineRequest')}
+                        aria-label={`Decline message request from @${r.peerUsername}`}
                         className="h-7 px-2.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-[11px] text-[var(--text-secondary)] inline-flex items-center justify-center cursor-pointer"
                       >
                         <X size={11} />

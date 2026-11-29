@@ -181,6 +181,7 @@ export function SocialPostInteractions({ targetId }: { targetId: string }) {
         <button
           type="button"
           onClick={handleToggleComments}
+          aria-expanded={commentsOpen}
           className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[var(--background)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border)] transition-colors cursor-pointer"
         >
           <MessageCircle size={12} strokeWidth={1.5} />
@@ -291,3 +292,4 @@ export function SocialPostInteractions({ targetId }: { targetId: string }) {
     </div>
   );
 }
+

@@ -25,10 +25,11 @@ export async function GET(request: NextRequest) {
     const searchQ = (request.nextUrl.searchParams.get('searchUsers') || '').trim();
 
     if (searchQ) {
+      const escapedSearch = searchQ.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const filter =
         searchQ === '*'
-          ? {}
-          : { username: { $regex: searchQ, $options: 'i' } };
+          ? { isBanned: { $ne: true } }
+          : { isBanned: { $ne: true }, username: { $regex: escapedSearch, $options: 'i' } };
       const users = await db
         .collection('users')
         .find(filter, { projection: { _id: 1, username: 1, displayName: 1, bio: 1, avatar: 1, followers: 1 } })
