@@ -17,6 +17,13 @@ interface ProfileEditModalProps {
     username: string;
     avatar?: string;
     bio?: string;
+    socialLinks?: {
+      instagram?: string;
+      twitter?: string;
+      letterboxd?: string;
+      spotify?: string;
+      website?: string;
+    };
     bannerUrl?: string;
     bannerGradient?: string;
     profileBgPattern?: ProfileBgPattern;
@@ -55,6 +62,13 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
   const [activeTab, setActiveTab] = useState<'avatar' | 'banner' | 'background' | 'info'>('avatar');
   const [username, setUsername] = useState(user.username || '');
   const [bio, setBio] = useState(user.bio || '');
+  const [socialLinks, setSocialLinks] = useState({
+    instagram: user.socialLinks?.instagram || '',
+    twitter: user.socialLinks?.twitter || '',
+    letterboxd: user.socialLinks?.letterboxd || '',
+    spotify: user.socialLinks?.spotify || '',
+    website: user.socialLinks?.website || '',
+  });
   const [avatarUrl, setAvatarUrl] = useState(user.avatar || '');
   const [bannerUrl, setBannerUrl] = useState(user.bannerUrl || '');
   const [bannerGradient, setBannerGradient] = useState(user.bannerGradient || BANNER_PRESETS[0].css);
@@ -197,6 +211,7 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
       ...user,
       username: username.trim(),
       bio: bio.trim(),
+      socialLinks,
       avatar: avatarUrl,
       bannerUrl: bannerUrl || undefined,
       bannerGradient: bannerUrl ? undefined : bannerGradient,
@@ -215,6 +230,7 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
         profile: {
           username: updated.username,
           bio: updated.bio,
+          socialLinks: updated.socialLinks,
           avatar: updated.avatar,
           bannerUrl: updated.bannerUrl || '',
           bannerGradient: updated.bannerGradient || '',
@@ -600,6 +616,47 @@ export function ProfileEditModal({ user, isOpen, onClose, onSave }: ProfileEditM
                     onChange={(e) => setBio(e.target.value)}
                     className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] p-3 text-sm text-[var(--text-primary)] outline-none resize-none"
                     placeholder="Tell others what you love watching, listening, or playing..."
+                  />
+                </div>
+
+                <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                  <label className="text-xs font-medium text-[var(--text-secondary)] block">Social links</label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <input
+                      type="text"
+                      value={socialLinks.instagram}
+                      onChange={(e) => setSocialLinks((s) => ({ ...s, instagram: e.target.value }))}
+                      placeholder="Instagram handle or URL"
+                      className="h-9 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3 text-xs text-[var(--text-primary)] outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={socialLinks.twitter}
+                      onChange={(e) => setSocialLinks((s) => ({ ...s, twitter: e.target.value }))}
+                      placeholder="X / Twitter handle or URL"
+                      className="h-9 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3 text-xs text-[var(--text-primary)] outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={socialLinks.letterboxd}
+                      onChange={(e) => setSocialLinks((s) => ({ ...s, letterboxd: e.target.value }))}
+                      placeholder="Letterboxd handle"
+                      className="h-9 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3 text-xs text-[var(--text-primary)] outline-none"
+                    />
+                    <input
+                      type="text"
+                      value={socialLinks.spotify}
+                      onChange={(e) => setSocialLinks((s) => ({ ...s, spotify: e.target.value }))}
+                      placeholder="Spotify profile URL"
+                      className="h-9 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3 text-xs text-[var(--text-primary)] outline-none"
+                    />
+                  </div>
+                  <input
+                    type="text"
+                    value={socialLinks.website}
+                    onChange={(e) => setSocialLinks((s) => ({ ...s, website: e.target.value }))}
+                    placeholder="Personal website (https://...)"
+                    className="w-full h-9 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] px-3 text-xs text-[var(--text-primary)] outline-none"
                   />
                 </div>
               </div>

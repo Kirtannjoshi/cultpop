@@ -45,6 +45,13 @@ const UserSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  socialLinks: {
+    instagram: { type: String, default: '' },
+    twitter: { type: String, default: '' },
+    letterboxd: { type: String, default: '' },
+    spotify: { type: String, default: '' },
+    website: { type: String, default: '' }
+  },
   privacy: {
     isPublicProfile: { type: Boolean, default: true },
     showActivity: { type: Boolean, default: true },

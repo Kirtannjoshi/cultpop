@@ -484,7 +484,12 @@ export function GlobalFeed() {
                           )}
                         </div>
                         <div className="min-w-0">
-                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
+                          <Link
+                            href={`/u/${encodeURIComponent(u.username)}`}
+                            className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] truncate block"
+                          >
+                            @{u.username}
+                          </Link>
                           <p className="text-[11px] text-[var(--text-muted)] truncate">
                             {u.bio ? u.bio : `${u.followersCount || 0} followers`}
                           </p>

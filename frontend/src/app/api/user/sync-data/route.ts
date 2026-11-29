@@ -94,6 +94,7 @@ export async function GET(request: NextRequest) {
         avatar: user.avatar || '',
         displayName: user.displayName || user.username,
         bio: user.bio || '',
+        socialLinks: user.socialLinks || {},
         bannerUrl: user.bannerUrl || '',
         bannerGradient: user.bannerGradient || '',
         profileBgPattern: user.profileBgPattern || 'doodle',
@@ -128,6 +129,15 @@ export async function POST(request: NextRequest) {
       const updateFields: Record<string, any> = { lastActiveAt: new Date() };
       if (p.username) updateFields.username = String(p.username).trim().slice(0, 40);
       if (p.bio !== undefined) updateFields.bio = String(p.bio).slice(0, 280);
+      if (p.socialLinks && typeof p.socialLinks === 'object') {
+        updateFields.socialLinks = {
+          instagram: String(p.socialLinks.instagram || '').trim().slice(0, 120),
+          twitter: String(p.socialLinks.twitter || '').trim().slice(0, 120),
+          letterboxd: String(p.socialLinks.letterboxd || '').trim().slice(0, 120),
+          spotify: String(p.socialLinks.spotify || '').trim().slice(0, 180),
+          website: String(p.socialLinks.website || '').trim().slice(0, 180),
+        };
+      }
       if (p.avatar !== undefined) updateFields.avatar = String(p.avatar);
       if (p.bannerUrl !== undefined) updateFields.bannerUrl = String(p.bannerUrl || '');
       if (p.bannerGradient !== undefined) updateFields.bannerGradient = String(p.bannerGradient || '');
