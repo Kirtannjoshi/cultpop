@@ -28,6 +28,15 @@ export function toObjectId(val: unknown): ObjectId | null {
   return null;
 }
 
+/** Strict guard so new writes never persist stringified ObjectIds or invalid refs. */
+export function requireObjectId(val: unknown, fieldName = 'id'): ObjectId {
+  const oid = toObjectId(val);
+  if (!oid) {
+    throw new Error(`Invalid ObjectId for ${fieldName}`);
+  }
+  return oid;
+}
+
 /** Matches both ObjectId and legacy string userId representations during migration. */
 export function userIdFilter(userId: string | ObjectId) {
   const str = String(userId);
@@ -71,3 +80,4 @@ export function inferMediaSource(mediaType: MediaKind, externalId?: string): Med
   }
   return 'cultpop';
 }
+
