@@ -598,7 +598,7 @@ export default function SettingsPage() {
                   <button
                     type="button"
                     onClick={handleConnectGoogle}
-                    className="h-9 px-4 bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-white text-xs font-medium rounded-[8px] transition-colors duration-150 cursor-pointer"
+                    className="h-9 px-4 bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] text-xs font-medium rounded-[8px] transition-colors duration-150 cursor-pointer"
                   >
                     Link Google
                   </button>

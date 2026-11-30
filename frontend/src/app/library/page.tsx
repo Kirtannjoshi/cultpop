@@ -1202,7 +1202,7 @@ export default function LibraryPage() {
                               />
                             ) : null}
                             <div
-                              className={`fallback-tile w-full h-full flex flex-col items-center justify-between p-3 text-center bg-gradient-to-br from-[#1C1814] via-[#141210] to-[#0E0C0A] select-none ${
+                              className={`fallback-tile w-full h-full flex flex-col items-center justify-between p-3 text-center bg-[var(--surface-elevated)] select-none ${
                                 item.posterUrl ? 'hidden' : 'flex'
                               }`}
                             >
@@ -1278,13 +1278,13 @@ export default function LibraryPage() {
                 </div>
               ) : (
                 /* SPOTIFY COMPACT LIST VIEW */
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[#241F1A]/60">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--border-subtle)]">
                   {processedItems.map((item) => {
                     const href = getMediaHref(item.type, item.id);
                     return (
                       <div
                         key={`list-${item.type}-${item.id}`}
-                        className="flex items-center justify-between p-2.5 sm:p-3 hover:bg-[#1C1814] transition-colors group"
+                        className="flex items-center justify-between p-2.5 sm:p-3 hover:bg-[var(--surface-elevated)] transition-colors group"
                       >
                         <div className="flex items-center gap-3 min-w-0">
                           <Link href={href} className="w-10 h-14 rounded overflow-hidden bg-[var(--background)] shrink-0 block">
@@ -1359,7 +1359,7 @@ export default function LibraryPage() {
                 </p>
                 <Link
                   href="/explore"
-                  className="inline-block mt-2 px-4 py-1.5 bg-[var(--accent)] text-[var(--accent-foreground)] font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-[#ff6245] transition-colors"
+                  className="inline-block mt-2 px-4 py-1.5 bg-[var(--accent)] text-[var(--accent-foreground)] font-medium text-xs rounded-xl hover:bg-[var(--primary-hover)] transition-colors"
                 >
                   Explore Media
                 </Link>
@@ -1396,7 +1396,7 @@ export default function LibraryPage() {
                               />
                             ) : null}
                             <div
-                              className={`film-fallback w-full h-full flex flex-col items-center justify-center p-3 text-center bg-gradient-to-br from-[#1C1814] to-[#120F0D] ${
+                              className={`film-fallback w-full h-full flex flex-col items-center justify-center p-3 text-center bg-[var(--surface-elevated)] ${
                                 posterUrl ? 'hidden' : 'flex'
                               }`}
                             >
@@ -1436,18 +1436,18 @@ export default function LibraryPage() {
               )
             ) : (
               moviesHistory.length > 0 ? (
-                <div className="divide-y divide-[#241F1A] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden">
+                <div className="divide-y divide-[var(--border-subtle)] rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden">
                   {moviesHistory.map((entry) => {
                     const { title, posterUrl } = resolveMovie(entry);
                     return (
-                      <div key={entry._id} className="p-3 sm:p-4 flex items-start justify-between gap-3 hover:bg-[#1C1814] transition-colors">
+                      <div key={entry._id} className="p-3 sm:p-4 flex items-start justify-between gap-3 hover:bg-[var(--surface-elevated)] transition-colors">
                         <div className="flex items-start gap-3 min-w-0">
                           <Link href={`/movie/${entry.movieId}`} className="w-12 aspect-[2/3] rounded overflow-hidden bg-[var(--background)] shrink-0 block">
                             {posterUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img src={posterUrl} alt="" className="w-full h-full object-cover" />
                             ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[var(--text-secondary)] bg-gradient-to-br from-[#1C1814] to-[#141210] p-1 text-center font-medium">
+                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[var(--text-secondary)] bg-[var(--surface-elevated)] p-1 text-center font-medium">
                                 {title}
                               </div>
                             )}
@@ -1619,11 +1619,11 @@ export default function LibraryPage() {
             ) : (
               /* SPOTIFY STYLE TRACK ROW LIST */
               musicLikedTracks.length > 0 ? (
-                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[#241F1A]/60">
+                <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--border-subtle)]">
                   {musicLikedTracks.map((track, idx) => (
                     <div
                       key={track.trackId}
-                      className="flex items-center justify-between p-3 hover:bg-[#1C1814] transition-colors group"
+                      className="flex items-center justify-between p-3 hover:bg-[var(--surface-elevated)] transition-colors group"
                     >
                       <div className="flex items-center gap-3 min-w-0">
                         <span className="text-xs text-[var(--text-secondary)] font-mono w-5 text-center shrink-0">
@@ -1781,19 +1781,19 @@ export default function LibraryPage() {
               </div>
             ) : (
               <div className="py-16 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-6 text-center space-y-3 max-w-lg mx-auto">
-                <div className="w-12 h-12 rounded-full bg-[#1C1814] border border-[var(--border-subtle)] flex items-center justify-center mx-auto text-[var(--accent)]">
+                <div className="w-12 h-12 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center mx-auto text-[var(--accent)]">
                   <Users size={22} />
                 </div>
-                <h3 className="text-sm font-bold text-[var(--text-primary)]">No Starred Creators Yet</h3>
+                <h3 className="text-sm font-medium text-[var(--text-primary)]">No starred creators yet</h3>
                 <p className="text-xs text-[var(--text-secondary)] leading-relaxed">
                   Star your favorite filmmakers, authors, musicians, and game directors to track their filmography and releases in one place.
                 </p>
                 <div className="pt-2">
                   <Link
                     href="/search"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#1C1814] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors"
                   >
-                    <Search size={13} /> Discover Creators
+                    <Search size={13} /> Discover creators
                   </Link>
                 </div>
               </div>
@@ -1807,12 +1807,12 @@ export default function LibraryPage() {
         {activeTab === 'shelves' && (
           <div className="space-y-6">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold text-[var(--text-secondary)]">Custom Media Collections</span>
+              <span className="text-xs font-medium text-[var(--text-secondary)]">Custom media collections</span>
               <button
                 onClick={() => setShowCreateCol(!showCreateCol)}
-                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[#ff6245] text-[var(--accent-foreground)] font-bold text-xs uppercase tracking-wider transition-colors cursor-pointer"
+                className="flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-xs transition-colors cursor-pointer"
               >
-                <FolderPlus size={13} /> New Shelf
+                <FolderPlus size={13} /> New shelf
               </button>
             </div>
 
@@ -1859,7 +1859,7 @@ export default function LibraryPage() {
                     onClick={() => setSelectedCol(col)}
                     className={`p-4 rounded-2xl border transition-all cursor-pointer ${
                       selectedCol?._id === col._id
-                        ? 'border-[var(--accent)] bg-[#1C1814]'
+                        ? 'border-[var(--accent)] bg-[var(--surface-elevated)]'
                         : 'border-[var(--border-subtle)] bg-[var(--surface)] hover:border-[var(--border)]'
                     }`}
                   >

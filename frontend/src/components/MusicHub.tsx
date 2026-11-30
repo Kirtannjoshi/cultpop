@@ -199,13 +199,13 @@ export function MusicHub() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-12 animate-pulse">
-        <div className="h-72 w-full bg-white/5 rounded-3xl border border-white/10" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
+        <div className="h-64 w-full bg-[var(--surface)] rounded-2xl border border-[var(--border-subtle)]" />
         <div className="space-y-4">
-          <div className="h-6 w-48 bg-white/5 rounded-lg" />
+          <div className="h-6 w-44 bg-[var(--surface)] rounded-lg" />
           <div className="flex gap-4 overflow-hidden">
             {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="w-48 aspect-square bg-white/5 rounded-2xl shrink-0 border border-white/5" />
+              <div key={i} className="w-44 aspect-square bg-[var(--surface)] rounded-xl shrink-0 border border-[var(--border-subtle)]" />
             ))}
           </div>
         </div>
@@ -239,25 +239,25 @@ export function MusicHub() {
         : 'Fresh studio albums, LPs, and new releases';
 
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 animate-fadeIn">
-        <div className="flex items-center justify-between border-b border-white/10 pb-4">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+        <div className="flex items-center justify-between border-b border-[var(--border-subtle)] pb-4">
           <button
             onClick={() => setViewAllSection(null)}
-            className="flex items-center gap-2 text-xs font-bold text-neutral-400 hover:text-white transition cursor-pointer"
+            className="flex items-center gap-2 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
           >
-            <ArrowLeft size={16} />
-            <span>Back to Music Hub</span>
+            <ArrowLeft size={16} strokeWidth={1.5} />
+            <span>Back to music hub</span>
           </button>
-          <span className="text-xs text-neutral-500 font-mono">
-            {listToRender.length} Titles
+          <span className="text-xs text-[var(--text-muted)] tabular-nums">
+            {listToRender.length} titles
           </span>
         </div>
 
         <div>
-          <h1 className="text-2xl sm:text-3xl font-black text-[#F4EFEA] font-display">
+          <h1 className="text-2xl sm:text-3xl font-medium text-[var(--text-primary)] font-display tracking-[-0.02em]">
             {title}
           </h1>
-          <p className="text-xs sm:text-sm text-neutral-400 mt-1">
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
             {subtitle}
           </p>
         </div>
@@ -282,36 +282,34 @@ export function MusicHub() {
   // SPOTIFY / APPLE MUSIC STYLE CURATED HUB
   // ═══════════════════════════════════════════════════════════════════════
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-12 sm:space-y-16 pb-28 animate-fadeIn">
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10 sm:space-y-12 pb-24">
 
       {/* ── 1. SPOTLIGHT VINYL RELEASE ─────────────────────────────────── */}
       {spotlightItem && (
-        <section aria-label="Spotlight Album" className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-white/5 via-white/[0.02] to-transparent border border-white/10 p-6 sm:p-8 lg:p-10 shadow-2xl backdrop-blur-xl group">
-          <div className="absolute top-0 right-1/4 w-96 h-96 bg-[#1ED760]/10 rounded-full blur-[100px] pointer-events-none" />
-
-          <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-8 lg:gap-12">
+        <section aria-label="Spotlight Album" className="relative overflow-hidden rounded-[16px] bg-[var(--surface)] border border-[var(--border)] p-5 sm:p-7 lg:p-9 shadow-[var(--shadow-card)] group">
+          <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-10">
             {/* Interactive Vinyl Sleeve Presentation */}
             <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8 text-center sm:text-left w-full lg:w-auto">
               {/* Vinyl Disc & Jacket */}
               <div className="relative shrink-0 flex items-center justify-center">
                 {/* Vinyl Disc that slides out on play/hover */}
                 <div
-                  className={`absolute -right-6 sm:-right-8 w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#0E0D0C] border-2 border-white/10 shadow-2xl flex items-center justify-center transition-all duration-700 pointer-events-none ${
+                  className={`absolute -right-5 sm:-right-7 w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#12110f] border border-white/15 flex items-center justify-center transition-transform duration-500 pointer-events-none ${
                     isSpotlightPlaying
-                      ? 'translate-x-10 sm:translate-x-14 rotate-45'
-                      : 'group-hover:translate-x-6'
+                      ? 'translate-x-10 sm:translate-x-12 rotate-45'
+                      : 'group-hover:translate-x-5'
                   }`}
                 >
                   <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full border border-white/5 flex items-center justify-center">
                     <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/5 flex items-center justify-center">
                       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-white/10 flex items-center justify-center">
                         <div
-                          className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[#1ED760] flex items-center justify-center shadow-inner ${
+                          className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[var(--accent)] flex items-center justify-center ${
                             isSpotlightPlaying ? 'animate-spin' : ''
                           }`}
                           style={{ animationDuration: '4s' }}
                         >
-                          <div className="w-3 h-3 rounded-full bg-[#0B0A09] border border-white/20" />
+                          <div className="w-3 h-3 rounded-full bg-[#12110f] border border-white/20" />
                         </div>
                       </div>
                     </div>
@@ -319,23 +317,24 @@ export function MusicHub() {
                 </div>
 
                 {/* Album Jacket */}
-                <div className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#141210]">
+                <div className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-[12px] overflow-hidden border border-[var(--border)] bg-[var(--surface-elevated)]">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={spotlightItem.artwork ? spotlightItem.artwork.replace('100x100bb', '600x600bb') : ''}
                     alt={spotlightItem.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-104"
+                    className="w-full h-full object-cover"
                   />
                   <button
                     onClick={() => handlePlayAudio(spotlightItem)}
-                    className="absolute inset-0 bg-black/40 hover:bg-black/60 flex items-center justify-center transition-all cursor-pointer text-white"
-                    title={isSpotlightPlaying ? 'Pause Audio' : 'Play 30s Preview'}
+                    className="absolute inset-0 bg-black/35 hover:bg-black/55 flex items-center justify-center transition-colors cursor-pointer text-white"
+                    title={isSpotlightPlaying ? 'Pause audio' : 'Play 30s preview'}
+                    aria-label={isSpotlightPlaying ? 'Pause audio preview' : 'Play 30s audio preview'}
                   >
-                    <div className="w-12 h-12 rounded-full bg-[#1ED760] text-black flex items-center justify-center shadow-2xl hover:scale-110 transition-transform">
+                    <div className="w-11 h-11 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center">
                       {isSpotlightPlaying ? (
-                        <Pause size={20} fill="currentColor" />
+                        <Pause size={18} strokeWidth={1.5} fill="currentColor" />
                       ) : (
-                        <Play size={20} fill="currentColor" className="ml-0.5" />
+                        <Play size={18} strokeWidth={1.5} fill="currentColor" className="ml-0.5" />
                       )}
                     </div>
                   </button>
@@ -343,73 +342,66 @@ export function MusicHub() {
               </div>
 
               {/* Release Info */}
-              <div className="space-y-2.5 max-w-xl">
+              <div className="space-y-2 max-w-xl">
                 <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs">
-                  <span className="px-2.5 py-0.5 rounded-full bg-[#1ED760]/10 border border-[#1ED760]/20 text-[#1ED760] font-bold text-[10px] uppercase tracking-widest flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#1ED760] animate-pulse" />
-                    Spotlight Release
+                  <span className="px-2.5 py-0.5 rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent)] font-medium text-xs">
+                    Spotlight release
                   </span>
-                  <span className="text-[#8C857A] capitalize text-xs">• {spotlightItem.type}</span>
+                  <span className="text-[var(--text-muted)] capitalize">· {spotlightItem.type}</span>
                   {spotlightItem.genre && (
-                    <span className="text-[#8C857A] text-xs">• {spotlightItem.genre}</span>
+                    <span className="text-[var(--text-muted)]">· {spotlightItem.genre}</span>
                   )}
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-black text-[#F4EFEA] leading-tight font-display tracking-tight">
+                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-medium text-[var(--text-primary)] leading-tight font-display tracking-[-0.02em]">
                   {spotlightItem.title}
                 </h2>
 
-                <p className="text-sm sm:text-base text-neutral-300 font-medium">
+                <p className="text-sm sm:text-base text-[var(--text-secondary)] font-medium">
                   {spotlightItem.artist}
                 </p>
 
                 {isSpotlightPlaying && (
-                  <div className="flex items-center gap-1.5 pt-1 text-xs text-[#1ED760] font-mono">
-                    <div className="flex items-end gap-1 h-4">
-                      <span className="w-1 bg-[#1ED760] h-4 animate-pulse rounded-full" />
-                      <span className="w-1 bg-[#1ED760] h-2.5 animate-pulse delay-75 rounded-full" />
-                      <span className="w-1 bg-[#1ED760] h-3.5 animate-pulse delay-150 rounded-full" />
-                      <span className="w-1 bg-[#1ED760] h-2 animate-pulse delay-100 rounded-full" />
-                    </div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider pl-1">Playing 30s Audio Preview</span>
+                  <div className="flex items-center gap-2 pt-1 text-xs text-[var(--accent)] font-medium">
+                    <span>Playing 30s preview</span>
                   </div>
                 )}
               </div>
             </div>
 
             {/* Carousel Switcher & Action Buttons */}
-            <div className="flex flex-col items-center lg:items-end gap-4 shrink-0 w-full lg:w-auto">
+            <div className="flex flex-col items-center lg:items-end gap-3 shrink-0 w-full lg:w-auto">
               {spotlightPool.length > 1 && (
-                <div className="flex items-center gap-2 bg-white/5 px-3 py-1.5 rounded-full border border-white/10">
-                  <span className="text-[11px] font-mono text-[#8C857A] pr-1">
-                    0{spotlightIndex + 1} / 0{spotlightPool.length}
+                <div className="flex items-center gap-2 bg-[var(--background)] px-3 py-1.5 rounded-full border border-[var(--border-subtle)]">
+                  <span className="text-xs tabular-nums text-[var(--text-muted)] pr-1">
+                    {spotlightIndex + 1} / {spotlightPool.length}
                   </span>
                   <button
                     onClick={() => setSpotlightIndex((prev) => (prev > 0 ? prev - 1 : spotlightPool.length - 1))}
-                    className="p-1 rounded-full hover:bg-white/10 text-neutral-400 hover:text-white transition cursor-pointer"
+                    className="p-1 rounded-full hover:bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                     title="Previous release"
                     aria-label="Previous release"
                   >
-                    <ChevronLeft size={14} />
+                    <ChevronLeft size={14} strokeWidth={1.5} />
                   </button>
                   <button
                     onClick={() => setSpotlightIndex((prev) => (prev < spotlightPool.length - 1 ? prev + 1 : 0))}
-                    className="p-1 rounded-full hover:bg-white/10 text-neutral-400 hover:text-white transition cursor-pointer"
+                    className="p-1 rounded-full hover:bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
                     title="Next release"
                     aria-label="Next release"
                   >
-                    <ChevronRight size={14} />
+                    <ChevronRight size={14} strokeWidth={1.5} />
                   </button>
                 </div>
               )}
 
-              <div className="flex flex-wrap items-center justify-center gap-2.5">
+              <div className="flex flex-wrap items-center justify-center gap-2">
                 <button
                   onClick={() => handlePlayAudio(spotlightItem)}
-                  className="px-5 py-2.5 rounded-xl bg-[#1ED760] hover:bg-[#20e266] text-black font-extrabold text-xs uppercase tracking-wider flex items-center gap-2 shadow-lg transition active:scale-95 cursor-pointer"
+                  className="h-9 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  {isSpotlightPlaying ? <Pause size={15} fill="currentColor" /> : <Play size={15} fill="currentColor" />}
-                  <span>{isSpotlightPlaying ? 'Pause Audio' : 'Play Preview'}</span>
+                  {isSpotlightPlaying ? <Pause size={14} strokeWidth={1.5} /> : <Play size={14} strokeWidth={1.5} />}
+                  <span>{isSpotlightPlaying ? 'Pause' : 'Play preview'}</span>
                 </button>
 
                 <button
@@ -424,18 +416,18 @@ export function MusicHub() {
                     });
                     setIsQuickLogOpen(true);
                   }}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition cursor-pointer active:scale-95"
+                  className="h-9 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
-                  <Star size={13} className="text-amber-400" />
+                  <Star size={13} strokeWidth={1.5} className="text-[var(--rating)]" />
                   <span>Log</span>
                 </button>
 
                 <Link
                   href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
-                  className="px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-1.5 transition border border-white/10"
+                  className="h-9 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-xs inline-flex items-center gap-1.5 transition-colors"
                 >
                   <span>Details</span>
-                  <ChevronRight size={14} />
+                  <ChevronRight size={14} strokeWidth={1.5} />
                 </Link>
               </div>
             </div>
@@ -443,28 +435,23 @@ export function MusicHub() {
         </section>
       )}
 
-      {/* ── 2. TOP STREAMS (Horizontal Scroll Carousel with Snap) ─────── */}
+      {/* ── 2. TOP STREAMS ──────────────────────────────────────────────── */}
       {topStreams.length > 0 && (
         <section aria-label="Top Streams" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-1.5 h-6 bg-[#FF4B2B] rounded-full" />
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#FF4B2B] block">
-                  Most Played Worldwide
-                </span>
-                <h2 className="text-lg sm:text-2xl font-black tracking-tight text-[#F4EFEA] font-display">
-                  Top Streams
-                </h2>
-              </div>
+          <div className="flex items-end justify-between">
+            <div>
+              <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+                Top streams
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">Most played worldwide</p>
             </div>
 
             <button
               onClick={() => setViewAllSection('streams')}
-              className="text-xs font-bold text-neutral-400 hover:text-[#FF4B2B] flex items-center gap-1 transition cursor-pointer"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>See all</span>
-              <ChevronRight size={14} />
+              <ChevronRight size={14} strokeWidth={1.5} />
             </button>
           </div>
 
@@ -484,28 +471,23 @@ export function MusicHub() {
         </section>
       )}
 
-      {/* ── 3. POPULAR RIGHT NOW (Horizontal Scroll Carousel with Snap) ── */}
+      {/* ── 3. POPULAR RIGHT NOW ────────────────────────────────────────── */}
       {popularTracks.length > 0 && (
         <section aria-label="Popular Right Now" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-1.5 h-6 bg-[#1ED760] rounded-full" />
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#1ED760] block">
-                  Viral & Rising Hits
-                </span>
-                <h2 className="text-lg sm:text-2xl font-black tracking-tight text-[#F4EFEA] font-display">
-                  Popular Right Now
-                </h2>
-              </div>
+          <div className="flex items-end justify-between">
+            <div>
+              <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+                Popular right now
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">Viral &amp; rising hits</p>
             </div>
 
             <button
               onClick={() => setViewAllSection('popular')}
-              className="text-xs font-bold text-neutral-400 hover:text-[#1ED760] flex items-center gap-1 transition cursor-pointer"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>See all</span>
-              <ChevronRight size={14} />
+              <ChevronRight size={14} strokeWidth={1.5} />
             </button>
           </div>
 
@@ -523,28 +505,23 @@ export function MusicHub() {
         </section>
       )}
 
-      {/* ── 4. NEW RELEASES (Horizontal Scroll Carousel with Snap) ────── */}
+      {/* ── 4. NEW RELEASES ─────────────────────────────────────────────── */}
       {albumReleases.length > 0 && (
         <section aria-label="New Releases" className="space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-1.5 h-6 bg-[#FF8000] rounded-full" />
-              <div>
-                <span className="text-[10px] font-black uppercase tracking-widest text-[#FF8000] block">
-                  Studio Albums & EPs
-                </span>
-                <h2 className="text-lg sm:text-2xl font-black tracking-tight text-[#F4EFEA] font-display">
-                  New Releases
-                </h2>
-              </div>
+          <div className="flex items-end justify-between">
+            <div>
+              <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+                New releases
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">Studio albums &amp; EPs</p>
             </div>
 
             <button
               onClick={() => setViewAllSection('releases')}
-              className="text-xs font-bold text-neutral-400 hover:text-[#FF8000] flex items-center gap-1 transition cursor-pointer"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] inline-flex items-center gap-1 transition-colors cursor-pointer"
             >
               <span>See all</span>
-              <ChevronRight size={14} />
+              <ChevronRight size={14} strokeWidth={1.5} />
             </button>
           </div>
 
@@ -562,32 +539,27 @@ export function MusicHub() {
         </section>
       )}
 
-      {/* ── 5. CHARTS BY REGION (Ranked List Layout) ──────────────────── */}
-      <section aria-label="Charts by Region" className="space-y-6 pt-4 border-t border-white/5">
+      {/* ── 5. CHARTS BY REGION ─────────────────────────────────────────── */}
+      <section aria-label="Charts by Region" className="space-y-5 pt-4 border-t border-[var(--border-subtle)]">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-1.5 h-6 bg-[#8B5CF6] rounded-full" />
-            <div>
-              <span className="text-[10px] font-black uppercase tracking-widest text-[#8B5CF6] block">
-                Official Leaderboard
-              </span>
-              <h2 className="text-lg sm:text-2xl font-black tracking-tight text-[#F4EFEA] font-display">
-                Charts by Region
-              </h2>
-            </div>
+          <div>
+            <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+              Charts by region
+            </h2>
+            <p className="text-xs text-[var(--text-secondary)]">Official leaderboard</p>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             {/* Region Tabs */}
-            <div className="flex items-center gap-1 bg-white/5 p-1 rounded-xl border border-white/10">
+            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border-subtle)]">
               {REGIONS.map((reg) => (
                 <button
                   key={reg.id}
                   onClick={() => setSelectedRegion(reg.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
                     selectedRegion === reg.id
-                      ? 'bg-white/15 text-white font-black shadow-sm'
-                      : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
                   <span>{reg.flag}</span>
@@ -596,22 +568,28 @@ export function MusicHub() {
               ))}
             </div>
 
-            {/* Direct Link to Full Charts Page */}
+            <Link
+              href="/music/concerts"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] transition-colors flex items-center gap-1 shrink-0"
+            >
+              <span>Concerts</span>
+            </Link>
+
             <Link
               href={`/music/charts?chart=top-songs&region=${selectedRegion}`}
-              className="text-xs font-bold text-neutral-400 hover:text-white px-3 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition flex items-center gap-1 shrink-0"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] transition-colors flex items-center gap-1 shrink-0"
             >
-              <span>Full Charts</span>
-              <ChevronRight size={13} />
+              <span>Full charts</span>
+              <ChevronRight size={13} strokeWidth={1.5} />
             </Link>
           </div>
         </div>
 
-        {/* Ranked Track List (Spotify / Apple Music 2-Column Grid) */}
+        {/* Ranked Track List (2-Column Grid) */}
         {loadingRegional ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 animate-pulse">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <div key={i} className="h-16 bg-white/5 rounded-xl border border-white/5" />
+              <div key={i} className="h-16 bg-[var(--surface)] rounded-xl border border-[var(--border-subtle)]" />
             ))}
           </div>
         ) : regionalItems.length > 0 ? (
@@ -624,26 +602,20 @@ export function MusicHub() {
               return (
                 <div
                   key={track.id}
-                  className="flex items-center justify-between p-2.5 sm:p-3 rounded-2xl bg-white/5 hover:bg-white/10 border border-white/10 hover:border-white/20 transition-all duration-200 group"
+                  className="flex items-center justify-between p-2.5 sm:p-3 rounded-[12px] bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--border)] transition-colors group"
                 >
                   <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                     {/* Rank Number */}
                     <span
-                      className={`w-7 text-center font-display font-black text-sm sm:text-base shrink-0 ${
-                        rank === 1
-                          ? 'text-amber-400'
-                          : rank === 2
-                          ? 'text-zinc-200'
-                          : rank === 3
-                          ? 'text-amber-600'
-                          : 'text-neutral-500'
+                      className={`w-7 text-center font-display font-medium tabular-nums text-sm sm:text-base shrink-0 ${
+                        rank <= 3 ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                       }`}
                     >
                       {rank < 10 ? `0${rank}` : rank}
                     </span>
 
                     {/* Artwork + Play button */}
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-black shrink-0 border border-white/10">
+                    <div className="relative w-12 h-12 rounded-[10px] overflow-hidden bg-[var(--surface-elevated)] shrink-0 border border-[var(--border-subtle)]">
                       {track.cover ? (
                         <Image
                           src={track.cover}
@@ -653,8 +625,8 @@ export function MusicHub() {
                           className="object-cover"
                         />
                       ) : (
-                        <div className="w-full h-full flex items-center justify-center text-neutral-600">
-                          <Music2 size={18} />
+                        <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">
+                          <Music2 size={18} strokeWidth={1.5} />
                         </div>
                       )}
                       <button
@@ -668,24 +640,24 @@ export function MusicHub() {
                             sourceIds: track.extra?.sourceIds || {},
                           })
                         }
-                        className="absolute inset-0 bg-black/40 hover:bg-black/60 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
-                        title={isThisPlaying ? 'Pause' : 'Play Preview'}
-                        aria-label={isThisPlaying ? 'Pause' : 'Play Preview'}
+                        className="absolute inset-0 bg-black/45 hover:bg-black/60 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        title={isThisPlaying ? 'Pause' : 'Play preview'}
+                        aria-label={isThisPlaying ? 'Pause' : 'Play preview'}
                       >
                         {isThisPlaying ? (
-                          <Pause size={16} fill="currentColor" />
+                          <Pause size={16} strokeWidth={1.5} fill="currentColor" />
                         ) : (
-                          <Play size={16} fill="currentColor" className="ml-0.5" />
+                          <Play size={16} strokeWidth={1.5} fill="currentColor" className="ml-0.5" />
                         )}
                       </button>
                     </div>
 
                     {/* Metadata */}
                     <div className="min-w-0 pr-2">
-                      <h4 className="text-xs sm:text-sm font-bold text-[#F4EFEA] group-hover:text-white truncate">
+                      <h4 className="text-xs sm:text-sm font-medium text-[var(--text-primary)] truncate">
                         {track.title}
                       </h4>
-                      <p className="text-[11px] text-neutral-400 truncate mt-0.5">
+                      <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
                         {artistText}
                       </p>
                     </div>
@@ -705,19 +677,20 @@ export function MusicHub() {
                         });
                         setIsQuickLogOpen(true);
                       }}
-                      className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-amber-400 transition cursor-pointer"
-                      title="Quick Log"
-                      aria-label="Quick Log"
+                      className="p-2 rounded-lg bg-[var(--background)] hover:bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--rating)] transition-colors cursor-pointer"
+                      title="Quick log"
+                      aria-label="Quick log"
                     >
-                      <Star size={13} />
+                      <Star size={14} strokeWidth={1.5} />
                     </button>
 
                     <Link
                       href={`/music/album/${track.extra?.collectionId || track.id}`}
-                      className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-400 hover:text-white transition"
-                      title="Album Details"
+                      className="p-2 rounded-lg bg-[var(--background)] hover:bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+                      title="Album details"
+                      aria-label="Album details"
                     >
-                      <ChevronRight size={14} />
+                      <ChevronRight size={14} strokeWidth={1.5} />
                     </Link>
                   </div>
                 </div>
@@ -725,7 +698,7 @@ export function MusicHub() {
             })}
           </div>
         ) : (
-          <div className="p-8 text-center rounded-2xl bg-white/5 border border-white/10 text-xs text-neutral-500">
+          <div className="p-8 text-center rounded-[14px] bg-[var(--surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-muted)]">
             No regional chart data currently synced for this territory.
           </div>
         )}
@@ -733,10 +706,10 @@ export function MusicHub() {
 
       {/* ── FLOATING AUDIO PREVIEW PLAYER ──────────────────────────────── */}
       {playingItemId && (
-        <div className="fixed bottom-16 md:bottom-6 left-4 right-4 max-w-md mx-auto z-40 bg-[#141210]/95 border border-[#1ED760]/40 rounded-2xl p-3.5 shadow-2xl backdrop-blur-2xl animate-fadeIn flex items-center justify-between gap-4">
+        <div className="fixed bottom-16 md:bottom-6 left-4 right-4 max-w-md mx-auto z-40 bg-[var(--surface)] border border-[var(--border)] rounded-[14px] p-3.5 shadow-xl flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             {playingTrackArtwork ? (
-              <div className="relative w-10 h-10 rounded-xl overflow-hidden shrink-0 border border-white/10">
+              <div className="relative w-10 h-10 rounded-[8px] overflow-hidden shrink-0 border border-[var(--border-subtle)]">
                 <Image
                   src={playingTrackArtwork}
                   alt={playingTrackTitle}
@@ -746,16 +719,16 @@ export function MusicHub() {
                 />
               </div>
             ) : (
-              <div className="p-2.5 rounded-xl bg-[#1ED760]/15 text-[#1ED760] shrink-0">
-                <Music2 size={18} className="animate-pulse" />
+              <div className="p-2.5 rounded-[8px] bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+                <Music2 size={18} strokeWidth={1.5} />
               </div>
             )}
             <div className="min-w-0">
-              <span className="text-[9px] font-black uppercase tracking-widest text-[#1ED760] block">
-                Preview Streaming
+              <span className="text-[11px] font-medium text-[var(--accent)] block">
+                Preview playing
               </span>
-              <p className="text-xs font-bold text-[#F2EDE4] truncate">{playingTrackTitle}</p>
-              <p className="text-[10px] text-neutral-400 truncate">{playingTrackArtist}</p>
+              <p className="text-xs font-medium text-[var(--text-primary)] truncate">{playingTrackTitle}</p>
+              <p className="text-[11px] text-[var(--text-secondary)] truncate">{playingTrackArtist}</p>
             </div>
           </div>
 
@@ -772,10 +745,11 @@ export function MusicHub() {
                   }
                 }
               }}
-              className="p-2 rounded-full bg-[#1ED760] text-black hover:scale-105 transition cursor-pointer"
+              aria-label={isPlaying ? 'Pause' : 'Play'}
+              className="p-2 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] transition-colors cursor-pointer"
               title={isPlaying ? 'Pause' : 'Play'}
             >
-              {isPlaying ? <Pause size={14} fill="currentColor" /> : <Play size={14} fill="currentColor" className="ml-0.5" />}
+              {isPlaying ? <Pause size={14} strokeWidth={1.5} fill="currentColor" /> : <Play size={14} strokeWidth={1.5} fill="currentColor" className="ml-0.5" />}
             </button>
 
             <button
@@ -786,7 +760,8 @@ export function MusicHub() {
                 }
                 setPlayingItemId(null);
               }}
-              className="p-1.5 rounded-full hover:bg-white/10 text-neutral-400 hover:text-white transition cursor-pointer"
+              aria-label="Close audio player"
+              className="p-1.5 rounded-full hover:bg-[var(--surface-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               title="Close player"
             >
               ✕

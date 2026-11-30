@@ -19,6 +19,7 @@
   --success: #4cc38a;
   --error: #e5484d;
   --rating: #e5a93c;
+  --shadow-card: none;
   --ease-editorial: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -27,8 +28,9 @@
   --surface-deepest: #efe9df;
   --surface: #fdfbf7;
   --surface-elevated: #efe9df;
-  --border: rgba(31, 27, 22, 0.12);
-  --border-subtle: rgba(31, 27, 22, 0.08);
+  --border: rgba(31, 27, 22, 0.14);
+  --border-subtle: rgba(31, 27, 22, 0.09);
+  --shadow-card: 0 1px 3px rgba(31, 27, 22, 0.06);
   --text-primary: #1f1b16;
   --text-secondary: #5e554a;
   --text-muted: #7b7266;

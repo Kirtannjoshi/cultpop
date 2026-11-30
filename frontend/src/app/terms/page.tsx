@@ -62,25 +62,39 @@ export default function TermsPage() {
 
         {/* Page Header */}
         <div className="border-b border-[var(--border-subtle)] pb-8 space-y-3">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-[10px] font-medium uppercase tracking-widest">
-            <Scale size={12} strokeWidth={1.5} /> Legal agreement
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[var(--accent-soft)] border border-[var(--accent)]/20 text-[var(--accent)] text-xs font-medium">
+            <Scale size={14} strokeWidth={1.5} /> Legal agreement
           </div>
-          <h1 className="text-3xl sm:text-5xl font-medium tracking-tight font-display text-[var(--text-primary)]">
+          <h1 className="text-3xl sm:text-4xl font-medium tracking-[-0.02em] font-display text-[var(--text-primary)]">
             Terms of service
           </h1>
           <p className="text-sm sm:text-base text-[var(--text-secondary)] max-w-2xl leading-relaxed">
             Welcome to CultPop. Please read these terms carefully before exploring, logging, or reviewing cinema, music, books, and games on our platform.
           </p>
+
+          {/* Table of Contents */}
+          <nav aria-label="Terms sections" className="pt-2 flex flex-wrap gap-2">
+            {sections.map((section, idx) => (
+              <a
+                key={idx}
+                href={`#terms-section-${idx + 1}`}
+                className="px-2.5 py-1 rounded-lg bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
+              >
+                {section.title}
+              </a>
+            ))}
+          </nav>
         </div>
 
         {/* Content Sections */}
-        <div className="space-y-6">
+        <div className="space-y-5">
           {sections.map((section, idx) => {
             const Icon = section.icon;
             return (
               <div
                 key={idx}
-                className="p-6 sm:p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/30 transition-colors duration-200"
+                id={`terms-section-${idx + 1}`}
+                className="scroll-mt-24 p-6 sm:p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/30 transition-colors duration-200"
               >
                 <div className="flex items-center gap-3 mb-3">
                   <div className="w-8 h-8 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center text-[var(--accent)]">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { MessageSquare, Users, ShieldCheck, Send, Plus, Check, X, Search } from 'lucide-react';
+import { MessageSquare, Users, ShieldCheck, Send, Plus, Check, X, Search, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface ConversationSummary {
@@ -218,8 +218,8 @@ export function InboxMessagesPanel() {
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
-        {/* Left Sidebar: Threads / Search / Groups */}
-        <div className="md:col-span-5 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] p-3 space-y-3">
+        {/* Left Sidebar: Threads / Search / Groups (hidden on mobile when a chat is active) */}
+        <div className={`md:col-span-5 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] p-3 space-y-3 ${(activePeer || activeGroup) ? 'hidden md:block' : 'block'}`}>
           {subTab === 'dms' && (
             <>
               <div className="relative">
@@ -427,8 +427,8 @@ export function InboxMessagesPanel() {
           )}
         </div>
 
-        {/* Right Pane: Active Thread */}
-        <div className="md:col-span-7 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] p-4 flex flex-col min-h-[340px]">
+        {/* Right Pane: Active Thread (hidden on mobile when no chat is selected) */}
+        <div className={`md:col-span-7 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] p-4 flex-col min-h-[360px] ${(activePeer || activeGroup) ? 'flex' : 'hidden md:flex'}`}>
           {!activePeer && !activeGroup ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2 text-[var(--text-muted)]">
               <MessageSquare size={22} strokeWidth={1.5} />
@@ -436,10 +436,23 @@ export function InboxMessagesPanel() {
             </div>
           ) : (
             <>
-              <div className="pb-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
-                <span className="text-sm font-medium text-[var(--text-primary)]">
-                  {activePeer ? `@${activePeer.username}` : activeGroup?.name}
-                </span>
+              <div className="pb-3 border-b border-[var(--border-subtle)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActivePeer(null);
+                      setActiveGroup(null);
+                    }}
+                    aria-label="Back to conversations"
+                    className="md:hidden p-1.5 rounded-lg bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                  >
+                    <ArrowLeft size={14} strokeWidth={1.5} />
+                  </button>
+                  <span className="text-sm font-medium text-[var(--text-primary)]">
+                    {activePeer ? `@${activePeer.username}` : activeGroup?.name}
+                  </span>
+                </div>
                 {activeGroup && (
                   <span className="text-[11px] text-[var(--text-muted)]">
                     {activeGroup.members.length} members
