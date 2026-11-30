@@ -151,21 +151,39 @@ export async function toggleFollowArtist(
   const saved = saveLocalFollowedArtists(nextList);
 
   if (typeof window !== 'undefined') {
-    // 1. Primary: NextAuth cookie-backed MongoDB sync
+    const inferredSource =
+      String(normalized.profile_path || '').includes('mzstatic.com') ||
+      /music|pop|singer|musician/i.test(String(normalized.role || ''))
+        ? 'itunes'
+        : 'tmdb';
+
+    // 1. Primary: Unified /api/follows + NextAuth cookie-backed MongoDB sync
     try {
-      await fetch('/api/user/sync-data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'toggleFollowArtist',
-          artist: {
-            id: normalized.id,
+      await Promise.all([
+        fetch('/api/follows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetType: 'person',
+            targetId: normalized.id,
+            source: inferredSource,
             name: normalized.name,
-            role: normalized.role || 'Artist',
-            profile_path: normalized.profile_path || '',
-          },
+          }),
         }),
-      });
+        fetch('/api/user/sync-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'toggleFollowArtist',
+            artist: {
+              id: normalized.id,
+              name: normalized.name,
+              role: normalized.role || 'Artist',
+              profile_path: normalized.profile_path || '',
+            },
+          }),
+        }),
+      ]);
     } catch {}
 
     const token = localStorage.getItem('cultpop_token') || localStorage.getItem('token');
@@ -206,21 +224,39 @@ export async function unfollowArtistById(artistId: string | number): Promise<Fol
   const saved = saveLocalFollowedArtists(current.filter((a) => a.id !== idStr));
 
   if (typeof window !== 'undefined') {
-    // 1. Primary: NextAuth cookie-backed MongoDB sync
+    const removed = current.find((a) => a.id === idStr);
+    const inferredSource =
+      String(removed?.profile_path || '').includes('mzstatic.com') ||
+      /music|pop|singer|musician/i.test(String(removed?.role || ''))
+        ? 'itunes'
+        : 'tmdb';
+
+    // 1. Primary: Unified /api/follows + NextAuth cookie-backed MongoDB sync
     try {
-      await fetch('/api/user/sync-data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'toggleFollowArtist',
-          artist: {
-            id: idStr,
-            name: 'Artist',
-            role: 'Artist',
-            profile_path: '',
-          },
+      await Promise.all([
+        fetch('/api/follows', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            targetType: 'person',
+            targetId: idStr,
+            source: inferredSource,
+          }),
         }),
-      });
+        fetch('/api/user/sync-data', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'toggleFollowArtist',
+            artist: {
+              id: idStr,
+              name: 'Artist',
+              role: 'Artist',
+              profile_path: '',
+            },
+          }),
+        }),
+      ]);
     } catch {}
 
     const token = localStorage.getItem('cultpop_token') || localStorage.getItem('token');
