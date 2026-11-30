@@ -27,6 +27,12 @@ import { CultPopMusicItem } from '@/lib/services/musicReleaseService';
 import { NormalizedMediaItem } from '@/lib/types/mediaSchema';
 import { MusicCoverCard } from './MusicCoverCard';
 import { QuickLogModal } from './QuickLogModal';
+import {
+  FollowedArtist,
+  getLocalFollowedArtists,
+  syncFollowedArtistsFromBackend,
+  FOLLOWED_ARTISTS_EVENT,
+} from '@/lib/services/followedArtistsService';
 
 type ViewAllType = 'streams' | 'popular' | 'releases' | null;
 
@@ -46,6 +52,9 @@ export function MusicHub() {
   const [selectedRegion, setSelectedRegion] = useState<'global' | 'us' | 'in' | 'gb'>('global');
   const [regionalItems, setRegionalItems] = useState<NormalizedMediaItem[]>([]);
   const [loadingRegional, setLoadingRegional] = useState(false);
+
+  // Followed Artists State
+  const [followedArtists, setFollowedArtists] = useState<FollowedArtist[]>([]);
 
   // "See all" expanded view mode
   const [viewAllSection, setViewAllSection] = useState<ViewAllType>(null);
@@ -95,7 +104,20 @@ export function MusicHub() {
 
     fetchMusicCatalog();
 
+    setFollowedArtists(getLocalFollowedArtists().filter((a) => a.type === 'music'));
+    syncFollowedArtistsFromBackend().then((synced) => {
+      setFollowedArtists(synced.filter((a) => a.type === 'music'));
+    });
+
+    const handleFollowUpdate = () => {
+      setFollowedArtists(getLocalFollowedArtists().filter((a) => a.type === 'music'));
+    };
+    window.addEventListener(FOLLOWED_ARTISTS_EVENT, handleFollowUpdate);
+    window.addEventListener('storage', handleFollowUpdate);
+
     return () => {
+      window.removeEventListener(FOLLOWED_ARTISTS_EVENT, handleFollowUpdate);
+      window.removeEventListener('storage', handleFollowUpdate);
       if (audioRef.current) {
         audioRef.current.pause();
       }
@@ -431,6 +453,66 @@ export function MusicHub() {
                 </Link>
               </div>
             </div>
+          </div>
+        </section>
+      )}
+
+      {/* ── 1B. FOLLOWED ARTISTS ROW ─────────────────────────────────────── */}
+      {followedArtists.length > 0 && (
+        <section aria-label="Followed Artists" className="space-y-4">
+          <div className="flex items-end justify-between">
+            <div>
+              <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+                Your artists
+              </h2>
+              <p className="text-xs text-[var(--text-secondary)]">
+                Quick access to artists you follow
+              </p>
+            </div>
+            <Link
+              href="/library?tab=creators"
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] inline-flex items-center gap-1 transition-colors"
+            >
+              <span>Manage</span>
+              <ChevronRight size={14} strokeWidth={1.5} />
+            </Link>
+          </div>
+
+          <div className="flex gap-3 sm:gap-4 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+            {followedArtists.map((artist) => {
+              const avatarSrc = artist.avatar || (artist.profile_path ? `https://image.tmdb.org/t/p/w500${artist.profile_path}` : '');
+              const initial = artist.name.trim().charAt(0).toUpperCase() || 'A';
+              return (
+                <Link
+                  key={artist.id}
+                  href={`/music/artist/${encodeURIComponent(artist.id || artist.name)}`}
+                  className="shrink-0 w-28 sm:w-32 snap-start group flex flex-col items-center text-center gap-2 p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/50 transition-colors"
+                >
+                  <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+                    {avatarSrc ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={avatarSrc}
+                        alt={artist.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span className="text-lg font-medium text-[var(--text-secondary)] font-display">
+                        {initial}
+                      </span>
+                    )}
+                  </div>
+                  <div className="w-full min-w-0">
+                    <p className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors truncate">
+                      {artist.name}
+                    </p>
+                    <p className="text-[11px] text-[var(--text-muted)] truncate">
+                      {artist.role || 'Artist'}
+                    </p>
+                  </div>
+                </Link>
+              );
+            })}
           </div>
         </section>
       )}

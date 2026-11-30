@@ -37,6 +37,7 @@ import {
 } from '@/lib/services/guestMediaService';
 import { resolveContentBatch } from '@/lib/services/contentResolver';
 import { QuickLogModal } from '@/components/QuickLogModal';
+import { LibraryItemCard, LibraryListRow } from '@/components/LibraryItemCard';
 
 interface MovieItem {
   movieId: number;
@@ -1157,176 +1158,30 @@ export default function LibraryPage() {
               </div>
             ) : processedItems.length > 0 ? (
               viewMode === 'grid' ? (
-                /* LETTERBOXD POSTER WALL GRID */
-                <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4">
-                  {processedItems.map((item) => {
-                    const href = getMediaHref(item.type, item.id);
-                    const TypeIcon = item.type === 'game' ? Gamepad2 : item.type === 'music' ? Music : item.type === 'book' ? BookOpen : Film;
-                    return (
-                      <div key={`grid-${item.type}-${item.id}`} className="group relative flex flex-col">
-                        {/* Poster */}
-                        <div className="relative aspect-[2/3] w-full rounded-lg overflow-hidden bg-[var(--surface)] border border-[var(--border-subtle)] group-hover:border-[var(--accent)]/60 transition-all shadow-md">
-                          <Link href={href} className="w-full h-full block">
-                            {item.posterUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
-                                src={item.posterUrl}
-                                alt={item.title}
-                                className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                  const fallback = e.currentTarget.parentElement?.querySelector('.fallback-tile');
-                                  if (fallback) (fallback as HTMLElement).style.display = 'flex';
-                                }}
-                              />
-                            ) : null}
-                            <div
-                              className={`fallback-tile w-full h-full flex flex-col items-center justify-between p-3 text-center bg-[var(--surface-elevated)] select-none ${
-                                item.posterUrl ? 'hidden' : 'flex'
-                              }`}
-                            >
-                              <div className="w-full flex justify-end">
-                                <TypeIcon size={16} className="text-[var(--accent)] opacity-75" />
-                              </div>
-                              <div className="space-y-1 my-auto">
-                                <span className="text-[11px] font-bold text-[var(--text-primary)] line-clamp-3 leading-snug tracking-tight">
-                                  {item.title}
-                                </span>
-                                {item.releaseYear && (
-                                  <span className="text-[10px] text-[var(--text-secondary)] font-mono block opacity-80">
-                                    {item.releaseYear}
-                                  </span>
-                                )}
-                              </div>
-                              <div className="w-full text-center">
-                                <span className="text-[8px] font-mono uppercase tracking-widest text-[var(--text-secondary)]/60">
-                                  {item.subtitle || item.type}
-                                </span>
-                              </div>
-                            </div>
-                          </Link>
-
-                          {/* Subtle Micro Type Tag */}
-                          <div className="absolute top-1.5 left-1.5 pointer-events-none">
-                            <span className={`text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded border backdrop-blur-md shadow-sm ${getCategoryColor(item.type)}`}>
-                              {item.type === 'movie' ? 'Film' : item.type}
-                            </span>
-                          </div>
-
-                          {/* Quick Edit Action on Hover */}
-                          <button
-                            onClick={() =>
-                              setEditingItem({
-                                id: item.id,
-                                title: item.title,
-                                type: item.type,
-                                posterUrl: item.posterUrl,
-                                subtitle: item.subtitle,
-                              })
-                            }
-                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/70 hover:bg-[var(--accent)] text-white hover:text-black flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer shadow-md"
-                            title="Rate or Edit"
-                          >
-                            <Star size={11} fill="currentColor" />
-                          </button>
-                        </div>
-
-                        {/* Title & Metadata */}
-                        <div className="mt-1.5 px-0.5">
-                          <Link
-                            href={href}
-                            className="text-[11px] sm:text-xs font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block leading-tight"
-                            title={item.title}
-                          >
-                            {item.title}
-                          </Link>
-                          <div className="flex items-center justify-between text-[10px] text-[var(--text-secondary)] mt-0.5">
-                            <span className="truncate max-w-[80px]">
-                              {item.subtitle || (item.status === 'completed' ? 'Logged' : 'Queue')}
-                            </span>
-                            {item.userRating && (
-                              <span className="text-amber-400 font-bold flex items-center gap-0.5 shrink-0">
-                                ★ {item.userRating}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
+                /* POSTER & COVER WALL GRID (medium-native aspect ratios) */
+                <div className="grid grid-cols-2 min-[440px]:grid-cols-3 sm:grid-cols-4 md:grid-cols-5 lg:grid-cols-6 xl:grid-cols-7 gap-2.5 sm:gap-3.5 md:gap-4 items-end">
+                  {processedItems.map((item) => (
+                    <LibraryItemCard
+                      key={`grid-${item.type}-${item.id}`}
+                      item={item}
+                      href={getMediaHref(item.type, item.id)}
+                      categoryColorClass={getCategoryColor(item.type)}
+                      onEdit={setEditingItem}
+                    />
+                  ))}
                 </div>
               ) : (
-                /* SPOTIFY COMPACT LIST VIEW */
+                /* COMPACT LIST VIEW */
                 <div className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden divide-y divide-[var(--border-subtle)]">
-                  {processedItems.map((item) => {
-                    const href = getMediaHref(item.type, item.id);
-                    return (
-                      <div
-                        key={`list-${item.type}-${item.id}`}
-                        className="flex items-center justify-between p-2.5 sm:p-3 hover:bg-[var(--surface-elevated)] transition-colors group"
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <Link href={href} className="w-10 h-14 rounded overflow-hidden bg-[var(--background)] shrink-0 block">
-                            {item.posterUrl ? (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img src={item.posterUrl} alt="" className="w-full h-full object-cover" />
-                            ) : (
-                              <div className="w-full h-full flex items-center justify-center text-[9px] text-[var(--text-secondary)]">
-                                {item.type}
-                              </div>
-                            )}
-                          </Link>
-
-                          <div className="min-w-0">
-                            <Link
-                              href={href}
-                              className="text-xs sm:text-sm font-semibold text-[var(--text-primary)] hover:text-[var(--accent)] transition-colors truncate block"
-                            >
-                              {item.title}
-                            </Link>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className={`text-[9px] font-bold uppercase px-1.5 py-0.2 rounded border ${getCategoryColor(item.type)}`}>
-                                {item.type}
-                              </span>
-                              {item.subtitle && (
-                                <span className="text-[11px] text-[var(--text-secondary)] truncate max-w-[150px] sm:max-w-xs">
-                                  {item.subtitle}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-3 shrink-0">
-                          {item.userRating ? (
-                            <span className="text-xs font-bold text-amber-400 flex items-center gap-1 font-mono">
-                              ★ {item.userRating}
-                            </span>
-                          ) : (
-                            <span className="text-[10px] text-[var(--text-secondary)] capitalize">
-                              {item.status}
-                            </span>
-                          )}
-
-                          <button
-                            onClick={() =>
-                              setEditingItem({
-                                id: item.id,
-                                title: item.title,
-                                type: item.type,
-                                posterUrl: item.posterUrl,
-                                subtitle: item.subtitle,
-                              })
-                            }
-                            className="p-1.5 rounded-lg text-[var(--text-secondary)] hover:text-[var(--accent)] hover:bg-white/5 transition-colors cursor-pointer"
-                            title="Rate / Log"
-                          >
-                            <Star size={14} />
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
+                  {processedItems.map((item) => (
+                    <LibraryListRow
+                      key={`list-${item.type}-${item.id}`}
+                      item={item}
+                      href={getMediaHref(item.type, item.id)}
+                      categoryColorClass={getCategoryColor(item.type)}
+                      onEdit={setEditingItem}
+                    />
+                  ))}
                 </div>
               )
             ) : (

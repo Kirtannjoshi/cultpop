@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { UnifiedMediaCard } from '@/components/UnifiedMediaCard';
 import { API_URL } from '../../lib/config';
-import { BookOpen, Clapperboard, Disc3, Gamepad2, User, Search as SearchIcon, TrendingUp } from 'lucide-react';
+import { BookOpen, Clapperboard, Disc3, Gamepad2, User, Search as SearchIcon, TrendingUp, ArrowUpRight } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface Media {
@@ -390,24 +390,39 @@ function SearchContent() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <User size={16} strokeWidth={1.5} className="text-pink-500" />
+                    <User size={16} strokeWidth={1.5} className="text-[var(--accent)]" />
                     <h2 className="text-sm font-medium text-[var(--text-primary)]">Artists & performers</h2>
                   </div>
                   <span className="text-xs text-[var(--text-muted)]">{musicArtists.length} items</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                  {musicArtists.map((item) => (
-                    <UnifiedMediaCard
-                      key={`artist-${item.id}`}
-                      item={{
-                        id: item.artistId || item.id,
-                        title: item.title,
-                        type: 'artist',
-                        posterUrl: item.artworkUrl,
-                        subtitle: item.artistName
-                      }}
-                    />
-                  ))}
+                <div className="flex flex-wrap gap-2.5">
+                  {musicArtists.map((item) => {
+                    const targetId = item.artistId || item.id;
+                    const displayName = item.artistName || item.title;
+                    const initial = displayName.trim().charAt(0).toUpperCase() || 'A';
+                    return (
+                      <Link
+                        key={`artist-${item.id}`}
+                        href={`/music/artist/${encodeURIComponent(String(targetId))}`}
+                        className="group inline-flex items-center gap-2.5 pl-1.5 pr-3 py-1.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors"
+                      >
+                        <span className="w-7 h-7 rounded-full overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+                          {item.artworkUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={item.artworkUrl} alt={displayName} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-xs font-medium text-[var(--text-secondary)] font-display">
+                              {initial}
+                            </span>
+                          )}
+                        </span>
+                        <span className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors">
+                          {displayName}
+                        </span>
+                        <ArrowUpRight size={13} strokeWidth={1.5} className="text-[var(--text-muted)] group-hover:text-[var(--accent)] transition-colors" />
+                      </Link>
+                    );
+                  })}
                 </div>
               </section>
             )}
@@ -422,7 +437,7 @@ function SearchContent() {
                   </div>
                   <span className="text-xs text-[var(--text-muted)]">{musicResults.length} items</span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-7 gap-4">
                   {musicResults.map((item) => (
                     <UnifiedMediaCard
                       key={`music-${item.id}`}
@@ -444,7 +459,7 @@ function SearchContent() {
               <section className="space-y-4">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <BookOpen size={16} strokeWidth={1.5} className="text-purple-500" />
+                    <BookOpen size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
                     <h2 className="text-sm font-medium text-[var(--text-primary)]">Books & literature</h2>
                   </div>
                   <span className="text-xs text-[var(--text-muted)]">{bookResults.length} items</span>
