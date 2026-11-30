@@ -1,11 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { ObjectId } from 'mongodb';
 import { resolveSessionUser } from '@/lib/auth/resolveSessionUser';
+import { dbCollections } from '@/lib/db/collections';
+import {
+  inferMediaSource,
+  parseLogStatus,
+  parseMediaKind,
+  parseMediaSource,
+  requireObjectId,
+  userIdFilter,
+} from '@/lib/db/validators';
 
 export const dynamic = 'force-dynamic';
-
-const VALID_MEDIA_TYPES = new Set(['movie', 'tv', 'music', 'book', 'game']);
-const VALID_STATUSES = new Set(['completed', 'in_progress', 'planned', 'dropped']);
 
 export async function GET(request: NextRequest) {
   try {
@@ -14,55 +19,28 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
     }
 
-    const { db, userIdStr } = auth;
-    const mediaType = request.nextUrl.searchParams.get('mediaType');
-    const userIdMatch = ObjectId.isValid(userIdStr)
-      ? { $in: [userIdStr, new ObjectId(userIdStr)] }
-      : userIdStr;
+    const { userIdStr } = auth;
+    const rawType = request.nextUrl.searchParams.get('mediaType');
+    const mediaType = rawType ? parseMediaKind(rawType) : null;
+    const limit = Math.min(200, Math.max(1, Number(request.nextUrl.searchParams.get('limit') || '100')));
+    const skip = Math.max(0, Number(request.nextUrl.searchParams.get('skip') || '0'));
 
-    const query: Record<string, any> = { userId: userIdMatch };
-    if (mediaType && VALID_MEDIA_TYPES.has(mediaType)) {
+    const query: Record<string, any> = { userId: userIdFilter(userIdStr) };
+    if (mediaType) {
       query.mediaType = mediaType;
     }
 
-    const [unifiedLogs, legacyDiaries] = await Promise.all([
-      db.collection('entertainmentlogs').find(query).sort({ loggedAt: -1 }).toArray().catch(() => []),
-      !mediaType || mediaType === 'movie'
-        ? db.collection('diaries').find({ userId: userIdMatch }).sort({ watchedAt: -1 }).toArray().catch(() => [])
-        : Promise.resolve([]),
-    ]);
+    const logsCol = await dbCollections.logs();
+    const logs = await logsCol
+      .find(query)
+      .sort({ loggedAt: -1 })
+      .skip(skip)
+      .limit(limit)
+      .toArray();
 
-    // Merge legacy movie diaries without duplicating entries already in entertainmentlogs
-    const seen = new Set(unifiedLogs.map((l: any) => `${l.mediaType}:${String(l.mediaId)}`));
-    const normalizedLegacy = legacyDiaries
-      .filter((d: any) => d.movieId && !seen.has(`movie:${String(d.movieId)}`))
-      .map((d: any) => ({
-        _id: String(d._id),
-        userId: userIdStr,
-        mediaId: String(d.movieId),
-        mediaType: 'movie',
-        title: d.title || 'Untitled',
-        subtitle: '',
-        posterUrl: d.poster_path
-          ? String(d.poster_path).startsWith('http')
-            ? d.poster_path
-            : `https://image.tmdb.org/t/p/w500${d.poster_path}`
-          : '',
-        releaseYear: d.release_date ? String(d.release_date).slice(0, 4) : '',
-        status: 'completed',
-        rating: typeof d.userRating === 'number' ? d.userRating : undefined,
-        review: d.reviewContent || '',
-        isLiked: false,
-        isRevisit: false,
-        genres: Array.isArray(d.genres) ? d.genres.map((g: any) => (typeof g === 'string' ? g : g?.name)).filter(Boolean) : [],
-        loggedAt: d.watchedAt || d.createdAt || new Date(),
-      }));
-
-    const logs = [...unifiedLogs, ...normalizedLegacy].sort(
-      (a: any, b: any) => new Date(b.loggedAt || 0).getTime() - new Date(a.loggedAt || 0).getTime()
-    );
-
-    return NextResponse.json({ logs });
+    return NextResponse.json({
+      logs: logs.map((l: any) => ({ ...l, _id: String(l._id), userId: String(l.userId) })),
+    });
   } catch (error: any) {
     console.error('[GET /api/entertainment-logs]', error?.message);
     return NextResponse.json({ error: 'Failed to fetch entertainment logs' }, { status: 500 });
@@ -93,7 +71,8 @@ export async function POST(request: NextRequest) {
       externalIds,
     } = body || {};
 
-    if (!mediaId || !mediaType || !title || !VALID_MEDIA_TYPES.has(String(mediaType))) {
+    const parsedKind = parseMediaKind(mediaType);
+    if (!mediaId || !parsedKind || !title) {
       return NextResponse.json(
         { error: 'Valid mediaId, mediaType, and title are required' },
         { status: 400 }
@@ -105,13 +84,18 @@ export async function POST(request: NextRequest) {
     const normalizedGenres = Array.isArray(genres)
       ? genres.map((g: any) => (typeof g === 'string' ? g : g?.name)).filter(Boolean)
       : [];
+    const resolvedSource = body?.source
+      ? parseMediaSource(body.source, inferMediaSource(parsedKind, String(mediaId)))
+      : inferMediaSource(parsedKind, String(mediaId));
 
     const updateDoc: Record<string, any> = {
+      source: resolvedSource,
+      mediaKey: `${resolvedSource}:${String(mediaId).trim()}`,
       title: String(title).trim(),
       subtitle: subtitle ? String(subtitle).trim() : '',
       posterUrl: posterUrl ? String(posterUrl) : '',
       releaseYear: releaseYear ? String(releaseYear) : '',
-      status: status && VALID_STATUSES.has(String(status)) ? String(status) : 'completed',
+      status: parseLogStatus(status, 'completed'),
       isLiked: Boolean(isLiked),
       isRevisit: Boolean(isRevisit),
       genres: normalizedGenres,
@@ -127,10 +111,10 @@ export async function POST(request: NextRequest) {
       updateDoc.review = review;
     }
 
-    const userObjectId = ObjectId.isValid(userIdStr) ? new ObjectId(userIdStr) : userIdStr;
+    const userObjectId = requireObjectId(userIdStr, 'userId');
     const filter = {
-      userId: ObjectId.isValid(userIdStr) ? { $in: [userIdStr, new ObjectId(userIdStr)] } : userIdStr,
-      mediaType: String(mediaType),
+      userId: userIdFilter(userIdStr),
+      mediaType: parsedKind,
       mediaId: String(mediaId),
     };
 
@@ -153,7 +137,7 @@ export async function POST(request: NextRequest) {
       const movieIdNum = parseInt(String(mediaId), 10);
       await db.collection('diaries').updateOne(
         {
-          userId: ObjectId.isValid(userIdStr) ? { $in: [userIdStr, new ObjectId(userIdStr)] } : userIdStr,
+          userId: userIdFilter(userIdStr),
           movieId: movieIdNum,
         },
         {
@@ -181,3 +165,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to save entertainment log' }, { status: 500 });
   }
 }
+

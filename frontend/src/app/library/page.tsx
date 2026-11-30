@@ -182,34 +182,13 @@ export default function LibraryPage() {
       let fetchedWatchlist: MovieItem[] = [];
       let fetchedDiary: DiaryEntry[] = [];
 
-      if (isBackendToken(token)) {
-        const [wlRes, dyRes] = await Promise.all([
-          fetch(`${API_URL}/api/watchlist?listType=watchlist`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }).catch(() => null),
-          fetch(`${API_URL}/api/diary`, {
-            headers: { Authorization: `Bearer ${token}` },
-          }).catch(() => null),
-        ]);
-
-        if (wlRes && wlRes.ok) {
-          fetchedWatchlist = await wlRes.json();
-        }
-        if (dyRes && dyRes.ok) {
-          fetchedDiary = await dyRes.json();
-        }
-      }
-
-      // Cross-device MongoDB sync (works on mobile & desktop via NextAuth cookie)
+      // Single-source cross-device MongoDB sync (returns unified entertainmentLogs + derived watchlist/diary)
       try {
-        const [syncRes] = await Promise.all([
-          fetch('/api/user/sync-data'),
-          trackingService.syncUnifiedLogsFromServer(),
-        ]);
+        const syncRes = await fetch('/api/user/sync-data');
         if (syncRes.ok) {
           const syncData = await syncRes.json();
           if (Array.isArray(syncData.watchlist)) {
-            fetchedWatchlist = [...fetchedWatchlist, ...syncData.watchlist];
+            fetchedWatchlist = syncData.watchlist;
           }
           if (Array.isArray(syncData.diary)) {
             const legacyMusicIds: string[] = [];
@@ -224,7 +203,7 @@ export default function LibraryPage() {
               }
               return true;
             });
-            fetchedDiary = [...fetchedDiary, ...filmDiaries];
+            fetchedDiary = filmDiaries;
             if (legacyMusicIds.length > 0) {
               const prevWatched = JSON.parse(localStorage.getItem('watched_albums') || '[]').map(String);
               const merged = Array.from(new Set([...prevWatched, ...legacyMusicIds]));
