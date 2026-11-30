@@ -177,8 +177,21 @@ export async function POST(request: NextRequest) {
 
     const { ObjectId } = await import('mongodb');
     if (ObjectId.isValid(String(recipientId))) {
+      const recipientOid = new ObjectId(String(recipientId));
+      if (ObjectId.isValid(me.id)) {
+        const meOid = new ObjectId(me.id);
+        const blocked = await db.collection('blocks').findOne({
+          $or: [
+            { blockerId: meOid, blockedId: recipientOid },
+            { blockerId: recipientOid, blockedId: meOid },
+          ],
+        });
+        if (blocked) {
+          return NextResponse.json({ error: 'Messaging unavailable with this user' }, { status: 403 });
+        }
+      }
       const recipientUser = await db.collection('users').findOne(
-        { _id: new ObjectId(String(recipientId)) },
+        { _id: recipientOid },
         { projection: { privacy: 1, following: 1, followers: 1 } }
       );
       if (recipientUser && recipientUser.privacy?.allowMessages === false) {

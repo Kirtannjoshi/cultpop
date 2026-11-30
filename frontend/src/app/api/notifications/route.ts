@@ -176,6 +176,19 @@ export async function POST(request: NextRequest) {
       if (!toUserId || toUserId === me.id) {
         return NextResponse.json({ error: 'Valid target user required' }, { status: 400 });
       }
+      if (ObjectId.isValid(me.id) && ObjectId.isValid(String(toUserId))) {
+        const meOid = new ObjectId(me.id);
+        const toOid = new ObjectId(String(toUserId));
+        const blocked = await db.collection('blocks').findOne({
+          $or: [
+            { blockerId: meOid, blockedId: toOid },
+            { blockerId: toOid, blockedId: meOid },
+          ],
+        });
+        if (blocked) {
+          return NextResponse.json({ error: 'Friend request unavailable with this user' }, { status: 403 });
+        }
+      }
       const existing = await db.collection('friend_requests').findOne({
         fromUserId: me.id,
         toUserId: String(toUserId),

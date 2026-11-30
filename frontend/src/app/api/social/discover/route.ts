@@ -57,8 +57,22 @@ export async function GET(request: NextRequest) {
       .limit(25)
       .toArray();
 
+    const blockedIds = new Set<string>();
+    if (auth && ObjectId.isValid(myId)) {
+      const myOid = new ObjectId(myId);
+      const blocks = await db
+        .collection('blocks')
+        .find({ $or: [{ blockerId: myOid }, { blockedId: myOid }] })
+        .toArray()
+        .catch(() => []);
+      blocks.forEach((b: any) => {
+        blockedIds.add(String(b.blockerId));
+        blockedIds.add(String(b.blockedId));
+      });
+    }
+
     const matches = users
-      .filter((u: any) => String(u._id) !== myId)
+      .filter((u: any) => String(u._id) !== myId && !blockedIds.has(String(u._id)))
       .map((u: any) => {
         const theirArtists: string[] = Array.isArray(u.followedArtists)
           ? u.followedArtists.map((a: any) => String(a?.name || '').trim()).filter(Boolean)
