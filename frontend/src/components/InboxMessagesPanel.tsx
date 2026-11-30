@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { MessageSquare, Users, ShieldCheck, Send, Plus, Check, X, Search, ArrowLeft } from 'lucide-react';
+import { MessageSquare, Users, ShieldCheck, Send, Plus, Check, CheckCheck, X, Search, ArrowLeft } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface ConversationSummary {
@@ -428,7 +428,7 @@ export function InboxMessagesPanel() {
         </div>
 
         {/* Right Pane: Active Thread (hidden on mobile when no chat is selected) */}
-        <div className={`md:col-span-7 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] p-4 flex-col min-h-[360px] ${(activePeer || activeGroup) ? 'flex' : 'hidden md:flex'}`}>
+        <div className={`md:col-span-7 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] p-4 flex-col min-h-[420px] md:h-[calc(100vh-260px)] ${(activePeer || activeGroup) ? 'flex' : 'hidden md:flex'}`}>
           {!activePeer && !activeGroup ? (
             <div className="flex-1 flex flex-col items-center justify-center text-center space-y-2 text-[var(--text-muted)]">
               <MessageSquare size={22} strokeWidth={1.5} />
@@ -460,9 +460,12 @@ export function InboxMessagesPanel() {
                 )}
               </div>
 
-              <div className="flex-1 overflow-y-auto py-3 space-y-2 max-h-72">
+              <div className="flex-1 overflow-y-auto py-3 space-y-2">
                 {messages.map((m: any, idx: number) => {
                   const isMine = m.senderId === myId;
+                  const timeStr = m.createdAt
+                    ? new Date(m.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                    : '';
                   return (
                     <div
                       key={m._id || idx}
@@ -472,13 +475,23 @@ export function InboxMessagesPanel() {
                         <span className="text-[10px] text-[var(--text-muted)] mb-0.5">@{m.senderUsername}</span>
                       )}
                       <div
-                        className={`px-3 py-2 rounded-xl text-xs max-w-[80%] ${
+                        className={`px-3 py-2 rounded-[14px] text-xs max-w-[80%] ${
                           isMine
                             ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                             : 'bg-[var(--background)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
                         }`}
                       >
                         {m.text}
+                      </div>
+                      <div className="flex items-center gap-1 mt-0.5 px-1 text-[10px] text-[var(--text-muted)] tabular-nums">
+                        {timeStr && <span>{timeStr}</span>}
+                        {isMine && !activeGroup && (
+                          m.readAt ? (
+                            <CheckCheck size={11} className="text-[var(--accent)]" aria-label="Read" />
+                          ) : (
+                            <Check size={11} aria-label="Sent" />
+                          )
+                        )}
                       </div>
                     </div>
                   );

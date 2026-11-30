@@ -63,6 +63,7 @@ export function GlobalFeed() {
   const [newPostText, setNewPostText] = useState('');
   const [newPostMovie, setNewPostMovie] = useState('');
   const [selectedCommunity, setSelectedCommunity] = useState<CommunityItem | null>(null);
+  const [mobileDiscoveryPanel, setMobileDiscoveryPanel] = useState<'none' | 'people' | 'communities'>('none');
 
   // Friends & Activity state
   const [following, setFollowing] = useState<FriendUser[]>([]);
@@ -299,7 +300,7 @@ export function GlobalFeed() {
   });
 
   return (
-    <div className="max-w-2xl mx-auto py-4 sm:py-6 px-2 sm:px-0 space-y-5">
+    <div className={`${primaryTab === 'social' ? 'max-w-5xl' : 'max-w-2xl'} mx-auto py-4 sm:py-6 px-2 sm:px-0 space-y-5`}>
       {/* Two Primary Tabs: Cultural Feed & Social Feed */}
       <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
         <div className="flex items-center gap-2 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border-subtle)]">
@@ -415,14 +416,44 @@ export function GlobalFeed() {
         </div>
       )}
 
-      {/* TAB 2: SOCIAL FEED (Threads-style Direct Composer + Suggested Accounts + Activity) */}
+      {/* TAB 2: SOCIAL FEED (2-Column Desktop: Main Stream + Sticky Discovery Rail; Mobile: Collapsible Pills) */}
       {primaryTab === 'social' && (
-        <div className="space-y-5">
-          {/* Direct Twitter / Threads-style Post Composer */}
-          <form
-            onSubmit={handlePublishPost}
-            className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3"
-          >
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          {/* Mobile Quick Toggles for People & Communities (keeps posts above the fold) */}
+          <div className="lg:hidden flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setMobileDiscoveryPanel((p) => (p === 'people' ? 'none' : 'people'))}
+              className={`h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
+                mobileDiscoveryPanel === 'people'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
+                  : 'bg-[var(--surface)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <UserPlus size={13} strokeWidth={1.5} />
+              <span>Discover people</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMobileDiscoveryPanel((p) => (p === 'communities' ? 'none' : 'communities'))}
+              className={`h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
+                mobileDiscoveryPanel === 'communities'
+                  ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
+                  : 'bg-[var(--surface)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
+              }`}
+            >
+              <Users size={13} strokeWidth={1.5} />
+              <span>Communities</span>
+            </button>
+          </div>
+
+          {/* Left / Main Column: Composer + Threads + Friends Activity */}
+          <div className="lg:col-span-8 space-y-4">
+            {/* Direct Twitter / Threads-style Post Composer */}
+            <form
+              onSubmit={handlePublishPost}
+              className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3"
+            >
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center text-xs font-semibold shrink-0">
                 {(session?.user?.name || 'C').slice(0, 2).toUpperCase()}
@@ -465,95 +496,6 @@ export function GlobalFeed() {
               </button>
             </div>
           </form>
-
-          {/* Find Friends & Account Previews */}
-          <div className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3">
-            <div className="flex items-center justify-between text-xs">
-              <span className="font-medium text-[var(--text-primary)] flex items-center gap-1.5">
-                <UserPlus size={14} strokeWidth={1.5} className="text-[var(--accent)]" />
-                <span>Discover people on CultPop</span>
-              </span>
-              <span className="text-[var(--text-muted)] tabular-nums">
-                {searchResults.length} accounts
-              </span>
-            </div>
-
-            <div className="relative">
-              <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
-              <input
-                type="text"
-                value={friendSearch}
-                onChange={(e) => handleSearchFriends(e.target.value)}
-                placeholder="Filter by username..."
-                className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
-              />
-            </div>
-
-            {searchResults.length > 0 && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-72 overflow-y-auto pr-1">
-                {searchResults.map((u) => {
-                  const isFriend = following.some((f) => f._id === u._id);
-                  return (
-                    <div
-                      key={u._id}
-                      className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border-subtle)] min-w-0"
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0 overflow-hidden">
-                          {u.avatar && (u.avatar.startsWith('http') || u.avatar.startsWith('data:')) ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img src={u.avatar} alt={u.username} className="w-full h-full object-cover" />
-                          ) : (
-                            u.username.slice(0, 2).toUpperCase()
-                          )}
-                        </div>
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <Link
-                              href={`/u/${encodeURIComponent(u.username)}`}
-                              className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] truncate"
-                            >
-                              @{u.username}
-                            </Link>
-                            {u.tasteMatchPct && (
-                              <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-medium tabular-nums shrink-0">
-                                {u.tasteMatchPct}% match
-                              </span>
-                            )}
-                          </div>
-                          <p className="text-[11px] text-[var(--text-muted)] truncate">
-                            {u.sharedArtists && u.sharedArtists.length > 0
-                              ? `Shared: ${u.sharedArtists.join(', ')}`
-                              : u.bio
-                              ? u.bio
-                              : `${u.followersCount || 0} followers`}
-                          </p>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => handleSendFriendRequest(u)}
-                        className={`h-8 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer ${
-                          isFriend
-                            ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)]'
-                            : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                        }`}
-                      >
-                        {isFriend ? <UserCheck size={12} /> : <UserPlus size={12} />}
-                        <span>{isFriend ? 'Connected' : 'Add'}</span>
-                      </button>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-
-          {/* Communities Creation & Discovery */}
-          <CommunitiesPanel
-            selectedCommunityId={selectedCommunity?.id || null}
-            onSelectCommunity={setSelectedCommunity}
-          />
 
           {/* User Posts */}
           {userPosts
@@ -644,7 +586,12 @@ export function GlobalFeed() {
                           ) : (
                             <span className="font-medium">{act.title}</span>
                           )}
-                          {act.rating ? ` · ★ ${act.rating}/5` : ''}
+                          {act.rating ? (
+                            <span className="inline-flex items-center gap-1 ml-1.5 text-[var(--rating)] tabular-nums">
+                              <Star size={11} strokeWidth={1.5} fill="currentColor" />
+                              <span>{act.rating}/5</span>
+                            </span>
+                          ) : null}
                         </>
                       )}
                     </p>
@@ -660,6 +607,99 @@ export function GlobalFeed() {
               );
             })
           )}
+          </div>
+
+          {/* Right Discovery Rail on Desktop (or toggled on Mobile) */}
+          <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4 order-first lg:order-last">
+            {/* Find Friends & Account Previews */}
+            <div className={`${mobileDiscoveryPanel === 'people' ? 'block' : 'hidden'} lg:block p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3`}>
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-[var(--text-primary)] flex items-center gap-1.5">
+                  <UserPlus size={14} strokeWidth={1.5} className="text-[var(--accent)]" />
+                  <span>Discover people</span>
+                </span>
+                <span className="text-[var(--text-muted)] tabular-nums">
+                  {searchResults.length} accounts
+                </span>
+              </div>
+
+              <div className="relative">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+                <input
+                  type="text"
+                  value={friendSearch}
+                  onChange={(e) => handleSearchFriends(e.target.value)}
+                  placeholder="Filter by username"
+                  className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-lg pl-8 pr-3 py-2 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
+                />
+              </div>
+
+              {searchResults.length > 0 && (
+                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                  {searchResults.map((u) => {
+                    const isFriend = following.some((f) => f._id === u._id);
+                    return (
+                      <div
+                        key={u._id}
+                        className="flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border-subtle)] min-w-0"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <div className="w-8 h-8 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0 overflow-hidden">
+                            {u.avatar && (u.avatar.startsWith('http') || u.avatar.startsWith('data:')) ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img src={u.avatar} alt={u.username} className="w-full h-full object-cover" />
+                            ) : (
+                              u.username.slice(0, 2).toUpperCase()
+                            )}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={`/u/${encodeURIComponent(u.username)}`}
+                                className="text-xs font-medium text-[var(--text-primary)] hover:text-[var(--accent)] truncate"
+                              >
+                                @{u.username}
+                              </Link>
+                              {u.tasteMatchPct && (
+                                <span className="px-1.5 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-[10px] font-medium tabular-nums shrink-0">
+                                  {u.tasteMatchPct}%
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[var(--text-muted)] truncate">
+                              {u.sharedArtists && u.sharedArtists.length > 0
+                                ? `Shared: ${u.sharedArtists.join(', ')}`
+                                : u.bio || `${u.followersCount || 0} followers`}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleSendFriendRequest(u)}
+                          className={`h-7 px-2.5 rounded-lg text-xs font-medium inline-flex items-center gap-1 shrink-0 cursor-pointer ${
+                            isFriend
+                              ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)]'
+                              : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                          }`}
+                        >
+                          {isFriend ? <UserCheck size={12} /> : <UserPlus size={12} />}
+                          <span>{isFriend ? 'Connected' : 'Add'}</span>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Communities Creation & Discovery */}
+            <div className={`${mobileDiscoveryPanel === 'communities' ? 'block' : 'hidden'} lg:block`}>
+              <CommunitiesPanel
+                selectedCommunityId={selectedCommunity?.id || null}
+                onSelectCommunity={setSelectedCommunity}
+              />
+            </div>
+          </aside>
         </div>
       )}
     </div>
