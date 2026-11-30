@@ -79,7 +79,7 @@ export function FeedCard({ post }: { post: SutraPost }) {
   const [likeCount, setLikeCount] = useState(0);
   const [likedBy, setLikedBy] = useState<string[]>([]);
   const [reposted, setReposted] = useState(false);
-  const [repostCount, setRepostCount] = useState(3);
+  const [repostCount, setRepostCount] = useState(0);
   const [bookmarked, setBookmarked] = useState(false);
   const [copied, setCopied] = useState(false);
 
@@ -281,23 +281,23 @@ export function FeedCard({ post }: { post: SutraPost }) {
             href={post.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-1.5 text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors cursor-pointer group"
+            className="flex items-center gap-1.5 text-[var(--text-muted)] hover:text-[var(--accent)] transition-colors cursor-pointer"
           >
-            <MessageCircle className="w-4 h-4 group-hover:scale-110 transition-transform" />
-            <span className="text-[11px] font-medium">12</span>
+            <MessageCircle className="w-4 h-4" strokeWidth={1.5} />
+            <span className="text-[11px] font-medium tabular-nums">{post.comments || 0}</span>
           </a>
 
           {/* Repost / Retweet */}
           <button
             onClick={handleRepostToggle}
-            className={`flex items-center gap-1.5 transition-colors cursor-pointer group ${
-              reposted ? 'text-emerald-500' : 'text-[var(--text-muted)] hover:text-emerald-500'
+            className={`flex items-center gap-1.5 transition-colors cursor-pointer ${
+              reposted ? 'text-[var(--accent)]' : 'text-[var(--text-muted)] hover:text-[var(--accent)]'
             }`}
           >
-            <svg className="w-4 h-4 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" strokeWidth={2} viewBox="0 0 24 24">
+            <svg className="w-4 h-4" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" d="M19.5 12c0-1.232-.046-2.453-.138-3.662a4.006 4.006 0 00-3.7-3.7 48.678 48.678 0 00-7.324 0 4.006 4.006 0 00-3.7 3.7c-.017.22-.032.441-.046.662M4.5 12c0 1.232.046 2.453.138 3.662a4.006 4.006 0 003.7 3.7 48.656 48.656 0 007.324 0 4.006 4.006 0 003.7-3.7c.017-.22.032-.441.046-.662M4.5 12l-3-3m3 3l-3 3m15-3l3-3m-3 3l3 3" />
             </svg>
-            <span className="text-[11px] font-medium">{repostCount}</span>
+            <span className="text-[11px] font-medium tabular-nums">{repostCount}</span>
           </button>
 
           {/* Like (Persistent Heart) */}

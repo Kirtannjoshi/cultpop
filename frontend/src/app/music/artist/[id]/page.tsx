@@ -142,9 +142,7 @@ export default function ArtistPage() {
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-12 pt-6 pb-4">
-        <div className="inline-flex items-center h-8 px-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border)]">
-          <BackButton label="Back" />
-        </div>
+        <BackButton label="Back" />
       </div>
 
       {/* Artist Header */}

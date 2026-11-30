@@ -11,6 +11,7 @@ import {
   useTheme,
   ACCENT_PRESETS,
   normalizeHexColor,
+  getAccessibleForeground,
   Theme,
   PosterSize,
 } from '@/components/ThemeProvider';
@@ -440,7 +441,13 @@ export default function SettingsPage() {
                     }`}
                     style={{ backgroundColor: item.color }}
                   >
-                    {isActive && <Check size={14} strokeWidth={2} className="text-white" />}
+                    {isActive && (
+                      <Check
+                        size={14}
+                        strokeWidth={2}
+                        style={{ color: getAccessibleForeground(item.color) }}
+                      />
+                    )}
                   </button>
                 );
               })}
@@ -652,7 +659,7 @@ export default function SettingsPage() {
             {/* 2. Steam */}
             <div className="p-5 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] flex flex-col sm:flex-row sm:items-center justify-between gap-4 transition-[border-color] duration-150 hover:border-[var(--border)]">
               <div className="flex items-center gap-3.5">
-                <div className="w-10 h-10 rounded-[8px] bg-[#171a21] border border-white/10 flex items-center justify-center text-[#66c0f4] shrink-0">
+                <div className="w-10 h-10 rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-[var(--text-primary)] shrink-0">
                   <svg className="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                     <path d="M11.979 0C5.678 0 .511 4.86.022 11.037l6.432 2.658c.545-.371 1.203-.59 1.912-.59.063 0 .125.004.188.006l2.861-4.142V8.91c0-2.495 2.028-4.524 4.524-4.524 2.494 0 4.524 2.029 4.524 4.524s-2.03 4.524-4.524 4.524h-.105l-4.076 2.911c0 .052.005.105.005.159 0 1.875-1.515 3.396-3.395 3.396-1.535 0-2.825-1.018-3.243-2.417L.434 15.24C1.902 20.316 6.516 24 11.979 24c6.627 0 12-5.373 12-12s-5.373-12-12-12zM7.551 16.592l-1.484-.613c.261.602.774 1.077 1.411 1.291.873.293 1.831-.055 2.308-.823l-.004-.002c-.339.141-.71.221-1.101.221-.497 0-.957-.13-1.13-.074zm8.39-10.457c-1.528 0-2.766 1.238-2.766 2.766 0 1.527 1.238 2.766 2.766 2.766 1.527 0 2.766-1.239 2.766-2.766 0-1.528-1.239-2.766-2.766-2.766zm-2.075 2.766c0-1.146.929-2.075 2.075-2.075s2.075.929 2.075 2.075c0 1.145-.929 2.075-2.075 2.075s-2.075-.93-2.075-2.075z" />
                   </svg>
@@ -706,7 +713,7 @@ export default function SettingsPage() {
             <div className="p-5 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[12px] space-y-4 transition-[border-color] duration-150 hover:border-[var(--border)]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3.5">
-                  <div className="w-10 h-10 rounded-[8px] bg-[#14181C] border border-white/10 flex items-center justify-center shrink-0">
+                  <div className="w-10 h-10 rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center shrink-0">
                     <svg className="w-6 h-6" viewBox="0 0 24 24" fill="none">
                       <circle cx="5" cy="12" r="3.8" fill="#FF8000" />
                       <circle cx="12" cy="12" r="3.8" fill="#00E054" />

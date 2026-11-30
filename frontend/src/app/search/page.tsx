@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { UnifiedMediaCard } from '@/components/UnifiedMediaCard';
 import { API_URL } from '../../lib/config';
-import { BookOpen, Clapperboard, Disc3, Gamepad2, User, Sparkles, TrendingUp } from 'lucide-react';
+import { BookOpen, Clapperboard, Disc3, Gamepad2, User, Search as SearchIcon, TrendingUp } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 interface Media {
@@ -241,36 +241,34 @@ function SearchContent() {
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)]">
       {/* Search Header Banner */}
-      <div className="w-full border-b border-[var(--border-subtle)] px-4 sm:px-8 lg:px-16 py-8 md:py-12 bg-[var(--surface)]/80 backdrop-blur-xl">
-        <div className="max-w-4xl mx-auto space-y-4">
-          <span className="text-[10px] font-medium uppercase tracking-widest text-[var(--accent)] bg-[var(--accent-soft)] px-3 py-1 rounded-md border border-[var(--accent)]/20 inline-flex items-center gap-1.5">
-            <Sparkles size={11} /> Unified CultPop search
-          </span>
-          <h1 className="text-2xl sm:text-4xl font-medium font-display text-[var(--text-primary)] tracking-tight">
+      <div className="w-full border-b border-[var(--border-subtle)] px-4 sm:px-8 lg:px-16 py-6 md:py-10 bg-[var(--surface)]">
+        <div className="max-w-4xl mx-auto space-y-3">
+          <h1 className="text-2xl sm:text-3xl font-medium font-display text-[var(--text-primary)] tracking-[-0.02em]">
             Search across media
           </h1>
           <p className="text-xs text-[var(--text-secondary)]">
-            Discover movies, TV series, video games, original motion picture scores, artists, and books in one place.
+            Movies, series, games, music, artists, and books in one place.
           </p>
 
-          <div className="relative pt-2">
-            <svg className="absolute left-4 top-6 w-5 h-5 text-[var(--text-muted)] pointer-events-none" fill="none" stroke="currentColor" strokeWidth={1.5} viewBox="0 0 24 24">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
+          <div className="relative pt-1">
+            <SearchIcon
+              size={18}
+              strokeWidth={1.5}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] pointer-events-none"
+            />
 
             <input
               id="search-input"
               type="text"
-              placeholder="Search movie, TV series, video game, book, soundtrack, or artist..."
+              placeholder="Search movies, albums, artists, books, or games"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              className="w-full bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] focus:ring-1 focus:ring-[var(--accent)] text-[var(--text-primary)] placeholder-[var(--text-muted)] pl-12 pr-12 py-4 text-sm md:text-base outline-none transition-all rounded-2xl"
+              className="w-full h-11 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] text-[var(--text-primary)] placeholder-[var(--text-muted)] pl-11 pr-10 text-sm outline-none transition-colors rounded-[10px]"
             />
 
             {loading && (
-              <div className="absolute right-4 top-6">
-                <div className="w-5 h-5 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
+              <div className="absolute right-3.5 top-1/2 -translate-y-1/2">
+                <div className="w-4 h-4 border-2 border-[var(--accent)]/30 border-t-[var(--accent)] rounded-full animate-spin" />
               </div>
             )}
 
@@ -287,7 +285,8 @@ function SearchContent() {
                   setSearched(false);
                   setActiveCategory('all');
                 }}
-                className="absolute right-4 top-6 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer text-sm"
+                aria-label="Clear search"
+                className="absolute right-3.5 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer text-sm"
               >
                 ✕
               </button>
@@ -300,15 +299,15 @@ function SearchContent() {
               <button
                 key={tab.key}
                 onClick={() => setActiveCategory(tab.key)}
-                className={`px-4 py-2 rounded-xl text-xs font-medium tracking-wide transition-all cursor-pointer whitespace-nowrap border flex items-center gap-1.5 ${
+                className={`px-3.5 py-2 rounded-[8px] text-xs font-medium transition-colors cursor-pointer whitespace-nowrap border flex items-center gap-1.5 ${
                   activeCategory === tab.key
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)] shadow-sm'
-                    : 'bg-[var(--surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)] border-[var(--accent)]'
+                    : 'bg-[var(--background)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] border-[var(--border-subtle)]'
                 }`}
               >
                 <span>{tab.label}</span>
                 {searched && tab.count !== undefined && tab.count > 0 && (
-                  <span className={`text-[9px] px-1.5 py-0.5 rounded-full font-semibold ${activeCategory === tab.key ? 'bg-black/20 text-white' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)]'}`}>
+                  <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium tabular-nums ${activeCategory === tab.key ? 'bg-black/15 text-[var(--accent-foreground)]' : 'bg-[var(--surface-elevated)] text-[var(--text-secondary)]'}`}>
                     {tab.count}
                   </span>
                 )}

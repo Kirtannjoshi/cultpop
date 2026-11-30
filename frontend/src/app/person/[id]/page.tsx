@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { API_URL } from '../../../lib/config';
 import { getSafePosterUrl } from '@/lib/utils/movieImage';
 import { BackButton } from '@/components/BackButton';
-import { ExternalLink, Images, X as CloseIcon } from 'lucide-react';
+import { ExternalLink, Images, Star, X as CloseIcon } from 'lucide-react';
 import {
   getLocalFollowedArtists,
   syncFollowedArtistsFromBackend,
@@ -170,9 +170,7 @@ export default function PersonPage() {
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-20 animate-fadeIn">
       {/* Back navigation */}
       <div className="w-full max-w-6xl mx-auto px-6 lg:px-12 pt-6 pb-4">
-        <div className="inline-flex items-center h-8 px-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border)]">
-          <BackButton label="Back" />
-        </div>
+        <BackButton label="Back" />
       </div>
 
       {/* Actor Header Section */}
@@ -209,10 +207,8 @@ export default function PersonPage() {
                     : 'bg-[var(--surface-elevated)] border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                <span className="text-sm leading-none">
-                  {isFollowing ? '★' : '☆'}
-                </span>
-                <span>{isFollowing ? 'Starred' : 'Star artist'}</span>
+                <Star size={14} strokeWidth={1.5} fill={isFollowing ? 'currentColor' : 'none'} />
+                <span>{isFollowing ? 'Following' : 'Follow'}</span>
               </button>
             </div>
 
