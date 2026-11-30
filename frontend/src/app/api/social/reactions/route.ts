@@ -1,11 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
+import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { resolveSessionUser } from '@/lib/auth/resolveSessionUser';
+import { parseSocialTargetType, parseReactionType } from '@/lib/db/validators';
 
 export const dynamic = 'force-dynamic';
 
-const VALID_REACTIONS = new Set(['like', 'fire', 'mindblown', 'clap']);
+function inferTargetType(targetId: string, explicit?: unknown) {
+  if (explicit) return parseSocialTargetType(explicit, 'post');
+  if (targetId.startsWith('act:')) return 'activity';
+  if (targetId.startsWith('rev:')) return 'review';
+  return 'post';
+}
 
 async function summarizeReactions(db: any, targetId: string, myId: string | null) {
   const rows = await db
@@ -17,7 +24,7 @@ async function summarizeReactions(db: any, targetId: string, myId: string | null
   const myReactions: string[] = [];
 
   rows.forEach((r: any) => {
-    if (VALID_REACTIONS.has(r.reaction)) {
+    if (parseReactionType(r.reaction)) {
       counts[r.reaction] = (counts[r.reaction] || 0) + 1;
       if (myId && String(r.userId) === myId) {
         myReactions.push(r.reaction);
@@ -57,9 +64,10 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json();
     const targetId = String(body?.targetId || '').trim();
-    const reaction = String(body?.reaction || '').trim();
+    const reaction = parseReactionType(body?.reaction);
+    const targetType = inferTargetType(targetId, body?.targetType);
 
-    if (!targetId || !VALID_REACTIONS.has(reaction)) {
+    if (!targetId || !reaction) {
       return NextResponse.json({ error: 'Valid targetId and reaction required' }, { status: 400 });
     }
 
@@ -71,12 +79,32 @@ export async function POST(request: NextRequest) {
       await col.deleteOne({ _id: existing._id });
     } else {
       await col.insertOne({
+        targetType,
         targetId,
         reaction,
         userId: userIdStr,
         username: user.username || 'cinephile',
         createdAt: new Date(),
       });
+
+      // Emit reaction notification for post owners
+      const rawPostId = targetId.startsWith('post:') ? targetId.slice(5) : targetId;
+      if (targetType === 'post' && ObjectId.isValid(rawPostId)) {
+        const post = await db.collection('social_posts').findOne({ _id: new ObjectId(rawPostId) }).catch(() => null);
+        if (post?.authorId && String(post.authorId) !== userIdStr) {
+          await db.collection('notifications').insertOne({
+            recipientId: String(post.authorId),
+            type: 'reaction',
+            actorId: userIdStr,
+            actorUsername: user.username || 'cinephile',
+            targetType,
+            targetId,
+            message: `@${user.username || 'Someone'} reacted to your post`,
+            readAt: null,
+            createdAt: new Date(),
+          }).catch(() => {});
+        }
+      }
     }
 
     const summary = await summarizeReactions(db, targetId, userIdStr);
@@ -86,3 +114,4 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to toggle reaction' }, { status: 500 });
   }
 }
+

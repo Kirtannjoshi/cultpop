@@ -62,12 +62,39 @@ export async function GET(request: NextRequest) {
       ? { $in: [userIdStr, new ObjectId(userIdStr)] }
       : userIdStr;
 
-    const [watchlist, diary, entertainmentLogs, collections] = await Promise.all([
-      db.collection('watchlists').find({ userId: userIdMatch, listType: { $ne: 'likes' } }).sort({ addedAt: -1 }).toArray().catch(() => []),
-      db.collection('diaries').find({ userId: userIdMatch }).sort({ watchedAt: -1 }).toArray().catch(() => []),
-      db.collection('entertainmentlogs').find({ userId: userIdMatch }).sort({ loggedAt: -1 }).toArray().catch(() => []),
-      db.collection('collections').find({ userId: userIdMatch }).sort({ createdAt: -1 }).toArray().catch(() => []),
+    const [entertainmentLogs, collections] = await Promise.all([
+      db.collection('entertainmentlogs').find({ userId: userIdMatch }).sort({ loggedAt: -1 }).limit(200).toArray().catch(() => []),
+      db.collection('collections').find({ userId: userIdMatch }).sort({ createdAt: -1 }).limit(50).toArray().catch(() => []),
     ]);
+
+    // Derive backwards-compatible watchlist & diary arrays from unified entertainmentlogs
+    const watchlist = entertainmentLogs
+      .filter((l: any) => l.status === 'planned')
+      .map((l: any) => ({
+        _id: String(l._id),
+        movieId: /^\d+$/.test(String(l.mediaId)) ? Number(l.mediaId) : l.mediaId,
+        mediaType: l.mediaType,
+        title: l.title,
+        poster_path: l.posterUrl || '',
+        release_date: l.releaseYear || '',
+        listType: 'watchlist',
+        addedAt: l.loggedAt,
+      }));
+
+    const diary = entertainmentLogs
+      .filter((l: any) => l.status === 'completed' || !l.status)
+      .map((l: any) => ({
+        _id: String(l._id),
+        movieId: /^\d+$/.test(String(l.mediaId)) ? Number(l.mediaId) : l.mediaId,
+        mediaType: l.mediaType,
+        title: l.title,
+        poster_path: l.posterUrl || '',
+        release_date: l.releaseYear || '',
+        userRating: l.rating,
+        reviewContent: l.review || '',
+        genres: l.genres || [],
+        watchedAt: l.loggedAt,
+      }));
 
     const followingIds = (user.following || []).map((id: any) =>
       ObjectId.isValid(String(id)) ? new ObjectId(String(id)) : String(id)
