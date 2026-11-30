@@ -1,7 +1,7 @@
 export const dynamic = 'force-dynamic';
 
 import { Metadata } from 'next';
-import { HomeClientLayout } from '@/components/HomeClientLayout';
+import { ExploreHubClient } from '@/components/ExploreHubClient';
 import { API_URL } from '@/lib/config';
 import { Suspense } from 'react';
 
@@ -60,18 +60,18 @@ export default async function ExplorePage() {
   const trendingMovies = await getTrendingMovies();
 
   return (
-    <div className="min-h-screen text-[#F2EDE4] w-full selection:bg-[#FF4B2B] selection:text-[#0B0A09]">
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] w-full selection:bg-[var(--accent)] selection:text-[var(--accent-foreground)]">
       <Suspense
         fallback={
           <div className="min-h-[50vh] flex items-center justify-center">
             <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 rounded-full border-2 border-t-[#FF4B2B] border-[#3A332B] animate-spin" />
-              <span className="text-xs text-[#8C857A]">Loading media...</span>
+              <div className="w-7 h-7 rounded-full border-2 border-t-[var(--accent)] border-[var(--border)] animate-spin" />
+              <span className="text-xs text-[var(--text-secondary)]">Loading explore</span>
             </div>
           </div>
         }
       >
-        <HomeClientLayout trendingMovies={trendingMovies} />
+        <ExploreHubClient trendingMovies={trendingMovies} />
       </Suspense>
     </div>
   );

@@ -20,7 +20,8 @@ import {
   Plus,
   Check,
   Disc3,
-  Volume2
+  Volume2,
+  X,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CultPopMusicItem } from '@/lib/services/musicReleaseService';
@@ -213,10 +214,10 @@ export function MusicHub() {
   const albumReleases = newAlbums.length > 0 ? newAlbums : notableReleases;
 
   const REGIONS = [
-    { id: 'global' as const, label: 'Global', flag: '🌍' },
-    { id: 'us' as const, label: 'United States', flag: '🇺🇸' },
-    { id: 'in' as const, label: 'India', flag: '🇮🇳' },
-    { id: 'gb' as const, label: 'United Kingdom', flag: '🇬🇧' },
+    { id: 'global' as const, label: 'Global', short: 'Global' },
+    { id: 'us' as const, label: 'United States', short: 'US' },
+    { id: 'in' as const, label: 'India', short: 'IN' },
+    { id: 'gb' as const, label: 'United Kingdom', short: 'UK' },
   ];
 
   if (loading) {
@@ -633,18 +634,19 @@ export function MusicHub() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Region Tabs */}
-            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border-subtle)]">
+            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)]">
               {REGIONS.map((reg) => (
                 <button
                   key={reg.id}
                   onClick={() => setSelectedRegion(reg.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`px-3 py-1.5 rounded-[8px] text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
                     selectedRegion === reg.id
-                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)]'
+                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  <span>{reg.flag}</span>
+                  {reg.id === 'global' && <Globe size={13} strokeWidth={1.5} className="text-[var(--text-muted)]" />}
+                  <span className="sm:hidden">{reg.short}</span>
                   <span className="hidden sm:inline">{reg.label}</span>
                 </button>
               ))}
@@ -788,7 +790,7 @@ export function MusicHub() {
 
       {/* ── FLOATING AUDIO PREVIEW PLAYER ──────────────────────────────── */}
       {playingItemId && (
-        <div className="fixed bottom-16 md:bottom-6 left-4 right-4 max-w-md mx-auto z-40 bg-[var(--surface)] border border-[var(--border)] rounded-[14px] p-3.5 shadow-xl flex items-center justify-between gap-4">
+        <div className="fixed bottom-16 md:bottom-6 left-4 right-4 max-w-md mx-auto z-40 bg-[var(--surface)] border border-[var(--border)] rounded-[14px] p-3.5 shadow-[var(--shadow-card)] flex items-center justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
             {playingTrackArtwork ? (
               <div className="relative w-10 h-10 rounded-[8px] overflow-hidden shrink-0 border border-[var(--border-subtle)]">
@@ -846,7 +848,7 @@ export function MusicHub() {
               className="p-1.5 rounded-full hover:bg-[var(--surface-elevated)] text-[var(--text-muted)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
               title="Close player"
             >
-              ✕
+              <X size={15} strokeWidth={1.5} />
             </button>
           </div>
         </div>

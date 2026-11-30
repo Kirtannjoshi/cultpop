@@ -11,13 +11,14 @@ import {
   Settings,
   User as UserIcon,
   LogOut,
-  Bell,
   BookOpen,
   Library,
   FolderHeart,
   Shield,
   Compass,
 } from 'lucide-react';
+import InboxSendIcon from '@/components/icons/InboxSendIcon';
+import NotificationIcon from '@/components/icons/NotificationIcon';
 import { useTheme } from '@/components/ThemeProvider';
 import { isCategoryEnabled } from '@/config/features';
 
@@ -144,7 +145,11 @@ export function Navbar() {
     {
       label: 'Tea',
       href: '/tea',
-      isActive: pathname.startsWith('/tea') || pathname.startsWith('/feed'),
+      isActive:
+        pathname.startsWith('/tea') ||
+        pathname.startsWith('/feed') ||
+        pathname.startsWith('/artifacts') ||
+        pathname.startsWith('/lines'),
     },
     {
       label: 'Profile',
@@ -237,16 +242,32 @@ export function Navbar() {
               type="button"
               whileTap={{ scale: 0.98 }}
               transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
-              onClick={() => router.push('/inbox')}
-              aria-label="Notifications and friend requests"
-              title="Notifications & friend requests"
+              onClick={() => router.push('/messages')}
+              aria-label="Direct messages"
+              title="Messages"
               className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors duration-150 cursor-pointer ${
-                pathname.startsWith('/inbox')
+                pathname.startsWith('/messages') || pathname.startsWith('/inbox')
                   ? 'text-[var(--accent)] bg-[var(--surface-elevated)] border border-[var(--border-subtle)]'
                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)]'
               }`}
             >
-              <Bell size={18} strokeWidth={1.5} />
+              <InboxSendIcon size={18} strokeWidth={1.5} />
+            </motion.button>
+
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.98 }}
+              transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              onClick={() => router.push('/notifications')}
+              aria-label="Notifications and friend requests"
+              title="Notifications"
+              className={`relative w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors duration-150 cursor-pointer ${
+                pathname.startsWith('/notifications')
+                  ? 'text-[var(--accent)] bg-[var(--surface-elevated)] border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)]'
+              }`}
+            >
+              <NotificationIcon size={18} strokeWidth={1.5} unread={unreadMessages > 0} />
               {unreadMessages > 0 && (
                 <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-[10px] font-semibold flex items-center justify-center tabular-nums">
                   {unreadMessages > 9 ? '9+' : unreadMessages}

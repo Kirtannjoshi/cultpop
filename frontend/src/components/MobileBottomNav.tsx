@@ -62,7 +62,11 @@ export function MobileBottomNav() {
       label: 'Tea',
       href: '/tea',
       icon: Coffee,
-      isActive: pathname.startsWith('/tea') || pathname.startsWith('/feed'),
+      isActive:
+        pathname.startsWith('/tea') ||
+        pathname.startsWith('/feed') ||
+        pathname.startsWith('/artifacts') ||
+        pathname.startsWith('/lines'),
     },
     {
       label: 'Profile',
