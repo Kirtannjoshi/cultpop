@@ -12,6 +12,7 @@ import {
   ChevronRight,
   ChevronLeft,
   Compass,
+  Eye,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { QuickLogModal } from './QuickLogModal';
@@ -607,64 +608,28 @@ export function HomeClientLayout({
                     </p>
                   )}
 
-                  {/* Primary & Secondary CTAs */}
-                  <div className="flex items-center gap-2.5 pt-1">
+                  {/* Minimal CTAs: Log (+), Details (Eye) */}
+                  <div className="flex items-center gap-2 pt-1">
                     <motion.button
                       whileTap={{ scale: 0.98 }}
                       transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
                       onClick={() => openLogModal(heroMovie)}
-                      className="flex-1 inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] transition-colors duration-150 cursor-pointer"
+                      className="flex-1 inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-sm transition-colors duration-150 cursor-pointer"
                     >
-                      <BookMarked size={16} strokeWidth={1.5} />
-                      <span>Log & Rate</span>
+                      <Plus size={16} strokeWidth={1.5} />
+                      <span>Log</span>
                     </motion.button>
 
                     <Link
                       href={`/movie/${heroMovie.id}`}
-                      className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm transition-colors duration-150"
+                      aria-label="View details"
+                      title="Details"
+                      className="inline-flex items-center justify-center h-10 w-10 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] transition-colors duration-150 shrink-0"
                     >
-                      <Film size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
-                      <span>Details</span>
+                      <Eye size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
                     </Link>
                   </div>
                 </div>
-
-                {/* Up Next 2-Tile Preview Strip (Steam / Apple TV+ inspired) */}
-                {upNextCandidates.length > 0 && (
-                  <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-                    <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                      Up next in spotlight
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {upNextCandidates.map(({ movie, idx }) => {
-                        const thumb = getSafeBackdropUrl(movie.backdrop_path) || getSafePosterUrl(movie.poster_path);
-                        return (
-                          <button
-                            key={movie.id}
-                            type="button"
-                            onClick={() => setHeroIndex(idx)}
-                            className="group relative aspect-[16/10] rounded-[10px] overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--border)] bg-[var(--surface-elevated)] text-left transition-colors cursor-pointer"
-                          >
-                            {thumb && (
-                              <Image
-                                src={thumb}
-                                alt={movie.title}
-                                fill
-                                unoptimized
-                                sizes="180px"
-                                className="object-cover transition-transform duration-300 group-hover:scale-105"
-                              />
-                            )}
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/25 to-transparent" />
-                            <span className="absolute bottom-1.5 left-2 right-2 text-[11px] font-medium text-white line-clamp-1">
-                              {movie.title}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
               </div>
             </div>
 

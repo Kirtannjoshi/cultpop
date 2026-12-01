@@ -58,13 +58,22 @@ export async function GET(request: NextRequest) {
       }
     }
 
-    // Dedupe items by id at the data layer to prevent duplicate keys in MediaChartsView
+    // Dedupe items by id and normalized title+artist, then assign clean sequential rank
     const seenIds = new Set<string>();
-    const dedupedItems = items.filter((item) => {
-      if (seenIds.has(item.id)) return false;
-      seenIds.add(item.id);
-      return true;
-    });
+    const seenTitles = new Set<string>();
+    const dedupedItems = items
+      .filter((item) => {
+        if (seenIds.has(item.id)) return false;
+        const normKey = `${String(item.title || '').toLowerCase().trim()}::${String((item.creators || [])[0] || '').toLowerCase().trim()}`;
+        if (seenTitles.has(normKey)) return false;
+        seenIds.add(item.id);
+        seenTitles.add(normKey);
+        return true;
+      })
+      .map((item, idx) => ({
+        ...item,
+        rank: (page - 1) * limit + idx + 1,
+      }));
 
     const latestFetchedAt = dedupedItems[0]?.fetchedAt || new Date();
     // Stale if older than 24 hours

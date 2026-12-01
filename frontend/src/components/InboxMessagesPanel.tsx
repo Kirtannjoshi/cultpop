@@ -72,11 +72,23 @@ function formatDayLabel(iso?: string): string {
   return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
 }
 
-function VoiceNoteBubble({ src }: { src: string }) {
+function VoiceNoteBubble({ id, src }: { id: string; src: string }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
   const [current, setCurrent] = useState(0);
+
+  useEffect(() => {
+    const onOtherPlay = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      if (detail !== id && audioRef.current && !audioRef.current.paused) {
+        audioRef.current.pause();
+        setPlaying(false);
+      }
+    };
+    window.addEventListener('cultpop:voice-play', onOtherPlay);
+    return () => window.removeEventListener('cultpop:voice-play', onOtherPlay);
+  }, [id]);
 
   const toggle = () => {
     const el = audioRef.current;
@@ -85,6 +97,7 @@ function VoiceNoteBubble({ src }: { src: string }) {
       el.pause();
       setPlaying(false);
     } else {
+      window.dispatchEvent(new CustomEvent('cultpop:voice-play', { detail: id }));
       el.play().catch(() => setPlaying(false));
       setPlaying(true);
     }
@@ -167,6 +180,7 @@ export function InboxMessagesPanel() {
   } | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [previewImage, setPreviewImage] = useState<{ src: string; name: string } | null>(null);
   const [showInfoDrawer, setShowInfoDrawer] = useState(false);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
@@ -969,10 +983,15 @@ export function InboxMessagesPanel() {
                                 <div className={`flex items-center gap-1.5 max-w-[85%] sm:max-w-[70%] ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
                                   <div className="flex flex-col gap-1 items-end">
                                     {hasAttachment && isImage && (
-                                      <a
-                                        href={m.attachment.dataUrl}
-                                        download={m.attachment.name}
-                                        className="block w-fit max-w-[260px] sm:max-w-[300px] rounded-[16px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface)]"
+                                      <button
+                                        type="button"
+                                        onClick={() =>
+                                          setPreviewImage({
+                                            src: m.attachment.dataUrl,
+                                            name: m.attachment.name || 'image',
+                                          })
+                                        }
+                                        className="block w-fit max-w-[260px] sm:max-w-[300px] rounded-[16px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface)] cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent)]"
                                       >
                                         {/* eslint-disable-next-line @next/next/no-img-element */}
                                         <img
@@ -980,7 +999,7 @@ export function InboxMessagesPanel() {
                                           alt={m.attachment.name}
                                           className="max-h-72 w-auto object-cover block"
                                         />
-                                      </a>
+                                      </button>
                                     )}
 
                                     {(hasRealText || (hasAttachment && !isImage)) && (
@@ -992,7 +1011,7 @@ export function InboxMessagesPanel() {
                                         }`}
                                       >
                                         {hasAttachment && isAudio && (
-                                          <VoiceNoteBubble src={m.attachment.dataUrl} />
+                                          <VoiceNoteBubble id={String(m._id || idx)} src={m.attachment.dataUrl} />
                                         )}
                                         {hasAttachment && !isImage && !isAudio && (
                                           <a
@@ -1314,6 +1333,46 @@ export function InboxMessagesPanel() {
           </>
         )}
       </main>
+
+      {/* In-Chat Image Lightbox Preview */}
+      {previewImage && (
+        <div
+          className="fixed inset-0 z-50 bg-black/90 flex flex-col items-center justify-center p-4"
+          onClick={() => setPreviewImage(null)}
+        >
+          <div
+            className="w-full max-w-3xl flex items-center justify-between pb-3 text-white"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <span className="text-xs truncate max-w-xs opacity-80">{previewImage.name}</span>
+            <div className="flex items-center gap-2">
+              <a
+                href={previewImage.src}
+                download={previewImage.name}
+                className="h-8 px-3 rounded-[8px] bg-white/10 hover:bg-white/20 text-xs font-medium inline-flex items-center gap-1.5"
+              >
+                <Download size={14} strokeWidth={1.5} />
+                <span>Download</span>
+              </a>
+              <button
+                type="button"
+                onClick={() => setPreviewImage(null)}
+                aria-label="Close preview"
+                className="h-8 w-8 rounded-[8px] bg-white/10 hover:bg-white/20 flex items-center justify-center cursor-pointer"
+              >
+                <X size={16} strokeWidth={1.5} />
+              </button>
+            </div>
+          </div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={previewImage.src}
+            alt={previewImage.name}
+            onClick={(e) => e.stopPropagation()}
+            className="max-h-[82vh] max-w-full rounded-[12px] object-contain"
+          />
+        </div>
+      )}
     </div>
   );
 }

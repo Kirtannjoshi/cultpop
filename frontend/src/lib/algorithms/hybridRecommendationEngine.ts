@@ -68,8 +68,12 @@ export function computeHybridRecommendations(
         : [];
     const followedArtistsRaw: any[] =
       typeof window !== 'undefined'
-        ? JSON.parse(localStorage.getItem('cultpop_followed_artists') || '[]')
+        ? JSON.parse(localStorage.getItem('followed_creators_data') || '[]')
         : [];
+    const hasLetterboxd =
+      typeof window !== 'undefined' && Boolean(localStorage.getItem('cultpop_conn_letterboxd'));
+    const hasSpotify =
+      typeof window !== 'undefined' && Boolean(localStorage.getItem('cultpop_conn_spotify'));
 
     // Deduplicate candidates
     const uniqueCandidates = Array.from(

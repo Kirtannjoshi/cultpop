@@ -22,6 +22,7 @@ import {
   Disc3,
   Volume2,
   X,
+  Eye,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CultPopMusicItem } from '@/lib/services/musicReleaseService';
@@ -180,11 +181,15 @@ export function MusicHub() {
       setPlayingTrackArtwork(artworkUrl || '');
       setIsPlaying(true);
       audio.onended = () => setIsPlaying(false);
-    } else if (item.sourceIds?.itunes) {
-      fetch(`https://itunes.apple.com/lookup?id=${item.sourceIds.itunes}&entity=song&limit=1`)
+    } else {
+      const lookupUrl = item.sourceIds?.itunes
+        ? `https://itunes.apple.com/lookup?id=${item.sourceIds.itunes}&entity=song&limit=1`
+        : `https://itunes.apple.com/search?term=${encodeURIComponent(`${item.title} ${artistName}`.trim())}&entity=song&limit=1`;
+
+      fetch(lookupUrl)
         .then((res) => res.json())
         .then((data) => {
-          const song = data.results?.find((r: any) => r.wrapperType === 'track');
+          const song = data.results?.find((r: any) => r.wrapperType === 'track' && r.previewUrl) || data.results?.find((r: any) => r.previewUrl);
           if (song?.previewUrl) {
             const audio = new Audio(song.previewUrl);
             audio.volume = 0.5;
@@ -201,8 +206,6 @@ export function MusicHub() {
           }
         })
         .catch(() => toast.error('Could not load audio'));
-    } else {
-      toast.error('Audio preview not available for this release');
     }
   };
 
@@ -225,7 +228,25 @@ export function MusicHub() {
     return () => clearInterval(timer);
   }, [spotlightPool.length, heroPaused, isSpotlightPlaying]);
 
-  // Curated, deduplicated lists for sections
+  // Curated, deduplicated lists for sections + personalized taste ranking
+  const allMusicPool = [...notableReleases, ...newAlbums, ...trending, ...newSongs, ...youtubeCharts];
+  const uniqueMusicPool = Array.from(new Map(allMusicPool.map((m) => [String(m.id), m])).values());
+
+  const followedArtistNames = new Set(followedArtists.map((a) => a.name.toLowerCase()));
+  const personalizedMusic =
+    followedArtistNames.size > 0
+      ? uniqueMusicPool
+          .map((item) => {
+            const artistLower = (item.artist || '').toLowerCase();
+            const matchesFollowed = Array.from(followedArtistNames).some((name) => artistLower.includes(name));
+            return { item, score: (matchesFollowed ? 50 : 0) + (item.popularity || 0) };
+          })
+          .filter((x) => x.score >= 50)
+          .sort((a, b) => b.score - a.score)
+          .map((x) => x.item)
+          .slice(0, 12)
+      : [];
+
   const albumReleases = newAlbums.length > 0 ? newAlbums : notableReleases;
   const albumIds = new Set(albumReleases.map((a) => String(a.id)));
   const popularTracks = (trending.length > 0 ? trending : newSongs).filter(
@@ -450,7 +471,7 @@ export function MusicHub() {
                   {spotlightItem.type ? ` · ${spotlightItem.type.charAt(0).toUpperCase() + spotlightItem.type.slice(1)}` : ''}
                 </p>
 
-                {/* Primary & Secondary CTAs */}
+                {/* Minimal CTAs: Play, Log (+), Details (Eye) */}
                 <div className="flex items-center gap-2 pt-1">
                   <button
                     type="button"
@@ -458,7 +479,7 @@ export function MusicHub() {
                     className="flex-1 h-10 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
                   >
                     {isSpotlightPlaying ? <Pause size={16} strokeWidth={1.5} /> : <Play size={16} strokeWidth={1.5} />}
-                    <span>{isSpotlightPlaying ? 'Pause' : 'Play preview'}</span>
+                    <span>{isSpotlightPlaying ? 'Pause' : 'Play'}</span>
                   </button>
 
                   <button
@@ -475,60 +496,64 @@ export function MusicHub() {
                       setIsQuickLogOpen(true);
                     }}
                     aria-label="Log and rate"
-                    title="Log & Rate"
-                    className="h-10 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
+                    title="Log"
+                    className="h-10 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer shrink-0"
                   >
-                    <Star size={15} strokeWidth={1.5} className="text-[var(--rating)]" />
+                    <Plus size={16} strokeWidth={1.5} />
                     <span>Log</span>
                   </button>
 
                   <Link
                     href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
-                    className="h-10 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm inline-flex items-center gap-1 transition-colors"
+                    aria-label="View details"
+                    title="Details"
+                    className="h-10 w-10 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] inline-flex items-center justify-center transition-colors shrink-0"
                   >
-                    <span>Details</span>
+                    <Eye size={16} strokeWidth={1.5} className="text-[var(--text-secondary)]" />
                   </Link>
                 </div>
               </div>
-
-              {/* Up Next 2-Tile Preview Strip (matched to Movie Hero) */}
-              {upNextSpotlight.length > 0 && (
-                <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
-                  <div className="text-[11px] font-medium text-[var(--text-muted)]">
-                    Up next in spotlight
-                  </div>
-                  <div className="grid grid-cols-2 gap-2.5">
-                    {upNextSpotlight.map(({ release, idx }) => (
-                      <button
-                        key={`${release.id}-${idx}`}
-                        type="button"
-                        onClick={() => setSpotlightIndex(idx)}
-                        className="group relative aspect-[16/10] rounded-[10px] overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--border)] bg-[var(--surface-elevated)] text-left transition-colors cursor-pointer"
-                      >
-                        {release.artwork ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img
-                            src={release.artwork.replace('100x100bb', '400x400bb')}
-                            alt={release.title}
-                            className="w-full h-full object-cover"
-                          />
-                        ) : null}
-                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
-                        <div className="absolute bottom-1.5 left-2 right-2">
-                          <p className="text-[11px] font-medium text-white truncate">
-                            {release.title}
-                          </p>
-                          <p className="text-[10px] text-white/70 truncate">
-                            {release.artist}
-                          </p>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
             </div>
           </div>
+
+          {/* Bottom Carousel Controls (matched to Movie Hero) */}
+          {spotlightPool.length > 1 && (
+            <div className="flex items-center justify-between gap-4 mt-3.5">
+              <div className="flex items-center gap-1.5 mx-auto sm:mx-0">
+                {spotlightPool.map((c, idx) => (
+                  <button
+                    key={`${c.id}-${idx}`}
+                    type="button"
+                    onClick={() => setSpotlightIndex(idx)}
+                    aria-label={`Feature ${c.title}`}
+                    className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                      idx === safeSpotlightIdx
+                        ? 'w-7 bg-[var(--accent)]'
+                        : 'w-2 bg-[var(--border)] hover:bg-[var(--text-muted)]'
+                    }`}
+                  />
+                ))}
+              </div>
+              <div className="hidden sm:flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSpotlightIndex((i) => (i - 1 + spotlightPool.length) % spotlightPool.length)}
+                  aria-label="Previous spotlight"
+                  className="h-8 w-8 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <ChevronLeft size={15} strokeWidth={1.5} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSpotlightIndex((i) => (i + 1) % spotlightPool.length)}
+                  aria-label="Next spotlight"
+                  className="h-8 w-8 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <ChevronRight size={15} strokeWidth={1.5} />
+                </button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
@@ -623,6 +648,29 @@ export function MusicHub() {
         </section>
       )}
 
+      {/* ── 2B. RECOMMENDED FOR YOU (from followed artists & taste) ─────── */}
+      {personalizedMusic.length > 0 && (
+        <section aria-label="Recommended for you" className="space-y-4">
+          <div className="flex items-end justify-between">
+            <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+              Recommended for you
+            </h2>
+          </div>
+
+          <div className="flex gap-4 sm:gap-5 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+            {personalizedMusic.map((item, index) => (
+              <div key={`rec-${item.id}-${index}`} className="shrink-0 w-40 sm:w-44 md:w-48 snap-start">
+                <MusicCoverCard
+                  item={item}
+                  isPlaying={playingItemId === String(item.id) && isPlaying}
+                  onPlayToggle={handlePlayAudio}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* ── 3. CHARTS BY REGION (breaks visual rhythm with 2-col leaderboard) ── */}
       <section aria-label="Charts by Region" className="space-y-5 pt-4 border-t border-[var(--border-subtle)]">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
@@ -679,7 +727,7 @@ export function MusicHub() {
         ) : regionalItems.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {regionalItems.slice(0, 10).map((track, idx) => {
-              const rank = track.rank || idx + 1;
+              const rank = idx + 1;
               const isThisPlaying = playingItemId === String(track.id) && isPlaying;
               const artistText = track.creators?.join(', ') || 'Artist';
 
