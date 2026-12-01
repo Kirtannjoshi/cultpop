@@ -489,78 +489,50 @@ export default function ProfilePage() {
 
         </div>
 
-        {/* Stats Row (4 Mediums) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 py-6">
-          <div className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface-elevated)] text-[var(--text-secondary)] flex items-center justify-center shrink-0">
+        {/* Compact Editorial Stats Strip */}
+        <div className="py-5 border-b border-[var(--border-subtle)] grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <Link href="/library?tab=films" className="group flex items-center gap-3">
+            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] flex items-center justify-center shrink-0 transition-colors">
               <Film size={16} strokeWidth={1.5} />
             </div>
             <div>
               <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">{moviesCount}</span>
-              <span className="text-xs text-[var(--text-muted)] mt-1 block">Films & TV</span>
+              <span className="text-xs text-[var(--text-muted)] mt-1 block">Films &amp; TV</span>
             </div>
-          </div>
+          </Link>
 
-          <div className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface-elevated)] text-[var(--text-secondary)] flex items-center justify-center shrink-0">
-              <Gamepad2 size={16} strokeWidth={1.5} />
-            </div>
-            <div>
-              <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">{gamesCount}</span>
-              <span className="text-xs text-[var(--text-muted)] mt-1 block">Video games</span>
-            </div>
-          </div>
-
-          <div className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface-elevated)] text-[var(--text-secondary)] flex items-center justify-center shrink-0">
+          <Link href="/library?tab=music" className="group flex items-center gap-3">
+            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] flex items-center justify-center shrink-0 transition-colors">
               <Music size={16} strokeWidth={1.5} />
             </div>
             <div>
               <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">{musicCount}</span>
               <span className="text-xs text-[var(--text-muted)] mt-1 block">Albums</span>
             </div>
-          </div>
+          </Link>
 
-          <div className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center gap-3">
-            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface-elevated)] text-[var(--text-secondary)] flex items-center justify-center shrink-0">
-              <BookOpen size={16} strokeWidth={1.5} />
+          <Link href="/tea" className="group flex items-center gap-3">
+            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] flex items-center justify-center shrink-0 transition-colors">
+              <Users size={16} strokeWidth={1.5} />
             </div>
             <div>
-              <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">{booksCount}</span>
-              <span className="text-xs text-[var(--text-muted)] mt-1 block">Books</span>
+              <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">{friendsStats.following}</span>
+              <span className="text-xs text-[var(--text-muted)] mt-1 block">Following</span>
             </div>
-          </div>
+          </Link>
+
+          <Link href="/notifications" className="group flex items-center gap-3">
+            <div className="w-9 h-9 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-secondary)] group-hover:text-[var(--accent)] flex items-center justify-center shrink-0 transition-colors">
+              <Star size={16} strokeWidth={1.5} />
+            </div>
+            <div>
+              <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">{followedArtists.length}</span>
+              <span className="text-xs text-[var(--text-muted)] mt-1 block">Artists</span>
+            </div>
+          </Link>
         </div>
 
-        {/* Social & Artists Summary Strip */}
-        <div className="grid grid-cols-3 gap-3 pb-8">
-          <Link
-            href="/tea"
-            className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors"
-          >
-            <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">
-              {friendsStats.following}
-            </span>
-            <span className="text-xs text-[var(--text-muted)] mt-1 block">Friends / Following</span>
-          </Link>
-          <Link
-            href="/inbox"
-            className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors"
-          >
-            <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">
-              {friendsStats.followers}
-            </span>
-            <span className="text-xs text-[var(--text-muted)] mt-1 block">Followers</span>
-          </Link>
-          <div className="p-3.5 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)]">
-            <span className="text-lg font-medium text-[var(--text-primary)] block leading-none tabular-nums font-mono">
-              {followedArtists.length}
-            </span>
-            <span className="text-xs text-[var(--text-muted)] mt-1 block">Artists followed</span>
-          </div>
-        </div>
-
-        {/* Social & Artists Hub (Mobile-First Responsive Tabs) */}
+        {/* Horizontal Social & Artists Rails */}
         {(() => {
           const followingIds = new Set(followingList.map((u) => u._id));
           const mutualFriends = followersList.filter((u) => followingIds.has(u._id));
@@ -571,27 +543,27 @@ export default function ProfilePage() {
             { id: 'following' as const, label: 'Following', count: followingList.length },
           ];
           return (
-            <div className="space-y-4 pb-8">
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide border-b border-[var(--border-subtle)] pb-2.5">
+            <div className="space-y-4 py-6">
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
                 {socialTabs.map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setSocialTab(t.id)}
-                    className={`h-9 px-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 ${
+                    className={`h-8 px-3 rounded-full text-xs font-medium whitespace-nowrap transition-colors cursor-pointer shrink-0 border tabular-nums ${
                       socialTab === t.id
-                        ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                        : 'bg-[var(--surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                        ? 'bg-[var(--text-primary)] text-[var(--background)] border-[var(--text-primary)]'
+                        : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
                     }`}
                   >
-                    {t.label} ({t.count})
+                    {t.label} · {t.count}
                   </button>
                 ))}
               </div>
 
               {socialTab === 'artists' && (
                 followedArtists.length > 0 ? (
-                  <div className="rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+                  <div className="flex gap-3 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
                     {followedArtists.map((artist) => {
                       const avatarSrc =
                         getSafePosterUrl(artist.profile_path) ||
@@ -603,28 +575,8 @@ export default function ProfilePage() {
                       return (
                         <div
                           key={artist.id}
-                          className="px-4 py-3 hover:bg-[var(--surface-elevated)]/60 transition-colors flex items-center justify-between gap-3 min-w-0"
+                          className="relative shrink-0 w-28 sm:w-32 snap-start p-3 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/50 transition-colors flex flex-col items-center text-center gap-2 group"
                         >
-                          <Link href={artistHref} className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="w-10 h-10 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] overflow-hidden shrink-0">
-                              {avatarSrc ? (
-                                /* eslint-disable-next-line @next/next/no-img-element */
-                                <img src={avatarSrc} alt={artist.name} loading="lazy" className="w-full h-full object-cover object-top" />
-                              ) : (
-                                <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[var(--text-muted)]">
-                                  {artist.name[0]?.toUpperCase() || '?'}
-                                </div>
-                              )}
-                            </div>
-                            <div className="min-w-0">
-                              <p className="text-sm font-medium text-[var(--text-primary)] truncate">
-                                {artist.name}
-                              </p>
-                              <span className="text-xs text-[var(--text-muted)] block truncate">
-                                {artist.role || (artist.type === 'music' ? 'Music artist' : 'Artist')}
-                              </span>
-                            </div>
-                          </Link>
                           <button
                             type="button"
                             onClick={async () => {
@@ -633,17 +585,37 @@ export default function ProfilePage() {
                             }}
                             aria-label={`Unfollow ${artist.name}`}
                             title={`Unfollow ${artist.name}`}
-                            className="h-7 px-3 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/50 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
+                            className="absolute top-2 right-2 p-1 rounded-full text-[var(--accent)] hover:bg-[var(--surface-elevated)] cursor-pointer transition-colors"
                           >
-                            <Star size={12} strokeWidth={1.5} className="text-[var(--accent)]" fill="currentColor" />
-                            <span>Following</span>
+                            <Star size={12} strokeWidth={1.5} fill="currentColor" />
                           </button>
+
+                          <Link href={artistHref} className="flex flex-col items-center gap-2 w-full min-w-0">
+                            <div className="w-16 h-16 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] overflow-hidden shrink-0">
+                              {avatarSrc ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img src={avatarSrc} alt={artist.name} loading="lazy" className="w-full h-full object-cover object-top" />
+                              ) : (
+                                <div className="w-full h-full flex items-center justify-center text-base font-medium text-[var(--text-muted)] font-display">
+                                  {artist.name[0]?.toUpperCase() || '?'}
+                                </div>
+                              )}
+                            </div>
+                            <div className="w-full min-w-0">
+                              <p className="text-xs font-medium text-[var(--text-primary)] group-hover:text-[var(--accent)] transition-colors truncate">
+                                {artist.name}
+                              </p>
+                              <span className="text-[11px] text-[var(--text-muted)] block truncate">
+                                {artist.role || (artist.type === 'music' ? 'Music artist' : 'Artist')}
+                              </span>
+                            </div>
+                          </Link>
                         </div>
                       );
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--text-muted)] py-4">
+                  <p className="text-xs text-[var(--text-muted)] py-3">
                     No followed artists yet. Star any actor, director, or music artist to follow them
                   </p>
                 )
@@ -651,44 +623,53 @@ export default function ProfilePage() {
 
               {socialTab === 'friends' && (
                 mutualFriends.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex gap-3 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
                     {mutualFriends.map((u) => (
-                      <div key={u._id} className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 min-w-0">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
+                      <div
+                        key={u._id}
+                        className="shrink-0 w-40 sm:w-44 snap-start p-3 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/50 transition-colors flex flex-col items-center text-center gap-2.5"
+                      >
+                        <Link href={`/u/${encodeURIComponent(u.username)}`} className="flex flex-col items-center gap-2 w-full min-w-0">
+                          <div className="w-12 h-12 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
                             {u.username.slice(0, 2).toUpperCase()}
                           </div>
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
-                            <span className="text-[11px] text-[var(--accent)]">Mutual friend</span>
+                          <div className="w-full min-w-0">
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
+                            <span className="text-[11px] text-[var(--text-muted)]">Mutual friend</span>
                           </div>
-                        </div>
-                        <Link href="/inbox" className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] shrink-0">
-                          Activity
+                        </Link>
+                        <Link
+                          href="/messages"
+                          className="w-full h-7 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/50 text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
+                        >
+                          Message
                         </Link>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--text-muted)] py-4">
-                    No mutual friends yet. Visit the Social tab on Tea to connect with others.
+                  <p className="text-xs text-[var(--text-muted)] py-3">
+                    No mutual friends yet. Visit Tea to connect with others
                   </p>
                 )
               )}
 
               {socialTab === 'followers' && (
                 followersList.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex gap-3 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
                     {followersList.map((u) => {
                       const isFollowingBack = followingIds.has(u._id);
                       return (
-                        <div key={u._id} className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 min-w-0">
-                          <div className="flex items-center gap-3 min-w-0">
-                            <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
+                        <div
+                          key={u._id}
+                          className="shrink-0 w-40 sm:w-44 snap-start p-3 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] flex flex-col items-center text-center gap-2.5"
+                        >
+                          <Link href={`/u/${encodeURIComponent(u.username)}`} className="flex flex-col items-center gap-2 w-full min-w-0">
+                            <div className="w-12 h-12 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
                               {u.username.slice(0, 2).toUpperCase()}
                             </div>
-                            <p className="text-sm font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
-                          </div>
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate w-full">@{u.username}</p>
+                          </Link>
                           <button
                             type="button"
                             onClick={async () => {
@@ -697,9 +678,9 @@ export default function ProfilePage() {
                                 isFollowingBack ? prev.filter((x) => x._id !== u._id) : [...prev, u]
                               );
                             }}
-                            className={`h-8 px-3 rounded-lg text-xs font-medium shrink-0 cursor-pointer ${
+                            className={`w-full h-7 rounded-[6px] text-[11px] font-medium cursor-pointer transition-colors ${
                               isFollowingBack
-                                ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border)]'
+                                ? 'bg-[var(--surface-elevated)] text-[var(--text-secondary)] border border-[var(--border-subtle)]'
                                 : 'bg-[var(--accent)] text-[var(--accent-foreground)]'
                             }`}
                           >
@@ -710,28 +691,31 @@ export default function ProfilePage() {
                     })}
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--text-muted)] py-4">No followers yet.</p>
+                  <p className="text-xs text-[var(--text-muted)] py-3">No followers yet</p>
                 )
               )}
 
               {socialTab === 'following' && (
                 followingList.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="flex gap-3 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
                     {followingList.map((u) => (
-                      <div key={u._id} className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-center justify-between gap-3 min-w-0">
-                        <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
+                      <div
+                        key={u._id}
+                        className="shrink-0 w-40 sm:w-44 snap-start p-3 rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] flex flex-col items-center text-center gap-2.5"
+                      >
+                        <Link href={`/u/${encodeURIComponent(u.username)}`} className="flex flex-col items-center gap-2 w-full min-w-0">
+                          <div className="w-12 h-12 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center text-xs font-medium text-[var(--text-primary)] shrink-0">
                             {u.username.slice(0, 2).toUpperCase()}
                           </div>
-                          <p className="text-sm font-medium text-[var(--text-primary)] truncate">@{u.username}</p>
-                        </div>
+                          <p className="text-xs font-medium text-[var(--text-primary)] truncate w-full">@{u.username}</p>
+                        </Link>
                         <button
                           type="button"
                           onClick={async () => {
                             await toggleFollowUser(u);
                             setFollowingList((prev) => prev.filter((x) => x._id !== u._id));
                           }}
-                          className="h-8 px-3 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--error)] shrink-0 cursor-pointer"
+                          className="w-full h-7 rounded-[6px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--error)] cursor-pointer transition-colors"
                         >
                           Unfollow
                         </button>
@@ -739,7 +723,7 @@ export default function ProfilePage() {
                     ))}
                   </div>
                 ) : (
-                  <p className="text-xs text-[var(--text-muted)] py-4">Not following anyone yet.</p>
+                  <p className="text-xs text-[var(--text-muted)] py-3">Not following anyone yet</p>
                 )
               )}
             </div>
