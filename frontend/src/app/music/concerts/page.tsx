@@ -50,7 +50,7 @@ export default function ConcertsPage() {
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24">
       <div className="max-w-4xl mx-auto px-4 sm:px-6 pt-6 space-y-6">
-        <BackButton label="Music" />
+        <BackButton label="Music" href="/explore?tab=music" />
 
         <div className="space-y-1.5">
           <h1 className="text-2xl sm:text-3xl font-display font-medium text-[var(--text-primary)] flex items-center gap-2.5">
@@ -58,7 +58,7 @@ export default function ConcertsPage() {
             <span>Concert discovery &amp; official tickets</span>
           </h1>
           <p className="text-xs sm:text-sm text-[var(--text-secondary)]">
-            Find live tour dates and official ticket portals for artists you follow.
+            Find live tour dates and official ticket portals for artists you follow
           </p>
         </div>
 
@@ -67,31 +67,31 @@ export default function ConcertsPage() {
             e.preventDefault();
             searchConcerts(artist, city);
           }}
-          className="p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-12 gap-2.5"
+          className="p-4 rounded-[14px] bg-[var(--surface)] border border-[var(--border-subtle)] grid grid-cols-1 sm:grid-cols-12 gap-2.5"
         >
           <div className="sm:col-span-6 relative">
-            <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <Search size={15} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="text"
               value={artist}
               onChange={(e) => setArtist(e.target.value)}
-              placeholder="Artist name (e.g. Radiohead, Taylor Swift)"
-              className="w-full h-10 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none"
+              placeholder="Artist name"
+              className="w-full h-10 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none"
             />
           </div>
           <div className="sm:col-span-4 relative">
-            <MapPin size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
+            <MapPin size={15} strokeWidth={1.5} className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]" />
             <input
               type="text"
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              placeholder="City (optional)"
-              className="w-full h-10 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-xl pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none"
+              placeholder="City"
+              className="w-full h-10 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] rounded-[8px] pl-9 pr-3 text-xs text-[var(--text-primary)] outline-none"
             />
           </div>
           <button
             type="submit"
-            className="sm:col-span-2 h-10 rounded-xl bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium cursor-pointer"
+            className="sm:col-span-2 h-10 rounded-[8px] bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium cursor-pointer"
           >
             Search
           </button>

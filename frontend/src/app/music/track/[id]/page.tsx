@@ -78,9 +78,9 @@ export default function MusicTrackPage() {
   if (!track) {
     return (
       <div className="min-h-screen bg-[var(--background)] flex flex-col items-center justify-center gap-3 text-center p-6">
-        <Music2 size={28} className="text-[var(--text-muted)]" />
-        <p className="text-sm text-[var(--text-secondary)]">Track not found.</p>
-        <BackButton label="Back to Music" href="/music" />
+        <Music2 size={28} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+        <p className="text-sm text-[var(--text-secondary)]">Track not found</p>
+        <BackButton label="Back to Music" href="/explore?tab=music" />
       </div>
     );
   }
@@ -92,8 +92,8 @@ export default function MusicTrackPage() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
         <BackButton label="Back" />
 
-        <div className="p-6 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] flex flex-col sm:flex-row gap-6 items-start sm:items-center">
-          <div className="w-40 h-40 rounded-xl overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border)] shrink-0">
+        <div className="p-6 rounded-[14px] bg-[var(--surface)] border border-[var(--border-subtle)] flex flex-col sm:flex-row gap-6 items-start sm:items-center">
+          <div className="w-40 h-40 rounded-[10px] overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border)] shrink-0">
             {art ? (
               /* eslint-disable-next-line @next/next/no-img-element */
               <img src={art} alt={track.trackName} className="w-full h-full object-cover" />

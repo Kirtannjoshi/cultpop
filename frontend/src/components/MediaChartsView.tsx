@@ -60,10 +60,10 @@ export function MediaChartsView({
   chartOptions,
   defaultChart,
   regionOptions = [
-    { id: 'global', label: 'Global', flag: '🌍' },
-    { id: 'us', label: 'United States', flag: '🇺🇸' },
-    { id: 'in', label: 'India', flag: '🇮🇳' },
-    { id: 'gb', label: 'United Kingdom', flag: '🇬🇧' },
+    { id: 'global', label: 'Global' },
+    { id: 'us', label: 'United States' },
+    { id: 'in', label: 'India' },
+    { id: 'gb', label: 'United Kingdom' },
   ],
   defaultRegion = 'global',
   onPlayAudio,
@@ -164,178 +164,153 @@ export function MediaChartsView({
   return (
     <div className="w-full space-y-6">
       {/* ── Header & Title Banner ────────────────────────────────────────── */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-white/5 pb-6">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-6">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono tracking-widest text-[#E5A93C] uppercase mb-1.5">
-            <TrendingUp className="w-3.5 h-3.5" />
-            <span>Verified Official Charts</span>
+          <div className="flex items-center gap-2 text-xs font-medium text-[var(--accent)] mb-1">
+            <TrendingUp size={15} strokeWidth={1.5} />
+            <span>Official charts</span>
           </div>
-          <h2 className="text-2xl md:text-3xl font-bold tracking-tight text-white">{title}</h2>
-          {subtitle && <p className="text-sm text-neutral-400 mt-1 max-w-2xl">{subtitle}</p>}
+          <h2 className="text-2xl md:text-3xl font-medium font-display tracking-[-0.02em] text-[var(--text-primary)]">
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-2xl">
+              {subtitle}
+            </p>
+          )}
         </div>
 
         {/* Status Badges & Refresh */}
         <div className="flex items-center gap-3">
-          {/* Stale / Fallback Badge */}
           {(isFallback || isStale) && (
             <div
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 border border-amber-500/30 text-amber-400"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] text-xs font-medium bg-[var(--surface)] border border-[var(--border)] text-[var(--text-secondary)]"
               title="Serving cached database rows while upstream is rate-limited or updating"
             >
-              <AlertTriangle className="w-3 h-3" />
-              <span>Cached Snapshot</span>
+              <AlertTriangle size={13} strokeWidth={1.5} className="text-[var(--accent)]" />
+              <span>Cached snapshot</span>
             </div>
           )}
 
-          {/* Last Updated Timestamp */}
           {lastUpdated && (
-            <div className="flex items-center gap-1 text-xs text-neutral-400 font-mono">
-              <Clock className="w-3 h-3 text-neutral-500" />
+            <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)] tabular-nums">
+              <Clock size={13} strokeWidth={1.5} />
               <span>{formatLastUpdated(lastUpdated)}</span>
             </div>
           )}
 
-          {/* Refresh Button */}
           <button
             onClick={handleRefresh}
             disabled={refreshing || loading}
-            aria-label="Refresh Charts"
-            className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition disabled:opacity-50"
+            aria-label="Refresh charts"
+            className="h-8 w-8 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors flex items-center justify-center disabled:opacity-50 cursor-pointer"
             title="Refresh chart rankings"
           >
-            <RotateCw className={`w-4 h-4 ${refreshing ? 'animate-spin text-[#E5A93C]' : ''}`} />
+            <RotateCw size={15} strokeWidth={1.5} className={refreshing ? 'animate-spin text-[var(--accent)]' : ''} />
           </button>
         </div>
       </div>
 
       {/* ── Filter Controls Row ──────────────────────────────────────────── */}
-      <div className="flex flex-wrap items-center justify-between gap-4 py-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 py-1">
         {/* Chart Options Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 p-1 bg-neutral-900/80 rounded-xl border border-white/5">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-[var(--surface)] rounded-[10px] border border-[var(--border-subtle)]">
           {chartOptions.map((opt) => {
             const isSelected = selectedChart === opt.id;
             return (
-              <motion.button
+              <button
                 key={opt.id}
-                whileTap={{ scale: 0.94 }}
-                transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                type="button"
                 onClick={() => setSelectedChart(opt.id)}
-                className={`relative px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${
+                className={`h-8 px-3 rounded-[8px] text-xs font-medium transition-colors flex items-center gap-1.5 cursor-pointer ${
                   isSelected
-                    ? 'text-black font-semibold'
-                    : 'text-neutral-400 hover:text-white hover:bg-white/5'
+                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {isSelected && (
-                  <motion.div
-                    layoutId={`chartTabIndicator-${mediaType}`}
-                    className="absolute inset-0 bg-[#E5A93C] rounded-lg -z-0"
-                    transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-                  />
-                )}
-                <span className="relative z-10">{opt.icon}</span>
-                <span className="relative z-10">{opt.label}</span>
-              </motion.button>
+                <span>{opt.icon}</span>
+                <span>{opt.label}</span>
+              </button>
             );
           })}
         </div>
 
         {/* Region & Time Range & View Toggles */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          {/* Region Filter (if applicable) */}
+        <div className="flex flex-wrap items-center gap-2">
           {regionOptions.length > 0 && (
-            <div className="flex items-center gap-1 bg-neutral-900/80 p-1 rounded-lg border border-white/5 text-xs">
-              <Globe className="w-3.5 h-3.5 text-neutral-400 mx-1" />
+            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)] text-xs">
+              <Globe size={14} strokeWidth={1.5} className="text-[var(--text-muted)] mx-1.5" />
               {regionOptions.map((reg) => {
                 const isSelected = selectedRegion === reg.id;
                 return (
-                  <motion.button
+                  <button
                     key={reg.id}
-                    whileTap={{ scale: 0.94 }}
-                    transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                    type="button"
                     onClick={() => setSelectedRegion(reg.id)}
-                    className={`relative px-2 py-1 rounded-md transition-colors ${
+                    className={`h-7 px-2.5 rounded-[7px] text-xs font-medium transition-colors cursor-pointer ${
                       isSelected
-                        ? 'text-white font-medium'
-                        : 'text-neutral-400 hover:text-neutral-200'
+                        ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                     }`}
                     title={reg.label}
                   >
-                    {isSelected && (
-                      <motion.div
-                        layoutId={`regionIndicator-${mediaType}`}
-                        className="absolute inset-0 bg-white/10 rounded-md -z-0"
-                        transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-                      />
-                    )}
-                    <span className="relative z-10 mr-1">{reg.flag}</span>
-                    <span className="relative z-10 hidden sm:inline">{reg.label}</span>
-                  </motion.button>
+                    <span>{reg.label}</span>
+                  </button>
                 );
               })}
             </div>
           )}
 
           {/* Time Range Filter */}
-          <div className="flex items-center gap-1 bg-neutral-900/80 p-1 rounded-lg border border-white/5 text-xs">
-            <Calendar className="w-3.5 h-3.5 text-neutral-400 mx-1" />
+          <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)] text-xs">
+            <Calendar size={14} strokeWidth={1.5} className="text-[var(--text-muted)] mx-1.5" />
             {(['daily', 'weekly', 'all-time'] as const).map((range) => {
               const isSelected = selectedTimeRange === range;
               return (
-                <motion.button
+                <button
                   key={range}
-                  whileTap={{ scale: 0.94 }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+                  type="button"
                   onClick={() => setSelectedTimeRange(range)}
-                  className={`relative px-2 py-1 rounded-md capitalize transition-colors ${
+                  className={`h-7 px-2.5 rounded-[7px] text-xs font-medium capitalize transition-colors cursor-pointer ${
                     isSelected
-                      ? 'text-white font-medium'
-                      : 'text-neutral-400 hover:text-neutral-200'
+                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                   }`}
                 >
-                  {isSelected && (
-                    <motion.div
-                      layoutId={`timeRangeIndicator-${mediaType}`}
-                      className="absolute inset-0 bg-white/10 rounded-md -z-0"
-                      transition={{ type: 'spring', stiffness: 450, damping: 30 }}
-                    />
-                  )}
-                  <span className="relative z-10">{range === 'all-time' ? 'All-Time' : range}</span>
-                </motion.button>
+                  <span>{range === 'all-time' ? 'All time' : range}</span>
+                </button>
               );
             })}
           </div>
 
           {/* View Mode Toggle (List vs Grid) */}
-          <div className="flex items-center gap-0.5 bg-neutral-900/80 p-1 rounded-lg border border-white/5">
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+          <div className="flex items-center gap-0.5 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)]">
+            <button
+              type="button"
               onClick={() => setViewMode('list')}
-              className={`p-1.5 rounded-md transition-colors relative ${
+              className={`h-7 w-7 rounded-[7px] flex items-center justify-center transition-colors cursor-pointer ${
                 viewMode === 'list'
-                  ? 'bg-white/15 text-white'
-                  : 'text-neutral-400 hover:text-white'
+                  ? 'bg-[var(--surface-elevated)] text-[var(--accent)] border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
-              title="Ranked List View"
-              aria-label="Ranked List View"
+              title="Ranked list view"
+              aria-label="Ranked list view"
             >
-              <List className="w-4 h-4" />
-            </motion.button>
-            <motion.button
-              whileTap={{ scale: 0.9 }}
-              transition={{ type: 'spring', stiffness: 500, damping: 20 }}
+              <List size={15} strokeWidth={1.5} />
+            </button>
+            <button
+              type="button"
               onClick={() => setViewMode('grid')}
-              className={`p-1.5 rounded-md transition-colors relative ${
+              className={`h-7 w-7 rounded-[7px] flex items-center justify-center transition-colors cursor-pointer ${
                 viewMode === 'grid'
-                  ? 'bg-white/15 text-white'
-                  : 'text-neutral-400 hover:text-white'
+                  ? 'bg-[var(--surface-elevated)] text-[var(--accent)] border border-[var(--border-subtle)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
               }`}
-              title="Cover Grid View"
-              aria-label="Cover Grid View"
+              title="Cover grid view"
+              aria-label="Cover grid view"
             >
-              <LayoutGrid className="w-4 h-4" />
-            </motion.button>
+              <LayoutGrid size={15} strokeWidth={1.5} />
+            </button>
           </div>
         </div>
       </div>
@@ -348,21 +323,21 @@ export function MediaChartsView({
           <CoverGridSkeleton />
         )
       ) : items.length === 0 ? (
-        <div className="py-16 text-center border border-dashed border-white/10 rounded-2xl bg-white/[0.01]">
-          <TrendingUp className="w-10 h-10 text-neutral-500 mx-auto mb-3" />
-          <h3 className="text-base font-medium text-white">No chart data found</h3>
-          <p className="text-sm text-neutral-400 mt-1 max-w-sm mx-auto">
-            Try switching the region or time range filter, or refresh to trigger sync.
+        <div className="py-16 text-center border border-[var(--border-subtle)] rounded-[14px] bg-[var(--surface)]">
+          <TrendingUp size={28} strokeWidth={1.5} className="text-[var(--text-muted)] mx-auto mb-3" />
+          <h3 className="text-base font-medium text-[var(--text-primary)]">No chart data found</h3>
+          <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1 max-w-sm mx-auto">
+            Try switching the region or time range filter, or refresh to sync
           </p>
           <button
             onClick={handleRefresh}
-            className="mt-4 px-4 py-2 rounded-xl bg-[#E5A93C] text-black text-xs font-semibold hover:brightness-110 transition"
+            className="mt-4 h-9 px-4 rounded-[8px] bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium cursor-pointer"
           >
-            Refresh Now
+            Refresh
           </button>
         </div>
       ) : viewMode === 'list' ? (
-        <div className="divide-y divide-white/5 rounded-2xl border border-white/5 bg-neutral-950/80 overflow-hidden shadow-2xl">
+        <div className="divide-y divide-[var(--border-subtle)] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden">
           {items.map((item, idx) => {
             const overallRank = item.rank || (page - 1) * 20 + idx + 1;
             const previewUrl = item.extra?.previewUrl;
@@ -371,21 +346,14 @@ export function MediaChartsView({
             return (
               <div
                 key={item.id}
-                className="group flex items-center justify-between gap-4 p-3.5 hover:bg-white/[0.04] transition duration-150"
+                className="group flex items-center justify-between gap-4 p-3.5 hover:bg-[var(--surface-elevated)] transition-colors"
               >
                 {/* Left: Rank, Cover, Details */}
-                <div className="flex items-center gap-4 min-w-0 flex-1">
-                  {/* Rank Number */}
-                  <div className="w-8 text-center flex-shrink-0">
+                <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                  <div className="w-7 text-center shrink-0">
                     <span
-                      className={`font-mono font-bold text-sm sm:text-base ${
-                        overallRank === 1
-                          ? 'text-[#E5A93C] text-lg font-black'
-                          : overallRank === 2
-                          ? 'text-neutral-300'
-                          : overallRank === 3
-                          ? 'text-amber-600'
-                          : 'text-neutral-400 group-hover:text-neutral-200'
+                      className={`font-display font-medium tabular-nums text-sm sm:text-base ${
+                        overallRank <= 3 ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                       }`}
                     >
                       {overallRank}
@@ -393,23 +361,22 @@ export function MediaChartsView({
                   </div>
 
                   {/* Artwork Cover */}
-                  <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-lg overflow-hidden bg-neutral-900 flex-shrink-0 border border-white/5 group-hover:border-white/20 transition">
+                  <div className="relative w-12 h-12 sm:w-14 sm:h-14 rounded-[8px] overflow-hidden bg-[var(--surface-elevated)] shrink-0 border border-[var(--border-subtle)]">
                     {item.cover ? (
                       <Image
                         src={item.cover}
                         alt={item.title}
                         fill
                         sizes="56px"
-                        className="object-cover group-hover:scale-105 transition duration-300"
+                        className="object-cover"
                         unoptimized
                       />
                     ) : (
-                      <div className="w-full h-full flex items-center justify-center bg-neutral-800 text-neutral-500">
-                        <Flame className="w-5 h-5" />
+                      <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">
+                        <Flame size={18} strokeWidth={1.5} />
                       </div>
                     )}
 
-                    {/* Audio Preview Play Overlay (Music) */}
                     {previewUrl && onPlayAudio && (
                       <button
                         onClick={(e) => {
@@ -421,15 +388,15 @@ export function MediaChartsView({
                             item.cover
                           );
                         }}
-                        aria-label={isPlayingThis ? 'Pause Preview' : 'Play Preview'}
-                        className={`absolute inset-0 bg-black/60 flex items-center justify-center transition ${
-                          isPlayingThis ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+                        aria-label={isPlayingThis ? 'Pause preview' : 'Play preview'}
+                        className={`absolute inset-0 bg-black/50 flex items-center justify-center text-white transition-opacity cursor-pointer ${
+                          isPlayingThis ? 'opacity-100' : 'opacity-80 md:opacity-0 md:group-hover:opacity-100'
                         }`}
                       >
                         {isPlayingThis ? (
-                          <Pause className="w-5 h-5 text-[#E5A93C] fill-current" />
+                          <Pause size={16} strokeWidth={1.5} fill="currentColor" />
                         ) : (
-                          <Play className="w-5 h-5 text-white fill-current translate-x-0.5" />
+                          <Play size={16} strokeWidth={1.5} fill="currentColor" className="translate-x-0.5" />
                         )}
                       </button>
                     )}
@@ -438,62 +405,56 @@ export function MediaChartsView({
                   {/* Titles & Creators */}
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <h4 className="text-sm sm:text-base font-semibold text-white truncate group-hover:text-[#E5A93C] transition">
+                      <h4 className="text-sm font-medium text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors">
                         {item.title}
                       </h4>
                       {item.region && item.region !== 'global' && (
-                        <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono uppercase rounded bg-white/5 text-neutral-400 border border-white/5">
+                        <span className="hidden sm:inline-block px-1.5 py-0.5 text-[10px] font-mono uppercase rounded bg-[var(--background)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
                           {item.region}
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-neutral-400 truncate mt-0.5">
-                      {item.creators.join(', ') || 'Various Creators'}
+                    <p className="text-xs text-[var(--text-secondary)] truncate mt-0.5">
+                      {item.creators.join(', ') || 'Various artists'}
                     </p>
                   </div>
                 </div>
 
                 {/* Right: Meta, Release Date, External Link, Quick Log */}
-                <div className="flex items-center gap-3 flex-shrink-0">
-                  {/* Rating / Meta */}
+                <div className="flex items-center gap-2.5 shrink-0">
                   {item.extra?.rating && (
-                    <div className="hidden md:flex items-center gap-1 text-xs text-amber-400 font-mono">
-                      <Star className="w-3.5 h-3.5 fill-current" />
+                    <div className="hidden md:flex items-center gap-1 text-xs text-[var(--accent)] font-mono tabular-nums">
+                      <Star size={13} strokeWidth={1.5} fill="currentColor" />
                       <span>{Number(item.extra.rating).toFixed(1)}</span>
                     </div>
                   )}
 
-                  {/* Release Date */}
                   {item.releaseDate && (
-                    <span className="hidden lg:inline text-xs text-neutral-400 font-mono">
+                    <span className="hidden lg:inline text-xs text-[var(--text-muted)] font-mono tabular-nums">
                       {item.releaseDate.slice(0, 4)}
                     </span>
                   )}
 
-                  {/* Quick Log Button */}
                   {onQuickLog && (
                     <button
                       onClick={() => onQuickLog(item)}
-                      aria-label="Add to Log"
-                      className="p-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-neutral-300 hover:text-white transition"
+                      aria-label="Add to log"
+                      className="h-8 w-8 rounded-[8px] bg-[var(--background)] border border-[var(--border-subtle)] hover:border-[var(--accent)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors cursor-pointer"
                       title="Log this entry"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus size={15} strokeWidth={1.5} />
                     </button>
                   )}
 
-                  {/* External Store/Source Link */}
-                  {(item.extra?.appleUrl ||
-                    item.extra?.link ||
-                    item.extra?.storeUrl) && (
+                  {(item.extra?.appleUrl || item.extra?.link || item.extra?.storeUrl) && (
                     <a
                       href={item.extra.appleUrl || item.extra.link || item.extra.storeUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="p-1.5 rounded-lg text-neutral-400 hover:text-white hover:bg-white/5 transition"
+                      className="h-8 w-8 rounded-[8px] bg-[var(--background)] border border-[var(--border-subtle)] hover:border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors"
                       title="Open on official store"
                     >
-                      <ExternalLink className="w-3.5 h-3.5" />
+                      <ExternalLink size={14} strokeWidth={1.5} />
                     </a>
                   )}
                 </div>
@@ -512,41 +473,34 @@ export function MediaChartsView({
             return (
               <div
                 key={item.id}
-                className="group relative flex flex-col bg-neutral-950/60 rounded-xl overflow-hidden border border-white/5 hover:border-white/20 transition duration-200"
+                className="group relative flex flex-col bg-[var(--surface)] rounded-[12px] overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--accent)]/60 transition-colors"
               >
-                {/* Cover Container */}
-                <div className="relative aspect-square w-full bg-neutral-900 overflow-hidden">
+                <div className="relative aspect-square w-full bg-[var(--surface-elevated)] overflow-hidden">
                   {item.cover ? (
                     <Image
                       src={item.cover}
                       alt={item.title}
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
-                      className="object-cover group-hover:scale-105 transition duration-300"
+                      className="object-cover"
                       unoptimized
                     />
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center text-neutral-600">
-                      <Flame className="w-8 h-8" />
+                    <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">
+                      <Flame size={24} strokeWidth={1.5} />
                     </div>
                   )}
 
-                  {/* Rank Badge */}
                   <div
-                    className={`absolute top-2 left-2 px-2 py-0.5 rounded-md text-xs font-mono font-bold shadow-md ${
-                      overallRank === 1
-                        ? 'bg-[#E5A93C] text-black font-black'
-                        : overallRank === 2
-                        ? 'bg-neutral-200 text-black'
-                        : overallRank === 3
-                        ? 'bg-amber-700 text-white'
-                        : 'bg-black/85 text-white border border-white/10'
+                    className={`absolute top-2 left-2 px-2 py-0.5 rounded-[6px] text-xs font-mono font-medium tabular-nums ${
+                      overallRank <= 3
+                        ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                        : 'bg-black/75 text-white border border-white/10'
                     }`}
                   >
                     #{overallRank}
                   </div>
 
-                  {/* Play Button Overlay (Music) */}
                   {previewUrl && onPlayAudio && (
                     <button
                       onClick={(e) => {
@@ -558,32 +512,31 @@ export function MediaChartsView({
                           item.cover
                         );
                       }}
-                      className={`absolute bottom-2 right-2 p-2.5 rounded-full bg-[#E5A93C] text-black shadow-lg transition ${
-                        isPlayingThis ? 'opacity-100 scale-100' : 'opacity-0 scale-90 group-hover:opacity-100 group-hover:scale-100'
+                      className={`absolute bottom-2 right-2 p-2.5 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] transition-opacity cursor-pointer ${
+                        isPlayingThis ? 'opacity-100' : 'opacity-90 md:opacity-0 md:group-hover:opacity-100'
                       }`}
-                      aria-label="Play Preview"
+                      aria-label="Play preview"
                     >
                       {isPlayingThis ? (
-                        <Pause className="w-4 h-4 fill-current" />
+                        <Pause size={15} strokeWidth={1.5} fill="currentColor" />
                       ) : (
-                        <Play className="w-4 h-4 fill-current translate-x-0.5" />
+                        <Play size={15} strokeWidth={1.5} fill="currentColor" className="translate-x-0.5" />
                       )}
                     </button>
                   )}
                 </div>
 
-                {/* Details */}
                 <div className="p-3 flex-1 flex flex-col justify-between">
                   <div>
-                    <h4 className="text-xs sm:text-sm font-semibold text-white truncate group-hover:text-[#E5A93C] transition">
+                    <h4 className="text-xs sm:text-sm font-medium text-[var(--text-primary)] truncate group-hover:text-[var(--accent)] transition-colors">
                       {item.title}
                     </h4>
-                    <p className="text-[11px] text-neutral-400 truncate mt-0.5">
+                    <p className="text-[11px] text-[var(--text-secondary)] truncate mt-0.5">
                       {item.creators.join(', ') || 'Unknown'}
                     </p>
                   </div>
 
-                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-white/5 text-[10px] text-neutral-500 font-mono">
+                  <div className="flex items-center justify-between mt-2 pt-2 border-t border-[var(--border-subtle)] text-[10px] text-[var(--text-muted)] font-mono tabular-nums">
                     <span>{item.source.toUpperCase()}</span>
                     {item.releaseDate && <span>{item.releaseDate.slice(0, 4)}</span>}
                   </div>
@@ -596,13 +549,13 @@ export function MediaChartsView({
 
       {/* ── Pagination Controls ──────────────────────────────────────────── */}
       {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-4 border-t border-white/5 text-xs text-neutral-400">
-          <div>
-            Showing <span className="text-white font-medium">{(page - 1) * 20 + 1}</span> to{' '}
-            <span className="text-white font-medium">
+        <div className="flex items-center justify-between pt-4 border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
+          <div className="tabular-nums">
+            Showing <span className="text-[var(--text-primary)] font-medium">{(page - 1) * 20 + 1}</span> to{' '}
+            <span className="text-[var(--text-primary)] font-medium">
               {Math.min(page * 20, total || items.length)}
             </span>{' '}
-            of <span className="text-white font-medium">{total || items.length}</span> ranked entries
+            of <span className="text-[var(--text-primary)] font-medium">{total || items.length}</span> entries
           </div>
 
           <div className="flex items-center gap-2">
@@ -614,13 +567,13 @@ export function MediaChartsView({
                 }
               }}
               disabled={page <= 1 || loading}
-              className="px-3.5 py-2 min-h-[44px] rounded-lg bg-neutral-900 border border-white/5 hover:bg-white/10 text-neutral-300 disabled:opacity-40 transition flex items-center gap-1 active:scale-95"
+              className="h-9 px-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 transition-colors flex items-center gap-1 cursor-pointer"
             >
-              <ChevronLeft className="w-3.5 h-3.5" />
+              <ChevronLeft size={14} strokeWidth={1.5} />
               <span>Previous</span>
             </button>
 
-            <span className="px-2 font-mono text-white text-xs">
+            <span className="px-2 font-mono text-[var(--text-primary)] text-xs tabular-nums">
               {page} / {totalPages}
             </span>
 
@@ -632,10 +585,10 @@ export function MediaChartsView({
                 }
               }}
               disabled={page >= totalPages || loading}
-              className="px-3.5 py-2 min-h-[44px] rounded-lg bg-neutral-900 border border-white/5 hover:bg-white/10 text-neutral-300 disabled:opacity-40 transition flex items-center gap-1 active:scale-95"
+              className="h-9 px-3 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] disabled:opacity-40 transition-colors flex items-center gap-1 cursor-pointer"
             >
               <span>Next</span>
-              <ChevronRight className="w-3.5 h-3.5" />
+              <ChevronRight size={14} strokeWidth={1.5} />
             </button>
           </div>
         </div>
@@ -648,18 +601,18 @@ export function MediaChartsView({
 
 function RankedListSkeleton() {
   return (
-    <div className="divide-y divide-white/5 rounded-2xl border border-white/5 bg-neutral-950/40 overflow-hidden animate-pulse">
+    <div className="divide-y divide-[var(--border-subtle)] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--surface)] overflow-hidden">
       {Array.from({ length: 8 }).map((_, i) => (
         <div key={i} className="flex items-center justify-between gap-4 p-3.5">
           <div className="flex items-center gap-4 flex-1">
-            <div className="w-8 h-5 bg-white/5 rounded" />
-            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-white/5 rounded-lg flex-shrink-0" />
+            <div className="w-7 h-5 bg-[var(--surface-elevated)] rounded" />
+            <div className="w-12 h-12 sm:w-14 sm:h-14 bg-[var(--surface-elevated)] rounded-[8px] shrink-0" />
             <div className="space-y-2 flex-1 max-w-xs">
-              <div className="h-4 bg-white/10 rounded w-3/4" />
-              <div className="h-3 bg-white/5 rounded w-1/2" />
+              <div className="h-4 bg-[var(--surface-elevated)] rounded w-3/4" />
+              <div className="h-3 bg-[var(--surface-elevated)]/60 rounded w-1/2" />
             </div>
           </div>
-          <div className="w-16 h-4 bg-white/5 rounded hidden sm:block" />
+          <div className="w-16 h-4 bg-[var(--surface-elevated)] rounded hidden sm:block" />
         </div>
       ))}
     </div>
@@ -668,16 +621,16 @@ function RankedListSkeleton() {
 
 function CoverGridSkeleton() {
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4 animate-pulse">
+    <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-4">
       {Array.from({ length: 10 }).map((_, i) => (
         <div
           key={i}
-          className="bg-neutral-950/40 rounded-xl overflow-hidden border border-white/5 flex flex-col"
+          className="bg-[var(--surface)] rounded-[12px] overflow-hidden border border-[var(--border-subtle)] flex flex-col"
         >
-          <div className="aspect-square bg-white/5 w-full" />
+          <div className="aspect-square bg-[var(--surface-elevated)] w-full" />
           <div className="p-3 space-y-2">
-            <div className="h-3.5 bg-white/10 rounded w-4/5" />
-            <div className="h-2.5 bg-white/5 rounded w-3/5" />
+            <div className="h-3.5 bg-[var(--surface-elevated)] rounded w-4/5" />
+            <div className="h-2.5 bg-[var(--surface-elevated)]/60 rounded w-3/5" />
           </div>
         </div>
       ))}
