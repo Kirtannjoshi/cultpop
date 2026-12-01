@@ -57,8 +57,10 @@ export function MusicHub() {
   const [regionalItems, setRegionalItems] = useState<NormalizedMediaItem[]>([]);
   const [loadingRegional, setLoadingRegional] = useState(false);
 
-  // Followed Artists State
+  // Followed Artists & Personalized Recommendations State
   const [followedArtists, setFollowedArtists] = useState<FollowedArtist[]>([]);
+  const [artistRecItems, setArtistRecItems] = useState<CultPopMusicItem[]>([]);
+  const [preferredGenres, setPreferredGenres] = useState<string[]>([]);
 
   // "See all" expanded view mode
   const [viewAllSection, setViewAllSection] = useState<ViewAllType>(null);
@@ -108,14 +110,37 @@ export function MusicHub() {
 
     fetchMusicCatalog();
 
-    setFollowedArtists(getLocalFollowedArtists().filter((a) => a.type === 'music'));
+    const syncTasteSignals = () => {
+      const musicFollowed = getLocalFollowedArtists().filter((a) => a.type === 'music');
+      setFollowedArtists(musicFollowed);
+      try {
+        const meta = JSON.parse(localStorage.getItem('cultpop_media_metadata') || '{}');
+        const likedIds = new Set<string>([
+          ...JSON.parse(localStorage.getItem('liked_albums') || '[]').map(String),
+          ...JSON.parse(localStorage.getItem('watched_albums') || '[]').map(String),
+        ]);
+        const genreCounts = new Map<string, number>();
+        Object.entries(meta).forEach(([k, v]: [string, any]) => {
+          if (k.startsWith('music_') && v?.genre) {
+            const g = String(v.genre).split('/')[0].trim().toLowerCase();
+            if (g) genreCounts.set(g, (genreCounts.get(g) || 0) + (likedIds.has(k.replace('music_', '')) ? 3 : 1));
+          }
+        });
+        setPreferredGenres(
+          Array.from(genreCounts.entries())
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 4)
+            .map(([g]) => g)
+        );
+      } catch {}
+    };
+
+    syncTasteSignals();
     syncFollowedArtistsFromBackend().then((synced) => {
       setFollowedArtists(synced.filter((a) => a.type === 'music'));
     });
 
-    const handleFollowUpdate = () => {
-      setFollowedArtists(getLocalFollowedArtists().filter((a) => a.type === 'music'));
-    };
+    const handleFollowUpdate = () => syncTasteSignals();
     window.addEventListener(FOLLOWED_ARTISTS_EVENT, handleFollowUpdate);
     window.addEventListener('storage', handleFollowUpdate);
 
@@ -148,7 +173,52 @@ export function MusicHub() {
     loadRegionalCharts(selectedRegion);
   }, [selectedRegion, loadRegionalCharts]);
 
-  // Audio Preview Playback Handler
+  // Hydrate fresh releases for top followed music artists
+  useEffect(() => {
+    if (followedArtists.length === 0) {
+      setArtistRecItems([]);
+      return;
+    }
+    let cancelled = false;
+    const topFollowed = followedArtists.slice(0, 3);
+    Promise.all(
+      topFollowed.map((fa) =>
+        fetch(`/api/music/search?q=${encodeURIComponent(fa.name)}`)
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null)
+      )
+    ).then((results) => {
+      if (cancelled) return;
+      const items: CultPopMusicItem[] = [];
+      for (const res of results) {
+        const albums = Array.isArray(res?.albums) ? res.albums.slice(0, 4) : [];
+        for (const alb of albums) {
+          items.push({
+            id: String(alb.id || alb.collectionId),
+            source: 'itunes',
+            type: 'album',
+            title: alb.title || alb.collectionName || 'Untitled',
+            artist: alb.artistName || 'Artist',
+            artwork: alb.artworkUrl || '',
+            releaseDate: alb.releaseDate || '',
+            releaseDatePrecision: 'day',
+            genre: alb.primaryGenreName || 'Music',
+            externalUrl: alb.collectionViewUrl || '',
+            previewUrl: alb.previewUrl || undefined,
+            isSoundtrack: false,
+            popularity: 85,
+            sourceIds: { itunes: String(alb.id || alb.collectionId) },
+          });
+        }
+      }
+      setArtistRecItems(items);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [followedArtists]);
+
+  // Audio Preview Playback Handler (direct previewUrl + server iTunes/Deezer fallback)
   const handlePlayAudio = (item: CultPopMusicItem | { id: string; title: string; artist?: string; artwork?: string; previewUrl?: string; sourceIds?: any }, e?: React.MouseEvent) => {
     if (e) {
       e.preventDefault();
@@ -158,7 +228,7 @@ export function MusicHub() {
     const artistName = 'artist' in item ? item.artist : (item as any).creators?.join(', ') || '';
     const artworkUrl = 'artwork' in item ? item.artwork : (item as any).cover || '';
 
-    if (playingItemId === item.id && isPlaying) {
+    if (playingItemId === String(item.id) && isPlaying) {
       if (audioRef.current) {
         audioRef.current.pause();
         setIsPlaying(false);
@@ -170,43 +240,50 @@ export function MusicHub() {
       audioRef.current.pause();
     }
 
-    if (item.previewUrl) {
-      const audio = new Audio(item.previewUrl);
+    const startAudio = (url: string, titleStr: string, artistStr: string, artStr: string) => {
+      const audio = new Audio(url);
       audio.volume = 0.5;
-      audio.play();
+      audio.play().catch(() => {
+        setIsPlaying(false);
+        toast.error('Audio preview blocked by browser');
+      });
       audioRef.current = audio;
       setPlayingItemId(String(item.id));
-      setPlayingTrackTitle(item.title);
-      setPlayingTrackArtist(artistName || '');
-      setPlayingTrackArtwork(artworkUrl || '');
+      setPlayingTrackTitle(titleStr);
+      setPlayingTrackArtist(artistStr);
+      setPlayingTrackArtwork(artStr);
       setIsPlaying(true);
       audio.onended = () => setIsPlaying(false);
-    } else {
-      const lookupUrl = item.sourceIds?.itunes
-        ? `https://itunes.apple.com/lookup?id=${item.sourceIds.itunes}&entity=song&limit=1`
-        : `https://itunes.apple.com/search?term=${encodeURIComponent(`${item.title} ${artistName}`.trim())}&entity=song&limit=1`;
+    };
 
-      fetch(lookupUrl)
-        .then((res) => res.json())
-        .then((data) => {
-          const song = data.results?.find((r: any) => r.wrapperType === 'track' && r.previewUrl) || data.results?.find((r: any) => r.previewUrl);
-          if (song?.previewUrl) {
-            const audio = new Audio(song.previewUrl);
-            audio.volume = 0.5;
-            audio.play();
-            audioRef.current = audio;
-            setPlayingItemId(String(item.id));
-            setPlayingTrackTitle(song.trackName || item.title);
-            setPlayingTrackArtist(artistName || song.artistName || '');
-            setPlayingTrackArtwork(artworkUrl || song.artworkUrl100 || '');
-            setIsPlaying(true);
-            audio.onended = () => setIsPlaying(false);
-          } else {
-            toast.error('Preview audio not available');
-          }
-        })
-        .catch(() => toast.error('Could not load audio'));
+    if (item.previewUrl) {
+      startAudio(item.previewUrl, item.title, artistName || '', artworkUrl || '');
+      return;
     }
+
+    const params = new URLSearchParams({
+      title: item.title,
+      artist: artistName || '',
+    });
+    if (item.sourceIds?.itunes) {
+      params.set('itunesId', String(item.sourceIds.itunes));
+    }
+
+    fetch(`/api/music/preview?${params.toString()}`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((song) => {
+        if (song?.previewUrl) {
+          startAudio(
+            song.previewUrl,
+            song.title || item.title,
+            artistName || song.artist || '',
+            artworkUrl || song.artwork || ''
+          );
+        } else {
+          toast.error('Preview audio not available for this track');
+        }
+      })
+      .catch(() => toast.error('Could not load audio'));
   };
 
   const rawSpotlight = notableReleases.length > 0 ? notableReleases : newAlbums;
@@ -229,25 +306,38 @@ export function MusicHub() {
   }, [spotlightPool.length, heroPaused, isSpotlightPlaying]);
 
   // Curated, deduplicated lists for sections + personalized taste ranking
-  const allMusicPool = [...notableReleases, ...newAlbums, ...trending, ...newSongs, ...youtubeCharts];
+  const allMusicPool = [
+    ...artistRecItems,
+    ...notableReleases,
+    ...newAlbums,
+    ...trending,
+    ...newSongs,
+    ...youtubeCharts,
+  ];
   const uniqueMusicPool = Array.from(new Map(allMusicPool.map((m) => [String(m.id), m])).values());
 
   const followedArtistNames = new Set(followedArtists.map((a) => a.name.toLowerCase()));
+  const genrePrefSet = new Set(preferredGenres);
   const personalizedMusic =
-    followedArtistNames.size > 0
+    followedArtistNames.size > 0 || genrePrefSet.size > 0
       ? uniqueMusicPool
           .map((item) => {
             const artistLower = (item.artist || '').toLowerCase();
+            const genreLower = (item.genre || '').split('/')[0].trim().toLowerCase();
             const matchesFollowed = Array.from(followedArtistNames).some((name) => artistLower.includes(name));
-            return { item, score: (matchesFollowed ? 50 : 0) + (item.popularity || 0) };
+            const matchesGenre = genrePrefSet.has(genreLower);
+            const score = (matchesFollowed ? 60 : 0) + (matchesGenre ? 30 : 0) + (item.popularity || 0) * 0.2;
+            return { item, score };
           })
-          .filter((x) => x.score >= 50)
+          .filter((x) => x.score >= 30)
           .sort((a, b) => b.score - a.score)
           .map((x) => x.item)
           .slice(0, 12)
       : [];
 
-  const albumReleases = newAlbums.length > 0 ? newAlbums : notableReleases;
+  const albumReleases = [...(newAlbums.length > 0 ? newAlbums : notableReleases)].sort(
+    (a, b) => new Date(b.releaseDate || 0).getTime() - new Date(a.releaseDate || 0).getTime()
+  );
   const albumIds = new Set(albumReleases.map((a) => String(a.id)));
   const popularTracks = (trending.length > 0 ? trending : newSongs).filter(
     (item) => !albumIds.has(String(item.id))
@@ -617,12 +707,12 @@ export function MusicHub() {
         </section>
       )}
 
-      {/* ── 2. NEW RELEASES ─────────────────────────────────────────────── */}
+      {/* ── 2. LATEST RELEASES ──────────────────────────────────────────── */}
       {albumReleases.length > 0 && (
-        <section aria-label="New Releases" className="space-y-4">
+        <section aria-label="Latest Releases" className="space-y-4">
           <div className="flex items-end justify-between">
             <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
-              New releases
+              Latest releases
             </h2>
 
             <button
