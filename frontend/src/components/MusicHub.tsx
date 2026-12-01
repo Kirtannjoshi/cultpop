@@ -206,7 +206,9 @@ export function MusicHub() {
     }
   };
 
-  const spotlightPool = notableReleases.length > 0 ? notableReleases.slice(0, 6) : newAlbums.slice(0, 6);
+  const rawSpotlight = notableReleases.length > 0 ? notableReleases : newAlbums;
+  const withArtwork = rawSpotlight.filter((r) => Boolean(r.artwork));
+  const spotlightPool = (withArtwork.length > 0 ? withArtwork : rawSpotlight).slice(0, 6);
   const safeSpotlightIdx = spotlightPool.length > 0 ? spotlightIndex % spotlightPool.length : 0;
   const spotlightItem = spotlightPool[safeSpotlightIdx] || notableReleases[0] || newAlbums[0];
   const isSpotlightPlaying = spotlightItem && playingItemId === spotlightItem.id && isPlaying;
@@ -347,21 +349,31 @@ export function MusicHub() {
           }}
         >
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-            {/* Left 8 Cols: Widescreen Album Stage */}
+            {/* Left 8 Cols: Widescreen Album Stage (sharp artwork on mobile, blurred backdrop + 1:1 sleeve on sm+) */}
             <div className="lg:col-span-8 relative rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface-deepest)] aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[410px] group">
               {spotlightItem.artwork ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={spotlightItem.artwork.replace('100x100bb', '600x600bb')}
-                  alt=""
-                  aria-hidden="true"
-                  className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-45 pointer-events-none"
-                />
+                <>
+                  {/* Sharp full-bleed cover on mobile so it never looks like an empty black box */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={spotlightItem.artwork.replace('100x100bb', '600x600bb').replace('200x200bb', '600x600bb')}
+                    alt={spotlightItem.title}
+                    className="sm:hidden absolute inset-0 w-full h-full object-cover"
+                  />
+                  {/* Ambient backdrop on sm+ behind the framed 1:1 sleeve */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={spotlightItem.artwork.replace('100x100bb', '600x600bb').replace('200x200bb', '600x600bb')}
+                    alt=""
+                    aria-hidden="true"
+                    className="hidden sm:block absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-55 pointer-events-none"
+                  />
+                </>
               ) : null}
 
               {/* Scrims for legible overlay typography */}
-              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/30" />
-              <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/30 to-transparent" />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/35 to-black/20" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/25 to-transparent" />
 
               {/* Top Pills: Genre / Type + Play Status */}
               <div className="absolute top-3.5 left-3.5 right-3.5 flex flex-wrap items-center gap-1.5 z-10">

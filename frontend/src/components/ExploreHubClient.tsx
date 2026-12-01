@@ -8,7 +8,7 @@ import { MusicHub } from '@/components/MusicHub';
 import { CuratedMovie } from '@/lib/data/curatedMovies';
 import { isCategoryEnabled } from '@/config/features';
 
-type ExploreTab = 'all' | 'movies' | 'music';
+type ExploreTab = 'movies' | 'music';
 
 interface ExploreHubClientProps {
   trendingMovies: CuratedMovie[];
@@ -27,16 +27,18 @@ export function ExploreHubClient({
 
   const paramTab = searchParams?.get('tab') as ExploreTab | null;
   const [activeTab, setActiveTab] = useState<ExploreTab>(
-    paramTab === 'movies' || paramTab === 'music' ? paramTab : 'all'
+    paramTab === 'music' && musicEnabled ? 'music' : 'movies'
   );
   const [barVisible, setBarVisible] = useState(true);
   const lastScrollY = useRef(0);
 
   useEffect(() => {
-    if (paramTab === 'movies' || paramTab === 'music' || paramTab === 'all') {
-      setActiveTab(paramTab);
+    if (paramTab === 'music' && musicEnabled) {
+      setActiveTab('music');
+    } else if (paramTab === 'movies') {
+      setActiveTab('movies');
     }
-  }, [paramTab]);
+  }, [paramTab, musicEnabled]);
 
   useEffect(() => {
     const onScroll = () => {
@@ -57,7 +59,7 @@ export function ExploreHubClient({
   const handleTabChange = (tab: ExploreTab) => {
     setActiveTab(tab);
     const params = new URLSearchParams(searchParams?.toString() || '');
-    if (tab === 'all') {
+    if (tab === 'movies') {
       params.delete('tab');
     } else {
       params.set('tab', tab);
@@ -67,30 +69,24 @@ export function ExploreHubClient({
   };
 
   const tabs: { id: ExploreTab; label: string; icon: typeof Compass }[] = [
-    { id: 'all', label: 'All', icon: Compass },
     { id: 'movies', label: 'Movies', icon: Film },
     ...(musicEnabled ? [{ id: 'music' as ExploreTab, label: 'Music', icon: Disc }] : []),
   ];
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24 md:pb-12">
-      {/* Scroll-Aware Sticky Discover Filter Bar */}
+      {/* Scroll-Aware Sticky Discover Bar */}
       <div
         className={`sticky top-14 z-20 w-full bg-[var(--background)]/92 backdrop-blur-md border-b border-[var(--border-subtle)] transition-[transform,opacity] duration-200 ease-out ${
           barVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
             <Compass size={18} strokeWidth={1.5} className="text-[var(--accent)]" />
-            <div>
-              <h1 className="text-base sm:text-lg font-medium font-display tracking-[-0.01em] text-[var(--text-primary)] leading-tight">
-                Discover
-              </h1>
-              <p className="text-xs text-[var(--text-secondary)]">
-                Movies and music curated across charts and releases
-              </p>
-            </div>
+            <h1 className="text-base sm:text-lg font-medium font-display tracking-[-0.01em] text-[var(--text-primary)]">
+              Discover
+            </h1>
           </div>
 
           <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)] w-fit">
@@ -122,7 +118,7 @@ export function ExploreHubClient({
       </div>
 
       {/* Content */}
-      {(activeTab === 'all' || activeTab === 'movies') && (
+      {activeTab === 'movies' && (
         <HomeClientLayout
           trendingMovies={trendingMovies}
           nowPlayingMovies={nowPlayingMovies}
@@ -130,11 +126,7 @@ export function ExploreHubClient({
         />
       )}
 
-      {musicEnabled && (activeTab === 'all' || activeTab === 'music') && (
-        <div className={activeTab === 'all' ? 'border-t border-[var(--border-subtle)] pt-4' : ''}>
-          <MusicHub />
-        </div>
-      )}
+      {musicEnabled && activeTab === 'music' && <MusicHub />}
     </div>
   );
 }

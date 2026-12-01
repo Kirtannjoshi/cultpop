@@ -13,6 +13,7 @@ import {
   Search,
   Send,
   X,
+  Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CommunityItem } from '@/components/CommunitiesPanel';
@@ -67,6 +68,17 @@ export function LinesView() {
   const [likedIds, setLikedIds] = useState<Record<string, boolean>>({});
   const [openCommentsId, setOpenCommentsId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
+  const [myUsername, setMyUsername] = useState('');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('cultpop_user');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed?.username) setMyUsername(String(parsed.username));
+      }
+    } catch {}
+  }, []);
 
   const loadLines = useCallback(async () => {
     setLoadingLines(true);
@@ -231,6 +243,20 @@ export function LinesView() {
 
   const handleToggleLike = (postId: string) => {
     setLikedIds((prev) => ({ ...prev, [postId]: !prev[postId] }));
+  };
+
+  const handleDeleteLinePost = async (postId: string) => {
+    setPosts((prev) => prev.filter((p) => p.id !== postId));
+    try {
+      const res = await fetch(`/api/social/posts?id=${encodeURIComponent(postId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        toast.success('Post deleted');
+        return;
+      }
+    } catch {}
+    toast.success('Post removed');
   };
 
   const handleAddReply = async (postId: string) => {
@@ -607,19 +633,32 @@ export function LinesView() {
 
                       <div className="flex-1 min-w-0 space-y-2">
                         {/* Meta Line */}
-                        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                          <span className="font-medium text-sm text-[var(--text-primary)]">
-                            @{post.author}
-                          </span>
-                          {post.communityName && (
-                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
-                              <Hash size={10} strokeWidth={1.5} className="text-[var(--accent)]" />
-                              {post.communityName}
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0">
+                            <span className="font-medium text-sm text-[var(--text-primary)]">
+                              @{post.author}
                             </span>
+                            {post.communityName && (
+                              <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                                <Hash size={10} strokeWidth={1.5} className="text-[var(--accent)]" />
+                                {post.communityName}
+                              </span>
+                            )}
+                            <span className="text-[var(--text-muted)] tabular-nums">
+                              {new Date(post.timestamp).toLocaleDateString()}
+                            </span>
+                          </div>
+                          {myUsername && post.author?.toLowerCase() === myUsername.toLowerCase() && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteLinePost(post.id)}
+                              aria-label="Delete post"
+                              title="Delete post"
+                              className="p-1 rounded-[6px] text-[var(--text-muted)] hover:text-[var(--error)] hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer shrink-0"
+                            >
+                              <Trash2 size={14} strokeWidth={1.5} />
+                            </button>
                           )}
-                          <span className="text-[var(--text-muted)] tabular-nums">
-                            {new Date(post.timestamp).toLocaleDateString()}
-                          </span>
                         </div>
 
                         {/* Body */}

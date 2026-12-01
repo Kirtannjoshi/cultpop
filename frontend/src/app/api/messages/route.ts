@@ -170,9 +170,25 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ success: true });
     }
 
-    const { recipientId, recipientUsername, text } = body;
-    if (!recipientId || !text || !String(text).trim()) {
-      return NextResponse.json({ error: 'recipientId and text are required' }, { status: 400 });
+    const recipientId = body?.recipientId || body?.toUserId;
+    const recipientUsername = body?.recipientUsername || 'user';
+    const text = body?.text ? String(body.text).trim() : '';
+    const rawAttachment = body?.attachment;
+    const attachment =
+      rawAttachment &&
+      typeof rawAttachment === 'object' &&
+      typeof rawAttachment.dataUrl === 'string' &&
+      rawAttachment.dataUrl.length <= 3_500_000
+        ? {
+            name: String(rawAttachment.name || 'file').slice(0, 140),
+            mimeType: String(rawAttachment.mimeType || 'application/octet-stream').slice(0, 100),
+            size: Number(rawAttachment.size || 0),
+            dataUrl: rawAttachment.dataUrl,
+          }
+        : null;
+
+    if (!recipientId || (!text && !attachment)) {
+      return NextResponse.json({ error: 'recipientId and message text or attachment are required' }, { status: 400 });
     }
 
     const { ObjectId } = await import('mongodb');
@@ -212,7 +228,8 @@ export async function POST(request: NextRequest) {
       senderUsername: me.username,
       recipientId: String(recipientId),
       recipientUsername: String(recipientUsername || 'user'),
-      text: String(text).trim().slice(0, 2000),
+      text: text.slice(0, 2000) || (attachment ? `Sent ${attachment.name}` : ''),
+      ...(attachment ? { attachment } : {}),
       readAt: null,
       createdAt: new Date(),
     };

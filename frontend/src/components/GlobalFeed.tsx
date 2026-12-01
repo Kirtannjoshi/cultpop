@@ -18,6 +18,7 @@ import {
   Film,
   FolderPlus,
   Plus,
+  Trash2,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -244,6 +245,20 @@ export function GlobalFeed() {
     toast.success('Posted to Social Feed');
   };
 
+  const handleDeletePost = async (postId: string) => {
+    setUserPosts((prev) => prev.filter((p) => p.id !== postId));
+    try {
+      const res = await fetch(`/api/social/posts?id=${encodeURIComponent(postId)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        toast.success('Post deleted');
+        return;
+      }
+    } catch {}
+    toast.success('Post removed');
+  };
+
   const handleSearchFriends = async (q: string) => {
     setFriendSearch(q);
     if (!q.trim()) {
@@ -457,57 +472,84 @@ export function GlobalFeed() {
             </div>
           </form>
 
-          {/* User Posts */}
-          {userPosts.map((up: any) => (
-            <div
-              key={up.id}
-              className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-2.5"
-            >
-              <div className="flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2">
-                  <Link
-                    href={`/u/${encodeURIComponent(up.author)}`}
-                    className="font-medium text-[var(--text-primary)] hover:text-[var(--accent)]"
-                  >
-                    @{up.author}
-                  </Link>
-                  {up.communityName && (
-                    <span className="px-2 py-0.5 rounded bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[10px] font-medium text-[var(--text-secondary)]">
-                      {up.communityName}
+          {/* User Posts & Friends Activity (Hairline Threads Stream) */}
+          <div className="divide-y divide-[var(--border-subtle)]">
+            {userPosts.map((up: any) => {
+              const myUsername =
+                session?.user?.name ||
+                (typeof window !== 'undefined'
+                  ? (() => {
+                      try {
+                        return JSON.parse(localStorage.getItem('cultpop_user') || '{}').username;
+                      } catch {
+                        return '';
+                      }
+                    })()
+                  : '');
+              const canDelete =
+                Boolean(myUsername) &&
+                up.author?.toLowerCase() === String(myUsername).toLowerCase();
+
+              return (
+                <article key={up.id} className="py-4 px-1 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-2">
+                      <Link
+                        href={`/u/${encodeURIComponent(up.author)}`}
+                        className="font-medium text-sm text-[var(--text-primary)] hover:text-[var(--accent)]"
+                      >
+                        @{up.author}
+                      </Link>
+                      {up.communityName && (
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                          {up.communityName}
+                        </span>
+                      )}
+                      <span className="text-[var(--text-muted)] tabular-nums">
+                        · {new Date(up.timestamp).toLocaleDateString()}
+                      </span>
+                    </div>
+                    {canDelete && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePost(up.id)}
+                        aria-label="Delete post"
+                        title="Delete post"
+                        className="p-1.5 rounded-[6px] text-[var(--text-muted)] hover:text-[var(--error)] hover:bg-[var(--surface-elevated)] transition-colors cursor-pointer"
+                      >
+                        <Trash2 size={14} strokeWidth={1.5} />
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-sm text-[var(--text-primary)] leading-relaxed">{up.content}</p>
+                  {up.movieTitle && (
+                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
+                      <Film size={12} strokeWidth={1.5} className="text-[var(--accent)]" />
+                      <span>{up.movieTitle}</span>
                     </span>
                   )}
-                </div>
-                <span className="text-[var(--text-muted)]">
-                  {new Date(up.timestamp).toLocaleDateString()}
-                </span>
-              </div>
-              <p className="text-sm text-[var(--text-primary)] leading-relaxed">{up.content}</p>
-              {up.movieTitle && (
-                <span className="inline-block px-2 py-0.5 rounded bg-[var(--accent-soft)] text-[var(--accent)] text-xs font-medium">
-                  {up.movieTitle}
-                </span>
-              )}
-              <SocialPostInteractions targetId={`post:${up.id}`} />
-            </div>
-          ))}
+                  <SocialPostInteractions targetId={`post:${up.id}`} />
+                </article>
+              );
+            })}
 
-          {/* Friends Activity */}
-          {friendActivity.length === 0 && userPosts.length === 0 ? (
-            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl px-4 space-y-2">
-              <Users className="w-7 h-7 text-[var(--text-muted)] mx-auto" />
-              <p className="text-sm font-medium text-[var(--text-primary)]">No friend activity yet</p>
-              <p className="text-xs text-[var(--text-secondary)] max-w-xs mx-auto">
-                Add friends above to see their watched films, ratings, and new collections.
-              </p>
-            </div>
-          ) : (
-            friendActivity.map((act) => {
-              const poster = getSafePosterUrl(act.poster_path);
-              return (
-                <div
-                  key={act.id}
-                  className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] flex items-start gap-3"
-                >
+            {/* Friends Activity */}
+            {friendActivity.length === 0 && userPosts.length === 0 ? (
+              <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[14px] px-4 space-y-2 my-3">
+                <Users className="w-7 h-7 text-[var(--text-muted)] mx-auto" />
+                <p className="text-sm font-medium text-[var(--text-primary)]">No friend activity yet</p>
+                <p className="text-xs text-[var(--text-secondary)] max-w-xs mx-auto">
+                  Connect with people on the right to see their watched films, ratings, and collections
+                </p>
+              </div>
+            ) : (
+              friendActivity.map((act) => {
+                const poster = getSafePosterUrl(act.poster_path);
+                return (
+                  <div
+                    key={act.id}
+                    className="py-4 px-1 flex items-start gap-3"
+                  >
                   {act.type === 'collection' ? (
                     <div className="w-10 h-14 rounded-lg bg-[var(--accent-soft)] border border-[var(--accent)]/20 flex items-center justify-center shrink-0">
                       <FolderPlus size={18} className="text-[var(--accent)]" />
@@ -565,6 +607,7 @@ export function GlobalFeed() {
               );
             })
           )}
+          </div>
           </div>
 
           {/* Right Discovery Rail on Desktop (or toggled on Mobile) */}

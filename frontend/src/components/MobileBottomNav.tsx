@@ -1,5 +1,6 @@
 'use client';
 
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { User, Compass, Coffee, Library } from 'lucide-react';
@@ -7,6 +8,21 @@ import { motion } from 'framer-motion';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
+  const [user, setUser] = useState<{ username?: string; avatar?: string } | null>(null);
+
+  useEffect(() => {
+    const syncUser = () => {
+      try {
+        const saved = localStorage.getItem('cultpop_user');
+        setUser(saved ? JSON.parse(saved) : null);
+      } catch {
+        setUser(null);
+      }
+    };
+    syncUser();
+    window.addEventListener('storage', syncUser);
+    return () => window.removeEventListener('storage', syncUser);
+  }, []);
 
   // Hide on auth / login / signup / full-screen messages pages
   if (
@@ -55,28 +71,24 @@ export function MobileBottomNav() {
       label: 'Profile',
       href: '/profile',
       icon: User,
+      isProfile: true,
       isActive: pathname.startsWith('/profile') || pathname.startsWith('/settings'),
     },
   ];
-
-  const gridColsClass =
-    navItems.length === 3
-      ? 'grid-cols-3'
-      : navItems.length === 4
-      ? 'grid-cols-4'
-      : navItems.length === 5
-      ? 'grid-cols-5'
-      : 'grid-cols-6';
 
   return (
     <nav
       aria-label="Mobile Navigation"
       className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-[var(--surface-deepest)]/95 backdrop-blur-md border-t border-[var(--border-subtle)] safe-area-pb"
     >
-      <div className={`grid ${gridColsClass} h-14 items-center px-2 max-w-lg mx-auto`}>
+      <div className="grid grid-cols-4 h-14 items-center px-2 max-w-lg mx-auto">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = item.isActive;
+          const hasAvatar =
+            item.isProfile &&
+            user?.avatar &&
+            (user.avatar.startsWith('http') || user.avatar.startsWith('data:'));
 
           return (
             <Link
@@ -94,13 +106,38 @@ export function MobileBottomNav() {
               )}
 
               <div className="relative z-10 flex flex-col items-center justify-center gap-0.5">
-                <Icon
-                  size={18}
-                  strokeWidth={1.5}
-                  className={`transition-colors duration-150 ${
-                    active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
-                  }`}
-                />
+                {hasAvatar ? (
+                  <span
+                    className={`w-5 h-5 rounded-full overflow-hidden border transition-colors ${
+                      active ? 'border-[var(--accent)] ring-1 ring-[var(--accent)]' : 'border-[var(--border)]'
+                    }`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={user.avatar}
+                      alt={user.username || 'Profile'}
+                      className="w-full h-full object-cover"
+                    />
+                  </span>
+                ) : item.isProfile && user?.username ? (
+                  <span
+                    className={`w-5 h-5 rounded-full bg-[var(--surface)] border text-[9px] font-medium flex items-center justify-center ${
+                      active
+                        ? 'border-[var(--accent)] text-[var(--accent)]'
+                        : 'border-[var(--border)] text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {user.username.slice(0, 2).toUpperCase()}
+                  </span>
+                ) : (
+                  <Icon
+                    size={18}
+                    strokeWidth={1.5}
+                    className={`transition-colors duration-150 ${
+                      active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
+                    }`}
+                  />
+                )}
                 <span
                   className={`text-[11px] font-medium transition-colors duration-150 leading-tight ${
                     active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'

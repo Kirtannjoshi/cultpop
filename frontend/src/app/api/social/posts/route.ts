@@ -85,3 +85,37 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Failed to publish post' }, { status: 500 });
   }
 }
+
+export async function DELETE(request: NextRequest) {
+  try {
+    const auth = await resolveSessionUser(request);
+    if (!auth) {
+      return NextResponse.json({ error: 'Authentication required' }, { status: 401 });
+    }
+
+    const postId = request.nextUrl.searchParams.get('id');
+    if (!postId) {
+      return NextResponse.json({ error: 'Post id is required' }, { status: 400 });
+    }
+
+    const { ObjectId } = await import('mongodb');
+    if (!ObjectId.isValid(postId)) {
+      return NextResponse.json({ error: 'Invalid post id' }, { status: 400 });
+    }
+
+    const { db, userIdStr } = auth;
+    const res = await db.collection('social_posts').deleteOne({
+      _id: new ObjectId(postId),
+      authorId: userIdStr,
+    });
+
+    if (res.deletedCount === 0) {
+      return NextResponse.json({ error: 'Post not found or not owned by user' }, { status: 404 });
+    }
+
+    return NextResponse.json({ success: true });
+  } catch (err: any) {
+    console.error('[DELETE /api/social/posts]', err?.message);
+    return NextResponse.json({ error: 'Failed to delete post' }, { status: 500 });
+  }
+}
