@@ -223,10 +223,16 @@ export function MusicHub() {
     return () => clearInterval(timer);
   }, [spotlightPool.length, heroPaused, isSpotlightPlaying]);
 
-  // Curated lists for sections
-  const topStreams = youtubeCharts.length > 0 ? youtubeCharts : trending.length > 0 ? trending : notableReleases;
-  const popularTracks = trending.length > 0 ? trending : newSongs;
+  // Curated, deduplicated lists for sections
   const albumReleases = newAlbums.length > 0 ? newAlbums : notableReleases;
+  const albumIds = new Set(albumReleases.map((a) => String(a.id)));
+  const popularTracks = (trending.length > 0 ? trending : newSongs).filter(
+    (item) => !albumIds.has(String(item.id))
+  );
+  const popularIds = new Set(popularTracks.map((t) => String(t.id)));
+  const topStreams = (youtubeCharts.length > 0 ? youtubeCharts : []).filter(
+    (item) => !albumIds.has(String(item.id)) && !popularIds.has(String(item.id))
+  );
 
   const REGIONS = [
     { id: 'global' as const, label: 'Global', short: 'Global' },
@@ -237,13 +243,16 @@ export function MusicHub() {
 
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-        <div className="h-64 w-full bg-[var(--surface)] rounded-2xl border border-[var(--border-subtle)]" />
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-8 min-h-[260px] lg:min-h-[410px] bg-[var(--surface)] rounded-[16px] border border-[var(--border-subtle)]" />
+          <div className="lg:col-span-4 min-h-[220px] lg:min-h-[410px] bg-[var(--surface)] rounded-[16px] border border-[var(--border-subtle)]" />
+        </div>
         <div className="space-y-4">
-          <div className="h-6 w-44 bg-[var(--surface)] rounded-lg" />
+          <div className="h-5 w-36 bg-[var(--surface)] rounded-[6px]" />
           <div className="flex gap-4 overflow-hidden">
-            {[1, 2, 3, 4, 5].map((i) => (
-              <div key={i} className="w-44 aspect-square bg-[var(--surface)] rounded-xl shrink-0 border border-[var(--border-subtle)]" />
+            {[1, 2, 3, 4, 5, 6].map((i) => (
+              <div key={i} className="w-44 aspect-square bg-[var(--surface)] rounded-[10px] shrink-0 border border-[var(--border-subtle)]" />
             ))}
           </div>
         </div>
@@ -252,7 +261,7 @@ export function MusicHub() {
   }
 
   // ═══════════════════════════════════════════════════════════════════════
-  // "SEE ALL" FULL VIEW OVERLAY (Calm, Focused, Uncluttered)
+  // "SEE ALL" FULL VIEW
   // ═══════════════════════════════════════════════════════════════════════
   if (viewAllSection) {
     const listToRender =
@@ -264,17 +273,17 @@ export function MusicHub() {
 
     const title =
       viewAllSection === 'streams'
-        ? 'Top Streams'
+        ? 'Top streams'
         : viewAllSection === 'popular'
-        ? 'Popular Right Now'
-        : 'New Releases';
+        ? 'Trending now'
+        : 'New releases';
 
     const subtitle =
       viewAllSection === 'streams'
-        ? 'Most streamed tracks worldwide across charts'
+        ? 'Most streamed tracks worldwide'
         : viewAllSection === 'popular'
-        ? 'Trending viral tracks and rising hits'
-        : 'Fresh studio albums, LPs, and new releases';
+        ? 'Rising tracks across charts'
+        : 'Fresh studio albums and EPs';
 
     return (
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
@@ -571,86 +580,13 @@ export function MusicHub() {
         </section>
       )}
 
-      {/* ── 2. TOP STREAMS ──────────────────────────────────────────────── */}
-      {topStreams.length > 0 && (
-        <section aria-label="Top Streams" className="space-y-4">
-          <div className="flex items-end justify-between">
-            <div>
-              <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
-                Top streams
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">Most played worldwide</p>
-            </div>
-
-            <button
-              onClick={() => setViewAllSection('streams')}
-              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] inline-flex items-center gap-1 transition-colors cursor-pointer"
-            >
-              <span>See all</span>
-              <ChevronRight size={14} strokeWidth={1.5} />
-            </button>
-          </div>
-
-          {/* Horizontal Snap Rail with Big Cover Art */}
-          <div className="flex gap-4 sm:gap-6 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
-            {topStreams.slice(0, 12).map((item, index) => (
-              <div key={`${item.id}-${index}`} className="shrink-0 w-40 sm:w-48 md:w-52 snap-start">
-                <MusicCoverCard
-                  item={item}
-                  rank={index + 1}
-                  isPlaying={playingItemId === String(item.id) && isPlaying}
-                  onPlayToggle={handlePlayAudio}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── 3. POPULAR RIGHT NOW ────────────────────────────────────────── */}
-      {popularTracks.length > 0 && (
-        <section aria-label="Popular Right Now" className="space-y-4">
-          <div className="flex items-end justify-between">
-            <div>
-              <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
-                Popular right now
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">Viral &amp; rising hits</p>
-            </div>
-
-            <button
-              onClick={() => setViewAllSection('popular')}
-              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] inline-flex items-center gap-1 transition-colors cursor-pointer"
-            >
-              <span>See all</span>
-              <ChevronRight size={14} strokeWidth={1.5} />
-            </button>
-          </div>
-
-          <div className="flex gap-4 sm:gap-6 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
-            {popularTracks.slice(0, 12).map((item, index) => (
-              <div key={`${item.id}-${index}`} className="shrink-0 w-40 sm:w-48 md:w-52 snap-start">
-                <MusicCoverCard
-                  item={item}
-                  isPlaying={playingItemId === String(item.id) && isPlaying}
-                  onPlayToggle={handlePlayAudio}
-                />
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* ── 4. NEW RELEASES ─────────────────────────────────────────────── */}
+      {/* ── 2. NEW RELEASES ─────────────────────────────────────────────── */}
       {albumReleases.length > 0 && (
         <section aria-label="New Releases" className="space-y-4">
           <div className="flex items-end justify-between">
-            <div>
-              <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
-                New releases
-              </h2>
-              <p className="text-xs text-[var(--text-secondary)]">Studio albums &amp; EPs</p>
-            </div>
+            <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+              New releases
+            </h2>
 
             <button
               onClick={() => setViewAllSection('releases')}
@@ -661,9 +597,9 @@ export function MusicHub() {
             </button>
           </div>
 
-          <div className="flex gap-4 sm:gap-6 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-4 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <div className="flex gap-4 sm:gap-5 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
             {albumReleases.slice(0, 12).map((item, index) => (
-              <div key={`${item.id}-${index}`} className="shrink-0 w-40 sm:w-48 md:w-52 snap-start">
+              <div key={`${item.id}-${index}`} className="shrink-0 w-40 sm:w-44 md:w-48 snap-start">
                 <MusicCoverCard
                   item={item}
                   isPlaying={playingItemId === String(item.id) && isPlaying}
@@ -675,14 +611,13 @@ export function MusicHub() {
         </section>
       )}
 
-      {/* ── 5. CHARTS BY REGION ─────────────────────────────────────────── */}
+      {/* ── 3. CHARTS BY REGION (breaks visual rhythm with 2-col leaderboard) ── */}
       <section aria-label="Charts by Region" className="space-y-5 pt-4 border-t border-[var(--border-subtle)]">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
             <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
               Charts by region
             </h2>
-            <p className="text-xs text-[var(--text-secondary)]">Official leaderboard</p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -843,9 +778,41 @@ export function MusicHub() {
         )}
       </section>
 
+      {/* ── 4. TRENDING NOW (deduplicated) ──────────────────────────────── */}
+      {popularTracks.length > 0 && (
+        <section aria-label="Trending Now" className="space-y-4">
+          <div className="flex items-end justify-between">
+            <h2 className="text-lg sm:text-xl font-medium tracking-[-0.01em] text-[var(--text-primary)] font-display">
+              Trending now
+            </h2>
+
+            <button
+              onClick={() => setViewAllSection('popular')}
+              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--accent)] inline-flex items-center gap-1 transition-colors cursor-pointer"
+            >
+              <span>See all</span>
+              <ChevronRight size={14} strokeWidth={1.5} />
+            </button>
+          </div>
+
+          <div className="flex gap-4 sm:gap-5 overflow-x-auto scrollbar-hide snap-x snap-mandatory pb-2 -mx-4 px-4 sm:mx-0 sm:px-0">
+            {popularTracks.slice(0, 12).map((item, index) => (
+              <div key={`${item.id}-${index}`} className="shrink-0 w-40 sm:w-44 md:w-48 snap-start">
+                <MusicCoverCard
+                  item={item}
+                  rank={index + 1}
+                  isPlaying={playingItemId === String(item.id) && isPlaying}
+                  onPlayToggle={handlePlayAudio}
+                />
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       {/* ── FLOATING AUDIO PREVIEW PLAYER ──────────────────────────────── */}
       {playingItemId && (
-        <div className="fixed bottom-16 md:bottom-6 left-4 right-4 max-w-md mx-auto z-40 bg-[var(--surface)] border border-[var(--border)] rounded-[14px] p-3.5 shadow-[var(--shadow-card)] flex items-center justify-between gap-4">
+        <div className="fixed bottom-16 md:bottom-6 left-4 right-4 max-w-md mx-auto z-40 bg-[var(--surface)] border border-[var(--border)] rounded-[12px] p-3 shadow-[var(--shadow-card)] flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {playingTrackArtwork ? (
               <div className="relative w-10 h-10 rounded-[8px] overflow-hidden shrink-0 border border-[var(--border-subtle)]">
@@ -858,15 +825,12 @@ export function MusicHub() {
                 />
               </div>
             ) : (
-              <div className="p-2.5 rounded-[8px] bg-[var(--accent-soft)] text-[var(--accent)] shrink-0">
+              <div className="w-10 h-10 rounded-[8px] bg-[var(--surface-elevated)] text-[var(--accent)] flex items-center justify-center shrink-0">
                 <Music2 size={18} strokeWidth={1.5} />
               </div>
             )}
             <div className="min-w-0">
-              <span className="text-[11px] font-medium text-[var(--accent)] block">
-                Preview playing
-              </span>
-              <p className="text-xs font-medium text-[var(--text-primary)] truncate">{playingTrackTitle}</p>
+              <p className="text-[13px] font-medium text-[var(--text-primary)] truncate">{playingTrackTitle}</p>
               <p className="text-[11px] text-[var(--text-secondary)] truncate">{playingTrackArtist}</p>
             </div>
           </div>
