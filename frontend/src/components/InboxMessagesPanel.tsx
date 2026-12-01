@@ -24,6 +24,8 @@ import {
   Mic,
   Square,
   Reply,
+  Play,
+  Pause,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import InboxSendIcon from '@/components/icons/InboxSendIcon';
@@ -68,6 +70,74 @@ function formatDayLabel(iso?: string): string {
   if (d.toDateString() === today.toDateString()) return 'Today';
   if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function VoiceNoteBubble({ src }: { src: string }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [current, setCurrent] = useState(0);
+
+  const toggle = () => {
+    const el = audioRef.current;
+    if (!el) return;
+    if (playing) {
+      el.pause();
+      setPlaying(false);
+    } else {
+      el.play().catch(() => setPlaying(false));
+      setPlaying(true);
+    }
+  };
+
+  const fmt = (s: number) => {
+    if (!Number.isFinite(s) || s <= 0) return '0:00';
+    const m = Math.floor(s / 60);
+    const rem = Math.floor(s % 60);
+    return `${m}:${rem.toString().padStart(2, '0')}`;
+  };
+
+  const pct = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
+
+  return (
+    <div className="flex items-center gap-2.5 w-52 sm:w-60 py-0.5">
+      <audio
+        ref={audioRef}
+        src={src}
+        preload="metadata"
+        onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+        onTimeUpdate={(e) => setCurrent(e.currentTarget.currentTime || 0)}
+        onEnded={() => {
+          setPlaying(false);
+          setCurrent(0);
+        }}
+      />
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={playing ? 'Pause voice note' : 'Play voice note'}
+        className="w-8 h-8 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center shrink-0 cursor-pointer"
+      >
+        {playing ? (
+          <Pause size={13} strokeWidth={1.5} fill="currentColor" />
+        ) : (
+          <Play size={13} strokeWidth={1.5} fill="currentColor" className="ml-0.5" />
+        )}
+      </button>
+      <div className="flex-1 min-w-0 space-y-1">
+        <div className="h-1.5 w-full rounded-full bg-[var(--border)] overflow-hidden">
+          <div
+            className="h-full bg-[var(--accent)] rounded-full transition-[width] duration-100"
+            style={{ width: `${pct}%` }}
+          />
+        </div>
+        <div className="flex items-center justify-between text-[10px] text-[var(--text-muted)] tabular-nums">
+          <span>Voice note</span>
+          <span>{fmt(playing ? current : duration)}</span>
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function InboxMessagesPanel() {
@@ -756,7 +826,7 @@ export function InboxMessagesPanel() {
 
       {/* 3. MAIN FULL-HEIGHT CHAT CANVAS */}
       <main
-        className={`flex-1 min-h-0 flex-col overflow-hidden bg-[var(--background)] ${
+        className={`flex-1 min-w-0 min-h-0 flex-col overflow-hidden bg-[var(--background)] ${
           hasActiveChat ? 'flex' : 'hidden md:flex'
         }`}
       >
@@ -887,67 +957,77 @@ export function InboxMessagesPanel() {
                               </span>
                             )}
 
-                            <div className={`flex items-center gap-1.5 max-w-[85%] sm:max-w-[70%] ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
-                              <div
-                                className={`px-3.5 py-2 ${bubbleRadius} text-xs sm:text-sm leading-relaxed break-words space-y-2 ${
-                                  isMine
-                                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                                    : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
-                                }`}
-                              >
-                                {m.attachment?.dataUrl && m.attachment.mimeType?.startsWith('image/') && (
-                                  <a
-                                    href={m.attachment.dataUrl}
-                                    download={m.attachment.name}
-                                    className="block rounded-[10px] overflow-hidden"
-                                  >
-                                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                                    <img
-                                      src={m.attachment.dataUrl}
-                                      alt={m.attachment.name}
-                                      className="max-h-60 w-auto rounded-[10px] object-cover"
-                                    />
-                                  </a>
-                                )}
-                                {m.attachment?.dataUrl && m.attachment.mimeType?.startsWith('audio/') && (
-                                  <audio controls src={m.attachment.dataUrl} className="w-56 max-w-full h-8" />
-                                )}
-                                {m.attachment?.dataUrl &&
-                                  !m.attachment.mimeType?.startsWith('image/') &&
-                                  !m.attachment.mimeType?.startsWith('audio/') && (
-                                    <a
-                                      href={m.attachment.dataUrl}
-                                      download={m.attachment.name}
-                                      className={`flex items-center gap-2 p-2 rounded-[8px] border text-xs ${
-                                        isMine
-                                          ? 'bg-black/15 border-white/20 text-[var(--accent-foreground)]'
-                                          : 'bg-[var(--background)] border-[var(--border-subtle)] text-[var(--text-primary)]'
-                                      }`}
-                                    >
-                                      <FileText size={16} strokeWidth={1.5} className="shrink-0" />
-                                      <span className="truncate flex-1">{m.attachment.name}</span>
-                                      <Download size={14} strokeWidth={1.5} className="shrink-0" />
-                                    </a>
-                                  )}
-                                {m.text && <p className="whitespace-pre-wrap">{m.text}</p>}
-                              </div>
+                            {(() => {
+                              const hasAttachment = Boolean(m.attachment?.dataUrl);
+                              const isImage = Boolean(m.attachment?.mimeType?.startsWith('image/'));
+                              const isAudio = Boolean(m.attachment?.mimeType?.startsWith('audio/'));
+                              const hasRealText =
+                                Boolean(m.text) &&
+                                !(hasAttachment && typeof m.text === 'string' && m.text.startsWith('Sent '));
 
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setReplyingTo({
-                                    id: String(m._id || idx),
-                                    sender: isMine ? 'You' : activePeer?.username || m.senderUsername || 'user',
-                                    text: m.text || m.attachment?.name || 'Attachment',
-                                  })
-                                }
-                                aria-label="Reply to message"
-                                title="Reply"
-                                className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-opacity cursor-pointer shrink-0"
-                              >
-                                <Reply size={13} strokeWidth={1.5} />
-                              </button>
-                            </div>
+                              return (
+                                <div className={`flex items-center gap-1.5 max-w-[85%] sm:max-w-[70%] ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
+                                  <div className="flex flex-col gap-1 items-end">
+                                    {hasAttachment && isImage && (
+                                      <a
+                                        href={m.attachment.dataUrl}
+                                        download={m.attachment.name}
+                                        className="block w-fit max-w-[260px] sm:max-w-[300px] rounded-[16px] overflow-hidden border border-[var(--border-subtle)] bg-[var(--surface)]"
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img
+                                          src={m.attachment.dataUrl}
+                                          alt={m.attachment.name}
+                                          className="max-h-72 w-auto object-cover block"
+                                        />
+                                      </a>
+                                    )}
+
+                                    {(hasRealText || (hasAttachment && !isImage)) && (
+                                      <div
+                                        className={`px-3.5 py-2 ${bubbleRadius} text-xs sm:text-sm leading-relaxed break-words space-y-2 ${
+                                          isMine
+                                            ? 'bg-[var(--surface-elevated)] border border-[var(--accent)]/35 text-[var(--text-primary)]'
+                                            : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
+                                        }`}
+                                      >
+                                        {hasAttachment && isAudio && (
+                                          <VoiceNoteBubble src={m.attachment.dataUrl} />
+                                        )}
+                                        {hasAttachment && !isImage && !isAudio && (
+                                          <a
+                                            href={m.attachment.dataUrl}
+                                            download={m.attachment.name}
+                                            className="flex items-center gap-2 p-2 rounded-[8px] bg-[var(--background)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)]"
+                                          >
+                                            <FileText size={16} strokeWidth={1.5} className="text-[var(--accent)] shrink-0" />
+                                            <span className="truncate flex-1">{m.attachment.name}</span>
+                                            <Download size={14} strokeWidth={1.5} className="shrink-0 text-[var(--text-muted)]" />
+                                          </a>
+                                        )}
+                                        {hasRealText && <p className="whitespace-pre-wrap">{m.text}</p>}
+                                      </div>
+                                    )}
+                                  </div>
+
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setReplyingTo({
+                                        id: String(m._id || idx),
+                                        sender: isMine ? 'You' : activePeer?.username || m.senderUsername || 'user',
+                                        text: (hasRealText ? m.text : '') || m.attachment?.name || 'Attachment',
+                                      })
+                                    }
+                                    aria-label="Reply to message"
+                                    title="Reply"
+                                    className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-opacity cursor-pointer shrink-0"
+                                  >
+                                    <Reply size={13} strokeWidth={1.5} />
+                                  </button>
+                                </div>
+                              );
+                            })()}
 
                             {!sameSenderNext && (
                               <div className="flex items-center gap-1 mt-1 px-1 text-[10px] text-[var(--text-muted)] tabular-nums">

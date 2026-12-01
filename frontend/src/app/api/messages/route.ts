@@ -108,10 +108,17 @@ export async function GET(request: NextRequest) {
       const otherUsername = isIncoming ? m.senderUsername : m.recipientUsername;
 
       if (!convMap.has(otherId)) {
+        const preview =
+          m.text ||
+          (m.attachment?.mimeType?.startsWith('image/')
+            ? 'Photo'
+            : m.attachment?.mimeType?.startsWith('audio/')
+            ? 'Voice note'
+            : m.attachment?.name || 'Attachment');
         convMap.set(otherId, {
           peerId: otherId,
           peerUsername: otherUsername,
-          lastMessage: m.text,
+          lastMessage: preview,
           lastAt: m.createdAt,
           unreadCount: isIncoming && !m.readAt ? 1 : 0,
         });
@@ -228,7 +235,7 @@ export async function POST(request: NextRequest) {
       senderUsername: me.username,
       recipientId: String(recipientId),
       recipientUsername: String(recipientUsername || 'user'),
-      text: text.slice(0, 2000) || (attachment ? `Sent ${attachment.name}` : ''),
+      text: text.slice(0, 2000),
       ...(attachment ? { attachment } : {}),
       readAt: null,
       createdAt: new Date(),
