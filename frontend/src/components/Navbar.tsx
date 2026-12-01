@@ -15,12 +15,10 @@ import {
   Library,
   FolderHeart,
   Shield,
-  Compass,
 } from 'lucide-react';
 import InboxSendIcon from '@/components/icons/InboxSendIcon';
 import NotificationIcon from '@/components/icons/NotificationIcon';
 import { useTheme } from '@/components/ThemeProvider';
-import { isCategoryEnabled } from '@/config/features';
 
 export function Navbar() {
   const pathname = usePathname();
@@ -103,40 +101,24 @@ export function Navbar() {
     return null;
   }
 
-  // Unified navigation items: Home, Tea, Profile (plus optional categories if enabled)
+  // Unified navigation items: Home, Discover, Library, Tea, Profile
   const navItems = [
     {
       label: 'Home',
       href: '/',
       isActive: pathname === '/' || pathname.startsWith('/movie') || pathname.startsWith('/movies'),
     },
-    ...(isCategoryEnabled('music')
-      ? [
-          {
-            label: 'Music',
-            href: '/music',
-            isActive: pathname.startsWith('/music'),
-          },
-        ]
-      : []),
-    ...(isCategoryEnabled('books')
-      ? [
-          {
-            label: 'Books',
-            href: '/books',
-            isActive: pathname.startsWith('/books') || pathname.startsWith('/book'),
-          },
-        ]
-      : []),
-    ...(isCategoryEnabled('games')
-      ? [
-          {
-            label: 'Games',
-            href: '/games',
-            isActive: pathname.startsWith('/games') || pathname.startsWith('/game'),
-          },
-        ]
-      : []),
+    {
+      label: 'Discover',
+      href: '/explore',
+      isActive:
+        pathname.startsWith('/explore') ||
+        pathname.startsWith('/music') ||
+        pathname.startsWith('/books') ||
+        pathname.startsWith('/book') ||
+        pathname.startsWith('/games') ||
+        pathname.startsWith('/game'),
+    },
     {
       label: 'Library',
       href: '/library',
@@ -205,24 +187,8 @@ export function Navbar() {
             </nav>
           </div>
 
-          {/* Right: Search & Profile Avatar Menu */}
+          {/* Right: Search, Messages, Notifications & Profile Avatar Menu */}
           <div className="flex items-center gap-2">
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.98 }}
-              transition={{ duration: 0.12, ease: [0.22, 1, 0.36, 1] }}
-              onClick={() => router.push('/explore')}
-              aria-label="Explore catalog"
-              title="Explore"
-              className={`w-9 h-9 rounded-[8px] flex items-center justify-center transition-colors duration-150 cursor-pointer ${
-                pathname.startsWith('/explore')
-                  ? 'text-[var(--accent)] bg-[var(--surface-elevated)] border border-[var(--border-subtle)]'
-                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface)]'
-              }`}
-            >
-              <Compass size={18} strokeWidth={1.5} />
-            </motion.button>
-
             <motion.button
               type="button"
               whileTap={{ scale: 0.98 }}

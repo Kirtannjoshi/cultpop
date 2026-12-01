@@ -2,9 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, User, Disc, BookOpen, Gamepad2, Coffee, Library } from 'lucide-react';
+import { Home, User, Compass, Coffee, Library } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { isCategoryEnabled } from '@/config/features';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
@@ -14,7 +13,7 @@ export function MobileBottomNav() {
     return null;
   }
 
-  // Unified navigation items: Home, Tea, Profile (plus optional categories)
+  // Unified navigation items: Home, Discover, Library, Tea, Profile
   const navItems = [
     {
       label: 'Home',
@@ -22,36 +21,18 @@ export function MobileBottomNav() {
       icon: Home,
       isActive: pathname === '/' || pathname.startsWith('/movie') || pathname.startsWith('/movies'),
     },
-    ...(isCategoryEnabled('music')
-      ? [
-          {
-            label: 'Music',
-            href: '/music',
-            icon: Disc,
-            isActive: pathname.startsWith('/music'),
-          },
-        ]
-      : []),
-    ...(isCategoryEnabled('books')
-      ? [
-          {
-            label: 'Books',
-            href: '/books',
-            icon: BookOpen,
-            isActive: pathname.startsWith('/books') || pathname.startsWith('/book'),
-          },
-        ]
-      : []),
-    ...(isCategoryEnabled('games')
-      ? [
-          {
-            label: 'Games',
-            href: '/games',
-            icon: Gamepad2,
-            isActive: pathname.startsWith('/games') || pathname.startsWith('/game'),
-          },
-        ]
-      : []),
+    {
+      label: 'Discover',
+      href: '/explore',
+      icon: Compass,
+      isActive:
+        pathname.startsWith('/explore') ||
+        pathname.startsWith('/music') ||
+        pathname.startsWith('/books') ||
+        pathname.startsWith('/book') ||
+        pathname.startsWith('/games') ||
+        pathname.startsWith('/game'),
+    },
     {
       label: 'Library',
       href: '/library',

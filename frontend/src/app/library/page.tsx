@@ -911,11 +911,11 @@ export default function LibraryPage() {
         {/* 1. TOP HEADER & SEARCH / VIEW CONTROLS (Spotify / Letterboxd) */}
         {/* ========================================================= */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[var(--text-primary)] font-display">
+          <div className="flex items-baseline gap-3">
+            <h1 className="text-2xl sm:text-3xl font-medium tracking-[-0.02em] text-[var(--text-primary)] font-display">
               Library
             </h1>
-            <span className="text-xs font-mono text-[var(--text-secondary)] bg-[var(--surface)] border border-[var(--border-subtle)] px-2.5 py-0.5 rounded-full">
+            <span className="text-xs font-mono text-[var(--text-muted)] tabular-nums">
               {totalCount} items
             </span>
           </div>
@@ -925,12 +925,12 @@ export default function LibraryPage() {
             <div className="relative flex-1 md:w-60">
               <input
                 type="text"
-                placeholder="Search your titles..."
+                placeholder="Search"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full bg-[var(--surface)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-xl py-2 pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition-colors"
+                className="w-full h-9 bg-[var(--surface)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-[8px] pl-8 pr-3 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none transition-colors"
               />
-              <Search className="absolute left-2.5 top-2.5 w-3.5 h-3.5 text-[var(--text-secondary)]" />
+              <Search size={14} strokeWidth={1.5} className="absolute left-2.5 top-2.5 text-[var(--text-muted)]" />
             </div>
 
             {/* Sort Dropdown */}
@@ -938,49 +938,49 @@ export default function LibraryPage() {
               <select
                 value={sortBy}
                 onChange={(e) => setSortBy(e.target.value as any)}
-                className="bg-[var(--surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] rounded-xl px-3 py-2 outline-none cursor-pointer hover:border-[var(--accent)]/40 transition-colors"
+                className="h-9 bg-[var(--surface)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-primary)] rounded-[8px] px-3 outline-none cursor-pointer hover:border-[var(--border)] transition-colors"
                 aria-label="Sort library"
               >
                 <option value="recent">Recent</option>
-                <option value="rating">Top Rated</option>
-                <option value="alpha">A-Z</option>
+                <option value="rating">Top rated</option>
+                <option value="alpha">A–Z</option>
               </select>
             </div>
 
             {/* View Mode Toggle (Grid vs List) */}
-            <div className="flex items-center rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] p-0.5 shrink-0">
+            <div className="flex items-center rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] p-0.5 shrink-0 h-9">
               <button
                 onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`h-7 w-7 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'grid'
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                    ? 'bg-[var(--surface-elevated)] text-[var(--accent)] border border-[var(--border-subtle)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
-                title="Poster Grid View"
-                aria-label="Grid View"
+                title="Poster grid view"
+                aria-label="Grid view"
               >
-                <LayoutGrid size={15} />
+                <LayoutGrid size={15} strokeWidth={1.5} />
               </button>
               <button
                 onClick={() => setViewMode('list')}
-                className={`p-1.5 rounded-lg transition-colors ${
+                className={`h-7 w-7 rounded-[6px] flex items-center justify-center transition-colors cursor-pointer ${
                   viewMode === 'list'
-                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                    ? 'bg-[var(--surface-elevated)] text-[var(--accent)] border border-[var(--border-subtle)]'
                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                 }`}
-                title="Compact List View"
-                aria-label="List View"
+                title="Compact list view"
+                aria-label="List view"
               >
-                <ListIcon size={15} />
+                <ListIcon size={15} strokeWidth={1.5} />
               </button>
             </div>
           </div>
         </div>
 
         {/* ========================================================= */}
-        {/* 2. PRIMARY CATEGORY PILLS (Spotify / Letterboxd style)    */}
+        {/* 2. PRIMARY CATEGORY TABS                                  */}
         {/* ========================================================= */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-hide py-1">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide py-1">
           {[
             { id: 'all', label: 'All', icon: Sparkles, count: universalItems.length },
             { id: 'films', label: 'Cinema', icon: Film, count: moviesWatchlist.length + moviesHistory.length },
@@ -999,15 +999,15 @@ export default function LibraryPage() {
                   setActiveTab(tab.id as any);
                   setSelectedCol(null);
                 }}
-                className={`flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold transition-all whitespace-nowrap cursor-pointer border ${
+                className={`flex items-center gap-2 px-3 py-1.5 rounded-[8px] text-xs font-medium transition-colors whitespace-nowrap cursor-pointer border ${
                   isActive
-                    ? 'bg-[var(--text-primary)] text-[var(--accent-foreground)] border-[var(--text-primary)] font-bold shadow-sm'
-                    : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-white/20'
+                    ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border-[var(--accent)]/50'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)] hover:border-[var(--border)]'
                 }`}
               >
-                <Icon size={13} className={isActive ? 'stroke-[2.5]' : ''} />
+                <Icon size={14} strokeWidth={1.5} className={isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'} />
                 <span>{tab.label}</span>
-                <span className={`text-[10px] font-mono ${isActive ? 'text-[var(--accent-foreground)]/70' : 'text-[var(--text-secondary)]'}`}>
+                <span className="text-[11px] font-mono tabular-nums text-[var(--text-muted)]">
                   {tab.count}
                 </span>
               </button>
@@ -1221,7 +1221,7 @@ export default function LibraryPage() {
                               <img
                                 src={posterUrl}
                                 alt={title}
-                                className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                                className="w-full h-full object-cover"
                                 onError={(e) => {
                                   e.currentTarget.style.display = 'none';
                                   const fallback = e.currentTarget.parentElement?.querySelector('.film-fallback');
@@ -1348,7 +1348,7 @@ export default function LibraryPage() {
                             <img
                               src={game.coverUrl}
                               alt={game.title}
-                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                              className="w-full h-full object-cover"
                               onError={(e) => {
                                 e.currentTarget.style.display = 'none';
                                 const fallback = e.currentTarget.parentElement?.querySelector('.game-fallback');
@@ -1424,7 +1424,7 @@ export default function LibraryPage() {
                           <Link href={`/music/album/${album.id}`} className="w-full h-full block">
                             {album.artworkUrl ? (
                               // eslint-disable-next-line @next/next/no-img-element
-                              <img src={album.artworkUrl} alt={album.title} className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300" />
+                              <img src={album.artworkUrl} alt={album.title} className="w-full h-full object-cover" />
                             ) : (
                               <div className="w-full h-full flex items-center justify-center text-[var(--text-secondary)]">
                                 <Music size={22} className="text-[var(--accent)]" />
@@ -1532,7 +1532,7 @@ export default function LibraryPage() {
                             <img
                               src={book.coverUrl}
                               alt={book.title}
-                              className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-300"
+                              className="w-full h-full object-cover"
                               onError={(e) => {
                                 e.currentTarget.style.display = 'none';
                                 const fallback = e.currentTarget.parentElement?.querySelector('.book-fallback');

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { Compass, Film, Disc } from 'lucide-react';
 import { HomeClientLayout } from '@/components/HomeClientLayout';
@@ -23,12 +23,30 @@ export function ExploreHubClient({ trendingMovies }: ExploreHubClientProps) {
   const [activeTab, setActiveTab] = useState<ExploreTab>(
     paramTab === 'movies' || paramTab === 'music' ? paramTab : 'all'
   );
+  const [barVisible, setBarVisible] = useState(true);
+  const lastScrollY = useRef(0);
 
   useEffect(() => {
     if (paramTab === 'movies' || paramTab === 'music' || paramTab === 'all') {
       setActiveTab(paramTab);
     }
   }, [paramTab]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      if (y < 72) {
+        setBarVisible(true);
+      } else if (y > lastScrollY.current + 6) {
+        setBarVisible(false);
+      } else if (y < lastScrollY.current - 6) {
+        setBarVisible(true);
+      }
+      lastScrollY.current = y;
+    };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const handleTabChange = (tab: ExploreTab) => {
     setActiveTab(tab);
@@ -50,14 +68,18 @@ export function ExploreHubClient({ trendingMovies }: ExploreHubClientProps) {
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24 md:pb-12">
-      {/* Sticky Explore Filter Bar */}
-      <div className="sticky top-14 z-20 w-full bg-[var(--background)]/92 backdrop-blur-md border-b border-[var(--border-subtle)]">
+      {/* Scroll-Aware Sticky Discover Filter Bar */}
+      <div
+        className={`sticky top-14 z-20 w-full bg-[var(--background)]/92 backdrop-blur-md border-b border-[var(--border-subtle)] transition-[transform,opacity] duration-200 ease-out ${
+          barVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
+        }`}
+      >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             <Compass size={18} strokeWidth={1.5} className="text-[var(--accent)]" />
             <div>
               <h1 className="text-base sm:text-lg font-medium font-display tracking-[-0.01em] text-[var(--text-primary)] leading-tight">
-                Explore
+                Discover
               </h1>
               <p className="text-xs text-[var(--text-secondary)]">
                 Movies and music curated across charts and releases
@@ -74,7 +96,7 @@ export function ExploreHubClient({ trendingMovies }: ExploreHubClientProps) {
                   key={tab.id}
                   type="button"
                   onClick={() => handleTabChange(tab.id)}
-                  className={`px-3.5 py-1.5 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`h-8 px-3 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
                     isActive
                       ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

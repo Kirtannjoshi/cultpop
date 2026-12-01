@@ -317,22 +317,22 @@ export function MusicHub() {
               <div className="relative shrink-0 flex items-center justify-center">
                 {/* Vinyl Disc that slides out on play/hover */}
                 <div
-                  className={`absolute -right-5 sm:-right-7 w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#12110f] border border-white/15 flex items-center justify-center transition-transform duration-500 pointer-events-none ${
+                  className={`absolute -right-5 sm:-right-7 w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#161513] border border-[var(--border)] flex items-center justify-center transition-transform duration-500 pointer-events-none ${
                     isSpotlightPlaying
                       ? 'translate-x-10 sm:translate-x-12 rotate-45'
                       : 'group-hover:translate-x-5'
                   }`}
                 >
-                  <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full border border-white/5 flex items-center justify-center">
-                    <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/5 flex items-center justify-center">
-                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-white/10 flex items-center justify-center">
+                  <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full border border-white/10 flex items-center justify-center">
+                    <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/10 flex items-center justify-center">
+                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-white/15 flex items-center justify-center">
                         <div
                           className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[var(--accent)] flex items-center justify-center ${
                             isSpotlightPlaying ? 'animate-spin' : ''
                           }`}
                           style={{ animationDuration: '4s' }}
                         >
-                          <div className="w-3 h-3 rounded-full bg-[#12110f] border border-white/20" />
+                          <div className="w-3 h-3 rounded-full bg-[#161513] border border-white/25" />
                         </div>
                       </div>
                     </div>
@@ -634,12 +634,12 @@ export function MusicHub() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Region Tabs */}
-            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)]">
+            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)] h-9">
               {REGIONS.map((reg) => (
                 <button
                   key={reg.id}
                   onClick={() => setSelectedRegion(reg.id)}
-                  className={`px-3 py-1.5 rounded-[8px] text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
+                  className={`h-7 px-2.5 rounded-[8px] text-xs font-medium transition-colors cursor-pointer flex items-center gap-1.5 ${
                     selectedRegion === reg.id
                       ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
                       : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -654,17 +654,17 @@ export function MusicHub() {
 
             <Link
               href="/music/concerts"
-              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] transition-colors flex items-center gap-1 shrink-0"
+              className="h-9 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 rounded-[10px] bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] transition-colors flex items-center gap-1 shrink-0"
             >
               <span>Concerts</span>
             </Link>
 
             <Link
               href={`/music/charts?chart=top-songs&region=${selectedRegion}`}
-              className="text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 py-2 rounded-xl bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] transition-colors flex items-center gap-1 shrink-0"
+              className="h-9 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] px-3 rounded-[10px] bg-[var(--surface)] hover:bg-[var(--surface-elevated)] border border-[var(--border-subtle)] transition-colors flex items-center gap-1 shrink-0"
             >
               <span>Full charts</span>
-              <ChevronRight size={13} strokeWidth={1.5} />
+              <ChevronRight size={14} strokeWidth={1.5} />
             </Link>
           </div>
         </div>
@@ -691,11 +691,11 @@ export function MusicHub() {
                   <div className="flex items-center gap-3 sm:gap-4 min-w-0">
                     {/* Rank Number */}
                     <span
-                      className={`w-7 text-center font-display font-medium tabular-nums text-sm sm:text-base shrink-0 ${
+                      className={`w-6 text-center font-display font-medium tabular-nums text-sm shrink-0 ${
                         rank <= 3 ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'
                       }`}
                     >
-                      {rank < 10 ? `0${rank}` : rank}
+                      {rank}
                     </span>
 
                     {/* Artwork + Play button */}
@@ -724,7 +724,9 @@ export function MusicHub() {
                             sourceIds: track.extra?.sourceIds || {},
                           })
                         }
-                        className="absolute inset-0 bg-black/45 hover:bg-black/60 flex items-center justify-center text-white opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer"
+                        className={`absolute inset-0 bg-black/35 hover:bg-black/55 flex items-center justify-center text-white transition-opacity cursor-pointer ${
+                          isThisPlaying ? 'opacity-100' : 'opacity-80 md:opacity-0 md:group-hover:opacity-100'
+                        }`}
                         title={isThisPlaying ? 'Pause' : 'Play preview'}
                         aria-label={isThisPlaying ? 'Pause' : 'Play preview'}
                       >

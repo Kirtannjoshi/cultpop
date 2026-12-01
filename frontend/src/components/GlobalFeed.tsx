@@ -5,7 +5,6 @@ import Link from 'next/link';
 import { useSession } from 'next-auth/react';
 import { FeedCard } from './FeedCard';
 import { SocialPostInteractions } from './SocialPostInteractions';
-import { CommunitiesPanel, CommunityItem } from './CommunitiesPanel';
 import { SutraPost } from '@/types/sutra';
 import {
   Flame,
@@ -62,8 +61,7 @@ export function GlobalFeed() {
   const [showComposer, setShowComposer] = useState(false);
   const [newPostText, setNewPostText] = useState('');
   const [newPostMovie, setNewPostMovie] = useState('');
-  const [selectedCommunity, setSelectedCommunity] = useState<CommunityItem | null>(null);
-  const [mobileDiscoveryPanel, setMobileDiscoveryPanel] = useState<'none' | 'people' | 'communities'>('none');
+  const [showMobilePeople, setShowMobilePeople] = useState(false);
 
   // Friends & Activity state
   const [following, setFollowing] = useState<FriendUser[]>([]);
@@ -217,8 +215,6 @@ export function GlobalFeed() {
           content,
           mediaTitle: movieTitle,
           tags,
-          communityId: selectedCommunity?.id || undefined,
-          communityName: selectedCommunity?.name || undefined,
         }),
       });
       if (res.ok) {
@@ -419,31 +415,19 @@ export function GlobalFeed() {
       {/* TAB 2: SOCIAL FEED (2-Column Desktop: Main Stream + Sticky Discovery Rail; Mobile: Collapsible Pills) */}
       {primaryTab === 'social' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-          {/* Mobile Quick Toggles for People & Communities (keeps posts above the fold) */}
+          {/* Mobile Quick Toggle for People Discovery (keeps posts above the fold) */}
           <div className="lg:hidden flex items-center gap-2">
             <button
               type="button"
-              onClick={() => setMobileDiscoveryPanel((p) => (p === 'people' ? 'none' : 'people'))}
+              onClick={() => setShowMobilePeople((p) => !p)}
               className={`h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
-                mobileDiscoveryPanel === 'people'
+                showMobilePeople
                   ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
                   : 'bg-[var(--surface)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
               }`}
             >
-              <UserPlus size={13} strokeWidth={1.5} />
+              <UserPlus size={14} strokeWidth={1.5} />
               <span>Discover people</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setMobileDiscoveryPanel((p) => (p === 'communities' ? 'none' : 'communities'))}
-              className={`h-8 px-3 rounded-lg text-xs font-medium border inline-flex items-center gap-1.5 cursor-pointer ${
-                mobileDiscoveryPanel === 'communities'
-                  ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
-                  : 'bg-[var(--surface)] border-[var(--border-subtle)] text-[var(--text-secondary)]'
-              }`}
-            >
-              <Users size={13} strokeWidth={1.5} />
-              <span>Communities</span>
             </button>
           </div>
 
@@ -468,21 +452,11 @@ export function GlobalFeed() {
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pt-2 border-t border-[var(--border-subtle)]">
               <div className="flex-1 flex items-center gap-2">
-                {selectedCommunity && (
-                  <button
-                    type="button"
-                    onClick={() => setSelectedCommunity(null)}
-                    className="px-2 py-1 rounded-md bg-[var(--accent-soft)] text-[var(--accent)] text-[11px] font-medium shrink-0 cursor-pointer"
-                    title="Clear community filter"
-                  >
-                    #{selectedCommunity.name} ×
-                  </button>
-                )}
                 <input
                   type="text"
                   value={newPostMovie}
                   onChange={(e) => setNewPostMovie(e.target.value)}
-                  placeholder="Tag a movie, album, or artist (optional)"
+                  placeholder="Tag a movie, album, or artist"
                   className="flex-1 bg-[var(--background)] border border-[var(--border-subtle)] focus:border-[var(--accent)] rounded-lg px-3 py-1.5 text-xs text-[var(--text-primary)] placeholder-[var(--text-muted)] outline-none"
                 />
               </div>
@@ -498,9 +472,7 @@ export function GlobalFeed() {
           </form>
 
           {/* User Posts */}
-          {userPosts
-            .filter((up: any) => !selectedCommunity || up.communityId === selectedCommunity.id)
-            .map((up: any) => (
+          {userPosts.map((up: any) => (
             <div
               key={up.id}
               className="rounded-xl border border-[var(--border-subtle)] bg-[var(--surface)] p-4 space-y-2.5"
@@ -596,7 +568,7 @@ export function GlobalFeed() {
                       )}
                     </p>
                     {act.review && (
-                      <p className="text-xs text-[var(--text-secondary)] italic">&ldquo;{act.review}&rdquo;</p>
+                      <p className="text-xs text-[var(--text-secondary)]">&ldquo;{act.review}&rdquo;</p>
                     )}
                     <p className="text-[11px] text-[var(--text-muted)]">
                       {new Date(act.timestamp).toLocaleDateString()}
@@ -612,7 +584,7 @@ export function GlobalFeed() {
           {/* Right Discovery Rail on Desktop (or toggled on Mobile) */}
           <aside className="lg:col-span-4 lg:sticky lg:top-20 space-y-4 order-first lg:order-last">
             {/* Find Friends & Account Previews */}
-            <div className={`${mobileDiscoveryPanel === 'people' ? 'block' : 'hidden'} lg:block p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3`}>
+            <div className={`${showMobilePeople ? 'block' : 'hidden'} lg:block p-4 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-3`}>
               <div className="flex items-center justify-between text-xs">
                 <span className="font-medium text-[var(--text-primary)] flex items-center gap-1.5">
                   <UserPlus size={14} strokeWidth={1.5} className="text-[var(--accent)]" />
@@ -690,14 +662,6 @@ export function GlobalFeed() {
                   })}
                 </div>
               )}
-            </div>
-
-            {/* Communities Creation & Discovery */}
-            <div className={`${mobileDiscoveryPanel === 'communities' ? 'block' : 'hidden'} lg:block`}>
-              <CommunitiesPanel
-                selectedCommunityId={selectedCommunity?.id || null}
-                onSelectCommunity={setSelectedCommunity}
-              />
             </div>
           </aside>
         </div>

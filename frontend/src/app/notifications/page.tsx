@@ -269,13 +269,11 @@ export default function NotificationsPage() {
                 notifications.map((n) => (
                   <div
                     key={n._id}
-                    className={`p-4 rounded-[12px] border flex items-start gap-3 ${
-                      n.readAt
-                        ? 'bg-[var(--surface)] border-[var(--border-subtle)]'
-                        : 'bg-[var(--surface-elevated)] border-[var(--accent)]/40'
+                    className={`p-4 rounded-[12px] border border-[var(--border-subtle)] flex items-start gap-3 ${
+                      n.readAt ? 'bg-[var(--surface)]' : 'bg-[var(--surface-elevated)]'
                     }`}
                   >
-                    <div className="w-8 h-8 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] flex items-center justify-center shrink-0">
+                    <div className="w-8 h-8 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--accent)] flex items-center justify-center shrink-0">
                       {n.type === 'like' ? (
                         <Heart size={15} strokeWidth={1.5} />
                       ) : n.type.includes('friend') ? (
@@ -290,6 +288,12 @@ export default function NotificationsPage() {
                         {new Date(n.createdAt).toLocaleString()}
                       </p>
                     </div>
+                    {!n.readAt && (
+                      <span
+                        className="w-2 h-2 rounded-full bg-[var(--accent)] shrink-0 mt-1.5"
+                        aria-label="Unread"
+                      />
+                    )}
                   </div>
                 ))
               )}
