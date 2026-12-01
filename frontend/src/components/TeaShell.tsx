@@ -37,15 +37,15 @@ export function TeaShell({ initialTab = 'artifacts' }: TeaShellProps) {
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] w-full pb-24 md:pb-12">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
-        {/* Clean Unslopped Tea Header + Artifacts / Lines Tabs */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[var(--border-subtle)] pb-5">
-          <div>
+        {/* Apple / Threads-style Segmented Header */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--border-subtle)] pb-4">
+          <div className="flex items-baseline gap-3">
             <h1 className="text-2xl sm:text-3xl font-medium font-display tracking-[-0.02em] text-[var(--text-primary)]">
               Tea
             </h1>
-            <p className="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-              Artifacts from the cultural feed and Lines for community threads
-            </p>
+            <span className="text-xs text-[var(--text-muted)] hidden sm:inline">
+              {activeTab === 'artifacts' ? 'Cultural feed & reviews' : 'Community threads'}
+            </span>
           </div>
 
           <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)] w-fit">

@@ -101,18 +101,16 @@ export function Navbar() {
     return null;
   }
 
-  // Unified navigation items: Home, Discover, Library, Tea, Profile
+  // Unified 4-tab navigation: Discover, Library, Tea, Profile
   const navItems = [
     {
-      label: 'Home',
-      href: '/',
-      isActive: pathname === '/' || pathname.startsWith('/movie') || pathname.startsWith('/movies'),
-    },
-    {
       label: 'Discover',
-      href: '/explore',
+      href: '/',
       isActive:
+        pathname === '/' ||
         pathname.startsWith('/explore') ||
+        pathname.startsWith('/movie') ||
+        pathname.startsWith('/movies') ||
         pathname.startsWith('/music') ||
         pathname.startsWith('/books') ||
         pathname.startsWith('/book') ||

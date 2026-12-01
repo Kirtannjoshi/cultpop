@@ -296,35 +296,48 @@ export function GlobalFeed() {
   });
 
   return (
-    <div className={`${primaryTab === 'social' ? 'max-w-5xl' : 'max-w-2xl'} mx-auto py-4 sm:py-6 px-2 sm:px-0 space-y-5`}>
-      {/* Two Primary Tabs: Cultural Feed & Social Feed */}
-      <div className="flex items-center justify-between gap-3 border-b border-[var(--border-subtle)] pb-4">
-        <div className="flex items-center gap-2 bg-[var(--surface)] p-1 rounded-xl border border-[var(--border-subtle)]">
-          <button
-            type="button"
-            onClick={() => setPrimaryTab('cultural')}
-            className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
-              primaryTab === 'cultural'
-                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <ArticlesEditorialIcon />
-            <span>Cultural feed</span>
-          </button>
+    <div className="space-y-5">
+      {/* Single Threads/Apple Filter Pill Row */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-hide">
+          {[
+            { id: 'all', label: 'All' },
+            { id: 'news', label: 'Articles' },
+            { id: 'youtube', label: 'Video' },
+            { id: 'reddit', label: 'Discussions' },
+          ].map((item) => {
+            const active = primaryTab === 'cultural' && culturalFilter === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => {
+                  setPrimaryTab('cultural');
+                  setCulturalFilter(item.id as any);
+                }}
+                className={`h-8 px-3.5 rounded-full text-xs font-medium border transition-colors cursor-pointer whitespace-nowrap ${
+                  active
+                    ? 'bg-[var(--text-primary)] text-[var(--background)] border-[var(--text-primary)]'
+                    : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
           <button
             type="button"
             onClick={() => setPrimaryTab('social')}
-            className={`px-4 py-2 rounded-lg text-xs font-medium inline-flex items-center gap-2 transition-colors cursor-pointer ${
+            className={`h-8 px-3.5 rounded-full text-xs font-medium border inline-flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap ${
               primaryTab === 'social'
-                ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                ? 'bg-[var(--text-primary)] text-[var(--background)] border-[var(--text-primary)]'
+                : 'bg-[var(--surface)] text-[var(--text-secondary)] border-[var(--border-subtle)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <Users size={14} strokeWidth={1.5} />
-            <span>Social feed</span>
+            <Users size={13} strokeWidth={1.5} />
+            <span>Following</span>
             {following.length > 0 && (
-              <span className="text-[10px] opacity-80 tabular-nums">({following.length})</span>
+              <span className="text-[11px] opacity-75 tabular-nums">{following.length}</span>
             )}
           </button>
         </div>
@@ -336,60 +349,33 @@ export function GlobalFeed() {
         )}
       </div>
 
-      {/* TAB 1: CULTURAL FEED */}
+      {/* TAB 1: CULTURAL FEED (Threads-style hairline stream) */}
       {primaryTab === 'cultural' && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-xs text-[var(--text-secondary)]">
-              Artifacts, video essays, and community threads
-            </p>
-            <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)]">
-              {[
-                { id: 'all', label: 'All' },
-                { id: 'news', label: 'Artifacts' },
-                { id: 'youtube', label: 'Videos' },
-                { id: 'reddit', label: 'Discussions' },
-              ].map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setCulturalFilter(item.id as any)}
-                  className={`px-2.5 py-1 rounded-[7px] text-[11px] font-medium transition-colors cursor-pointer ${
-                    culturalFilter === item.id
-                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-          </div>
-
+        <div className="max-w-2xl">
           {loading ? (
-            <div className="space-y-4">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl p-5 space-y-3">
-                  <div className="h-4 bg-[var(--surface-elevated)] rounded w-1/3" />
-                  <div className="h-4 bg-[var(--surface-elevated)] rounded w-full" />
-                  <div className="h-36 bg-[var(--surface-elevated)] rounded-xl" />
+                <div key={i} className="py-5 space-y-3">
+                  <div className="h-4 bg-[var(--surface)] rounded w-1/3" />
+                  <div className="h-4 bg-[var(--surface)] rounded w-full" />
+                  <div className="h-36 bg-[var(--surface)] rounded-[12px]" />
                 </div>
               ))}
             </div>
           ) : error ? (
-            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl">
+            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[14px]">
               <MessageCircle className="w-7 h-7 text-[var(--text-muted)] mx-auto mb-2" />
               <p className="text-xs text-[var(--text-secondary)]">{error}</p>
               <button
                 type="button"
                 onClick={() => fetchFeed(true)}
-                className="mt-3 px-4 py-2 bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium rounded-lg cursor-pointer"
+                className="mt-3 px-4 py-2 bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium rounded-[8px] cursor-pointer"
               >
                 Retry
               </button>
             </div>
           ) : filteredPosts.length > 0 ? (
-            <div className="space-y-4">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {filteredPosts.map((post) => (
                 <FeedCard key={post.id} post={post} />
               ))}
@@ -404,7 +390,7 @@ export function GlobalFeed() {
               </div>
             </div>
           ) : (
-            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-2xl">
+            <div className="text-center py-14 bg-[var(--surface)] border border-[var(--border-subtle)] rounded-[14px]">
               <Flame className="w-7 h-7 text-[var(--accent)]/50 mx-auto mb-2" />
               <p className="text-sm font-medium text-[var(--text-primary)]">No items for this filter</p>
             </div>

@@ -2,31 +2,33 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, User, Compass, Coffee, Library } from 'lucide-react';
+import { User, Compass, Coffee, Library } from 'lucide-react';
 import { motion } from 'framer-motion';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
 
-  // Hide on auth / login / signup pages
-  if (pathname === '/auth' || pathname === '/login' || pathname === '/signup') {
+  // Hide on auth / login / signup / full-screen messages pages
+  if (
+    pathname === '/auth' ||
+    pathname === '/login' ||
+    pathname === '/signup' ||
+    pathname.startsWith('/messages')
+  ) {
     return null;
   }
 
-  // Unified navigation items: Home, Discover, Library, Tea, Profile
+  // Unified 4-tab navigation: Discover, Library, Tea, Profile
   const navItems = [
     {
-      label: 'Home',
-      href: '/',
-      icon: Home,
-      isActive: pathname === '/' || pathname.startsWith('/movie') || pathname.startsWith('/movies'),
-    },
-    {
       label: 'Discover',
-      href: '/explore',
+      href: '/',
       icon: Compass,
       isActive:
+        pathname === '/' ||
         pathname.startsWith('/explore') ||
+        pathname.startsWith('/movie') ||
+        pathname.startsWith('/movies') ||
         pathname.startsWith('/music') ||
         pathname.startsWith('/books') ||
         pathname.startsWith('/book') ||

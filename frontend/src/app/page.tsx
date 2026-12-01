@@ -2,7 +2,7 @@ export const dynamic = 'force-dynamic';
 
 import { Metadata } from 'next';
 import { Suspense } from 'react';
-import { HomeClientLayout } from '@/components/HomeClientLayout';
+import { ExploreHubClient } from '@/components/ExploreHubClient';
 import {
   getTrendingMoviesLive,
   getNowPlayingMoviesLive,
@@ -10,8 +10,8 @@ import {
 } from '@/lib/data/curatedMovies';
 
 export const metadata: Metadata = {
-  title: 'CultPop — Track Your Entertainment',
-  description: 'Log what you watch, rate movies, track your cultural taste, and spill the tea.',
+  title: 'CultPop — Discover Movies & Music',
+  description: 'Discover trending movies and music, log what you watch and listen to, and spill the tea on CultPop.',
 };
 
 export default async function Home() {
@@ -27,13 +27,13 @@ export default async function Home() {
         fallback={
           <div className="min-h-[50vh] flex items-center justify-center">
             <div className="flex flex-col items-center gap-3">
-              <div className="w-8 h-8 rounded-full border-2 border-t-[var(--accent)] border-[var(--border)] animate-spin" />
-              <span className="text-xs text-[var(--text-muted)]">Loading your cultural feed...</span>
+              <div className="w-7 h-7 rounded-full border-2 border-t-[var(--accent)] border-[var(--border)] animate-spin" />
+              <span className="text-xs text-[var(--text-muted)]">Loading Discover</span>
             </div>
           </div>
         }
       >
-        <HomeClientLayout
+        <ExploreHubClient
           trendingMovies={trendingMovies}
           nowPlayingMovies={nowPlayingMovies}
           recommendedMovies={recommendedMovies}

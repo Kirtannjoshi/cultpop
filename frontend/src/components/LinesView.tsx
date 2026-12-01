@@ -555,14 +555,15 @@ export function LinesView() {
             </span>
           </div>
 
-          {/* Thread Feed */}
+          {/* Thread Feed (Meta Threads hairline stream with vertical thread connector) */}
           {loadingPosts ? (
-            <div className="space-y-3">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {[1, 2, 3].map((i) => (
-                <div
-                  key={i}
-                  className="h-32 rounded-[14px] bg-[var(--surface)] border border-[var(--border-subtle)]"
-                />
+                <div key={i} className="py-5 space-y-2.5">
+                  <div className="h-4 w-36 bg-[var(--surface)] rounded" />
+                  <div className="h-4 w-full bg-[var(--surface)] rounded" />
+                  <div className="h-4 w-2/3 bg-[var(--surface)] rounded" />
+                </div>
               ))}
             </div>
           ) : visiblePosts.length === 0 ? (
@@ -572,11 +573,11 @@ export function LinesView() {
                 {selectedLine ? `No posts in l/${selectedLine.slug} yet` : 'No posts yet'}
               </p>
               <p className="text-xs text-[var(--text-muted)]">
-                Be the first to start a conversation in this line
+                Start a thread in this line
               </p>
             </div>
           ) : (
-            <div className="rounded-[14px] bg-[var(--surface)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] overflow-hidden">
+            <div className="divide-y divide-[var(--border-subtle)]">
               {visiblePosts.map((post) => {
                 const isLiked = !!likedIds[post.id];
                 const likeCount = (post.likes || 0) + (isLiked ? 1 : 0);
@@ -585,28 +586,33 @@ export function LinesView() {
                 const isCommentsOpen = openCommentsId === post.id;
 
                 return (
-                  <article key={post.id} className="p-4 sm:p-5 space-y-3">
-                    <div className="flex items-start gap-3">
-                      {/* Avatar */}
-                      <div className="w-9 h-9 rounded-full overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
-                        {post.avatar ? (
-                          // eslint-disable-next-line @next/next/no-img-element
-                          <img src={post.avatar} alt={post.author} className="w-full h-full object-cover" />
-                        ) : (
-                          <span className="text-xs font-medium text-[var(--text-secondary)]">
-                            {initial}
-                          </span>
+                  <article key={post.id} className="py-5 px-1 sm:px-2">
+                    <div className="flex items-stretch gap-3">
+                      {/* Avatar + Threads vertical connector line when replies open */}
+                      <div className="flex flex-col items-center shrink-0">
+                        <div className="w-9 h-9 rounded-full overflow-hidden bg-[var(--surface-elevated)] border border-[var(--border-subtle)] flex items-center justify-center shrink-0">
+                          {post.avatar ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={post.avatar} alt={post.author} className="w-full h-full object-cover" />
+                          ) : (
+                            <span className="text-xs font-medium text-[var(--text-secondary)]">
+                              {initial}
+                            </span>
+                          )}
+                        </div>
+                        {isCommentsOpen && (
+                          <div className="w-0.5 flex-1 bg-[var(--border-subtle)] mt-2 rounded-full" />
                         )}
                       </div>
 
-                      <div className="flex-1 min-w-0 space-y-1.5">
+                      <div className="flex-1 min-w-0 space-y-2">
                         {/* Meta Line */}
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-                          <span className="font-medium text-[var(--text-primary)]">
+                          <span className="font-medium text-sm text-[var(--text-primary)]">
                             @{post.author}
                           </span>
                           {post.communityName && (
-                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                            <span className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
                               <Hash size={10} strokeWidth={1.5} className="text-[var(--accent)]" />
                               {post.communityName}
                             </span>
@@ -617,31 +623,31 @@ export function LinesView() {
                         </div>
 
                         {/* Body */}
-                        <p className="text-sm text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
+                        <p className="text-sm sm:text-[15px] text-[var(--text-primary)] leading-relaxed whitespace-pre-wrap">
                           {post.content}
                         </p>
 
                         {/* Tagged Media */}
                         {post.movieTitle && (
-                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--background)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
+                          <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] bg-[var(--surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
                             <Film size={13} strokeWidth={1.5} className="text-[var(--accent)]" />
                             <span>{post.movieTitle}</span>
                           </div>
                         )}
 
                         {/* Actions */}
-                        <div className="flex items-center gap-5 pt-1">
+                        <div className="flex items-center gap-5 pt-1 text-[var(--text-muted)]">
                           <button
                             type="button"
                             onClick={() => handleToggleLike(post.id)}
                             className={`inline-flex items-center gap-1.5 text-xs cursor-pointer transition-colors tabular-nums ${
                               isLiked
                                 ? 'text-[var(--accent)]'
-                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                : 'hover:text-[var(--text-primary)]'
                             }`}
                           >
                             <Heart
-                              size={15}
+                              size={16}
                               strokeWidth={1.5}
                               fill={isLiked ? 'currentColor' : 'none'}
                             />
@@ -653,9 +659,9 @@ export function LinesView() {
                             onClick={() =>
                               setOpenCommentsId(isCommentsOpen ? null : post.id)
                             }
-                            className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors tabular-nums"
+                            className="inline-flex items-center gap-1.5 text-xs hover:text-[var(--text-primary)] cursor-pointer transition-colors tabular-nums"
                           >
-                            <MessageCircle size={15} strokeWidth={1.5} />
+                            <MessageCircle size={16} strokeWidth={1.5} />
                             <span>{commentCount}</span>
                           </button>
 
@@ -667,7 +673,8 @@ export function LinesView() {
                                 toast.success('Link copied');
                               }
                             }}
-                            className="inline-flex items-center gap-1.5 text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                            aria-label="Share"
+                            className="inline-flex items-center gap-1.5 text-xs hover:text-[var(--text-primary)] cursor-pointer transition-colors"
                           >
                             <Share2 size={15} strokeWidth={1.5} />
                           </button>
@@ -675,13 +682,13 @@ export function LinesView() {
 
                         {/* Inline Thread Replies */}
                         {isCommentsOpen && (
-                          <div className="pt-3 mt-2 border-t border-[var(--border-subtle)] space-y-2.5">
+                          <div className="pt-3 space-y-2.5">
                             {(post.comments || []).map((c) => (
-                              <div key={c.id} className="text-xs space-y-0.5 pl-3 border-l border-[var(--border)]">
+                              <div key={c.id} className="text-xs space-y-0.5 py-1.5 px-3 rounded-[10px] bg-[var(--surface)] border border-[var(--border-subtle)]">
                                 <span className="font-medium text-[var(--text-primary)]">
                                   @{c.author}
                                 </span>
-                                <p className="text-[var(--text-secondary)]">{c.text}</p>
+                                <p className="text-[var(--text-secondary)] mt-0.5">{c.text}</p>
                               </div>
                             ))}
                             <div className="flex items-center gap-2">
@@ -690,12 +697,12 @@ export function LinesView() {
                                 value={replyDraft}
                                 onChange={(e) => setReplyDraft(e.target.value)}
                                 placeholder="Write a reply"
-                                className="flex-1 h-8 px-3 rounded-[8px] bg-[var(--background)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
+                                className="flex-1 h-9 px-3 rounded-full bg-[var(--surface)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] focus:outline-none focus:border-[var(--accent)]"
                               />
                               <button
                                 type="button"
                                 onClick={() => handleAddReply(post.id)}
-                                className="h-8 px-3 rounded-[8px] bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium cursor-pointer"
+                                className="h-9 px-4 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium cursor-pointer"
                               >
                                 Reply
                               </button>

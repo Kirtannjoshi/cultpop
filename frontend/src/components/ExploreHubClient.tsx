@@ -12,9 +12,15 @@ type ExploreTab = 'all' | 'movies' | 'music';
 
 interface ExploreHubClientProps {
   trendingMovies: CuratedMovie[];
+  nowPlayingMovies?: CuratedMovie[];
+  recommendedMovies?: CuratedMovie[];
 }
 
-export function ExploreHubClient({ trendingMovies }: ExploreHubClientProps) {
+export function ExploreHubClient({
+  trendingMovies,
+  nowPlayingMovies = [],
+  recommendedMovies = [],
+}: ExploreHubClientProps) {
   const searchParams = useSearchParams();
   const router = useRouter();
   const musicEnabled = isCategoryEnabled('music');
@@ -57,7 +63,7 @@ export function ExploreHubClient({ trendingMovies }: ExploreHubClientProps) {
       params.set('tab', tab);
     }
     const qs = params.toString();
-    router.replace(qs ? `/explore?${qs}` : '/explore', { scroll: false });
+    router.replace(qs ? `/?${qs}` : '/', { scroll: false });
   };
 
   const tabs: { id: ExploreTab; label: string; icon: typeof Compass }[] = [
@@ -117,7 +123,11 @@ export function ExploreHubClient({ trendingMovies }: ExploreHubClientProps) {
 
       {/* Content */}
       {(activeTab === 'all' || activeTab === 'movies') && (
-        <HomeClientLayout trendingMovies={trendingMovies} />
+        <HomeClientLayout
+          trendingMovies={trendingMovies}
+          nowPlayingMovies={nowPlayingMovies}
+          recommendedMovies={recommendedMovies}
+        />
       )}
 
       {musicEnabled && (activeTab === 'all' || activeTab === 'music') && (

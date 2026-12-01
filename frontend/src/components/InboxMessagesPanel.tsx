@@ -313,9 +313,18 @@ export function InboxMessagesPanel() {
         {/* Sidebar Header */}
         <div className="px-4 py-3 border-b border-[var(--border-subtle)] space-y-3 shrink-0">
           <div className="flex items-center justify-between">
-            <h1 className="text-base font-medium font-display text-[var(--text-primary)]">
-              {subTab === 'dms' ? 'Direct messages' : subTab === 'groups' ? 'Group chats' : 'Requests'}
-            </h1>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/"
+                className="md:hidden h-8 w-8 rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--text-secondary)] flex items-center justify-center"
+                aria-label="Back to Discover"
+              >
+                <ArrowLeft size={15} strokeWidth={1.5} />
+              </Link>
+              <h1 className="text-base font-medium font-display text-[var(--text-primary)]">
+                {subTab === 'dms' ? 'Messages' : subTab === 'groups' ? 'Groups' : 'Requests'}
+              </h1>
+            </div>
             <div className="flex items-center gap-1.5">
               {subTab === 'groups' && (
                 <button
@@ -612,14 +621,6 @@ export function InboxMessagesPanel() {
             </div>
           )}
         </div>
-
-        {/* Sidebar Footer */}
-        <div className="px-4 py-2.5 border-t border-[var(--border-subtle)] flex items-center justify-between text-[11px] text-[var(--text-muted)] shrink-0">
-          <span className="inline-flex items-center gap-1.5">
-            <ShieldCheck size={13} strokeWidth={1.5} className="text-[var(--accent)]" />
-            <span>Encrypted · Live sync</span>
-          </span>
-        </div>
       </section>
 
       {/* 3. MAIN FULL-HEIGHT CHAT CANVAS */}
@@ -786,7 +787,7 @@ export function InboxMessagesPanel() {
                 </div>
 
                 {/* Bottom Message Composer */}
-                <div className="p-3 sm:px-6 sm:py-3.5 bg-[var(--surface)] border-t border-[var(--border-subtle)] shrink-0 space-y-2">
+                <div className="px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-3.5 bg-[var(--surface)] border-t border-[var(--border-subtle)] shrink-0 space-y-2">
                   {showEmojiPicker && (
                     <div className="flex items-center gap-1.5 px-2 py-1.5 rounded-[10px] bg-[var(--background)] border border-[var(--border-subtle)] w-fit">
                       {QUICK_EMOJIS.map((emoji) => (
