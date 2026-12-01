@@ -46,8 +46,10 @@ export function MusicHub() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  // Spotlight Release Index
+  // Spotlight Release Index & Interaction
   const [spotlightIndex, setSpotlightIndex] = useState(0);
+  const [heroPaused, setHeroPaused] = useState(false);
+  const [heroTouchStartX, setHeroTouchStartX] = useState<number | null>(null);
 
   // Regional Charts State
   const [selectedRegion, setSelectedRegion] = useState<'global' | 'us' | 'in' | 'gb'>('global');
@@ -205,8 +207,21 @@ export function MusicHub() {
   };
 
   const spotlightPool = notableReleases.length > 0 ? notableReleases.slice(0, 6) : newAlbums.slice(0, 6);
-  const spotlightItem = spotlightPool[spotlightIndex] || notableReleases[0] || newAlbums[0];
+  const safeSpotlightIdx = spotlightPool.length > 0 ? spotlightIndex % spotlightPool.length : 0;
+  const spotlightItem = spotlightPool[safeSpotlightIdx] || notableReleases[0] || newAlbums[0];
   const isSpotlightPlaying = spotlightItem && playingItemId === spotlightItem.id && isPlaying;
+  const upNextSpotlight = spotlightPool
+    .map((release, idx) => ({ release, idx }))
+    .filter(({ idx }) => idx !== safeSpotlightIdx)
+    .slice(0, 2);
+
+  useEffect(() => {
+    if (spotlightPool.length <= 1 || heroPaused || isSpotlightPlaying) return;
+    const timer = setInterval(() => {
+      setSpotlightIndex((i) => (i + 1) % spotlightPool.length);
+    }, 7000);
+    return () => clearInterval(timer);
+  }, [spotlightPool.length, heroPaused, isSpotlightPlaying]);
 
   // Curated lists for sections
   const topStreams = youtubeCharts.length > 0 ? youtubeCharts : trending.length > 0 ? trending : notableReleases;
@@ -307,152 +322,190 @@ export function MusicHub() {
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10 sm:space-y-12 pb-24">
 
-      {/* ── 1. SPOTLIGHT VINYL RELEASE ─────────────────────────────────── */}
+      {/* ── 1. SPOTLIGHT RELEASE — 8/4 Split Showcase Stage (matched to Movie Hero) ── */}
       {spotlightItem && (
-        <section aria-label="Spotlight Album" className="relative overflow-hidden rounded-[16px] bg-[var(--surface)] border border-[var(--border)] p-5 sm:p-7 lg:p-9 shadow-[var(--shadow-card)] group">
-          <div className="relative z-10 flex flex-col lg:flex-row items-center justify-between gap-6 lg:gap-10">
-            {/* Interactive Vinyl Sleeve Presentation */}
-            <div className="flex flex-col sm:flex-row items-center gap-6 sm:gap-8 text-center sm:text-left w-full lg:w-auto">
-              {/* Vinyl Disc & Jacket */}
-              <div className="relative shrink-0 flex items-center justify-center">
-                {/* Vinyl Disc that slides out on play/hover */}
-                <div
-                  className={`absolute -right-5 sm:-right-7 w-36 h-36 sm:w-44 sm:h-44 rounded-full bg-[#161513] border border-[var(--border)] flex items-center justify-center transition-transform duration-500 pointer-events-none ${
-                    isSpotlightPlaying
-                      ? 'translate-x-10 sm:translate-x-12 rotate-45'
-                      : 'group-hover:translate-x-5'
-                  }`}
-                >
-                  <div className="w-32 h-32 sm:w-40 sm:h-40 rounded-full border border-white/10 flex items-center justify-center">
-                    <div className="w-24 h-24 sm:w-32 sm:h-32 rounded-full border border-white/10 flex items-center justify-center">
-                      <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-full border border-white/15 flex items-center justify-center">
-                        <div
-                          className={`w-10 h-10 sm:w-12 sm:h-12 rounded-full bg-[var(--accent)] flex items-center justify-center ${
-                            isSpotlightPlaying ? 'animate-spin' : ''
-                          }`}
-                          style={{ animationDuration: '4s' }}
-                        >
-                          <div className="w-3 h-3 rounded-full bg-[#161513] border border-white/25" />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
+        <section
+          aria-label="Spotlight Album"
+          onMouseEnter={() => setHeroPaused(true)}
+          onMouseLeave={() => setHeroPaused(false)}
+          onTouchStart={(e) => setHeroTouchStartX(e.touches[0].clientX)}
+          onTouchEnd={(e) => {
+            if (heroTouchStartX === null || spotlightPool.length <= 1) return;
+            const diff = heroTouchStartX - e.changedTouches[0].clientX;
+            if (diff > 45) setSpotlightIndex((i) => (i + 1) % spotlightPool.length);
+            else if (diff < -45) setSpotlightIndex((i) => (i - 1 + spotlightPool.length) % spotlightPool.length);
+            setHeroTouchStartX(null);
+          }}
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            {/* Left 8 Cols: Widescreen Album Stage */}
+            <div className="lg:col-span-8 relative rounded-[16px] overflow-hidden border border-[var(--border)] bg-[var(--surface-deepest)] aspect-[16/10] sm:aspect-[16/9] lg:aspect-auto lg:min-h-[410px] group">
+              {spotlightItem.artwork ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={spotlightItem.artwork.replace('100x100bb', '600x600bb')}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover blur-2xl scale-110 opacity-45 pointer-events-none"
+                />
+              ) : null}
 
-                {/* Album Jacket */}
-                <div className="relative z-10 w-36 h-36 sm:w-44 sm:h-44 rounded-[12px] overflow-hidden border border-[var(--border)] bg-[var(--surface-elevated)]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
+              {/* Scrims for legible overlay typography */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/45 to-black/30" />
+              <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/30 to-transparent" />
+
+              {/* Top Pills: Genre / Type + Play Status */}
+              <div className="absolute top-3.5 left-3.5 right-3.5 flex flex-wrap items-center gap-1.5 z-10">
+                <span className="px-2.5 py-1 rounded-[6px] bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white/90 capitalize">
+                  {spotlightItem.type}
+                </span>
+                {spotlightItem.genre && (
+                  <span className="px-2.5 py-1 rounded-[6px] bg-black/55 backdrop-blur-md border border-white/15 text-[11px] font-medium text-white/90">
+                    {spotlightItem.genre}
+                  </span>
+                )}
+                {isSpotlightPlaying && (
+                  <span className="ml-auto inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[var(--accent)] text-[var(--accent-foreground)] text-[11px] font-medium">
+                    <Volume2 size={12} strokeWidth={1.5} />
+                    <span>Playing preview</span>
+                  </span>
+                )}
+              </div>
+
+              {/* Framed 1:1 Album Sleeve (Desktop/Tablet) */}
+              <Link
+                href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
+                className="hidden sm:block absolute right-6 top-1/2 -translate-y-1/2 w-44 h-44 lg:w-52 lg:h-52 rounded-[12px] overflow-hidden border border-white/20 bg-[var(--surface-elevated)] shadow-[var(--shadow-card)] z-10"
+              >
+                {spotlightItem.artwork ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
-                    src={spotlightItem.artwork ? spotlightItem.artwork.replace('100x100bb', '600x600bb') : ''}
+                    src={spotlightItem.artwork.replace('100x100bb', '600x600bb')}
                     alt={spotlightItem.title}
                     className="w-full h-full object-cover"
                   />
-                  <button
-                    onClick={() => handlePlayAudio(spotlightItem)}
-                    className="absolute inset-0 bg-black/35 hover:bg-black/55 flex items-center justify-center transition-colors cursor-pointer text-white"
-                    title={isSpotlightPlaying ? 'Pause audio' : 'Play 30s preview'}
-                    aria-label={isSpotlightPlaying ? 'Pause audio preview' : 'Play 30s audio preview'}
-                  >
-                    <div className="w-11 h-11 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] flex items-center justify-center">
-                      {isSpotlightPlaying ? (
-                        <Pause size={18} strokeWidth={1.5} fill="currentColor" />
-                      ) : (
-                        <Play size={18} strokeWidth={1.5} fill="currentColor" className="ml-0.5" />
-                      )}
-                    </div>
-                  </button>
-                </div>
-              </div>
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-white/60">
+                    <Disc3 size={36} strokeWidth={1.5} />
+                  </div>
+                )}
+              </Link>
 
-              {/* Release Info */}
-              <div className="space-y-2 max-w-xl">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs">
-                  <span className="px-2.5 py-0.5 rounded-[6px] bg-[var(--accent-soft)] text-[var(--accent)] font-medium text-xs">
-                    Spotlight release
+              {/* Bottom Title + Artist + Year Overlay */}
+              <Link
+                href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
+                className="absolute bottom-4 left-4 right-4 sm:right-60 lg:right-64 sm:bottom-6 sm:left-6 z-10 space-y-1.5 block"
+              >
+                <div className="text-xs font-medium text-white/75 tabular-nums">
+                  {spotlightItem.releaseDate ? `${spotlightItem.releaseDate.slice(0, 4)} · ` : ''}
+                  Featured music
+                </div>
+                <h2 className="text-2xl sm:text-3xl lg:text-[38px] font-medium tracking-[-0.02em] text-white font-display leading-[1.08] line-clamp-2">
+                  {spotlightItem.title}
+                </h2>
+                <p className="text-sm sm:text-base text-white/85 font-medium truncate">
+                  {spotlightItem.artist}
+                </p>
+              </Link>
+            </div>
+
+            {/* Right 4 Cols: Editorial Info Card + Up Next 2-Tile Strip */}
+            <div className="lg:col-span-4 rounded-[16px] bg-[var(--surface)] border border-[var(--border)] p-4 sm:p-5 flex flex-col justify-between gap-4">
+              <div className="space-y-3">
+                <div className="hidden lg:flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-[var(--text-muted)]">
+                    Now spotlighted
                   </span>
-                  <span className="text-[var(--text-muted)] capitalize">· {spotlightItem.type}</span>
-                  {spotlightItem.genre && (
-                    <span className="text-[var(--text-muted)]">· {spotlightItem.genre}</span>
+                  {spotlightItem.releaseDate && (
+                    <span className="text-xs font-medium tabular-nums text-[var(--text-secondary)]">
+                      {spotlightItem.releaseDate.slice(0, 4)}
+                    </span>
                   )}
                 </div>
 
-                <h2 className="text-2xl sm:text-3xl lg:text-4xl font-medium text-[var(--text-primary)] leading-tight font-display tracking-[-0.02em]">
-                  {spotlightItem.title}
-                </h2>
-
-                <p className="text-sm sm:text-base text-[var(--text-secondary)] font-medium">
+                <p className="text-sm text-[var(--text-secondary)] leading-relaxed line-clamp-3">
                   {spotlightItem.artist}
+                  {spotlightItem.genre ? ` · ${spotlightItem.genre}` : ''}
+                  {spotlightItem.type ? ` · ${spotlightItem.type.charAt(0).toUpperCase() + spotlightItem.type.slice(1)}` : ''}
                 </p>
 
-                {isSpotlightPlaying && (
-                  <div className="flex items-center gap-2 pt-1 text-xs text-[var(--accent)] font-medium">
-                    <span>Playing 30s preview</span>
-                  </div>
-                )}
-              </div>
-            </div>
+                {/* Primary & Secondary CTAs */}
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => handlePlayAudio(spotlightItem)}
+                    className="flex-1 h-10 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    {isSpotlightPlaying ? <Pause size={16} strokeWidth={1.5} /> : <Play size={16} strokeWidth={1.5} />}
+                    <span>{isSpotlightPlaying ? 'Pause' : 'Play preview'}</span>
+                  </button>
 
-            {/* Carousel Switcher & Action Buttons */}
-            <div className="flex flex-col items-center lg:items-end gap-3 shrink-0 w-full lg:w-auto">
-              {spotlightPool.length > 1 && (
-                <div className="flex items-center gap-2 bg-[var(--background)] px-3 py-1.5 rounded-full border border-[var(--border-subtle)]">
-                  <span className="text-xs tabular-nums text-[var(--text-muted)] pr-1">
-                    {spotlightIndex + 1} / {spotlightPool.length}
-                  </span>
                   <button
-                    onClick={() => setSpotlightIndex((prev) => (prev > 0 ? prev - 1 : spotlightPool.length - 1))}
-                    className="p-1 rounded-full hover:bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                    title="Previous release"
-                    aria-label="Previous release"
+                    type="button"
+                    onClick={() => {
+                      setQuickLogItem({
+                        id: spotlightItem.id,
+                        title: spotlightItem.title,
+                        type: 'music',
+                        posterUrl: spotlightItem.artwork || null,
+                        releaseYear: spotlightItem.releaseDate ? spotlightItem.releaseDate.split('-')[0] : null,
+                        subtitle: spotlightItem.artist,
+                      });
+                      setIsQuickLogOpen(true);
+                    }}
+                    aria-label="Log and rate"
+                    title="Log & Rate"
+                    className="h-10 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm inline-flex items-center gap-1.5 transition-colors cursor-pointer"
                   >
-                    <ChevronLeft size={14} strokeWidth={1.5} />
+                    <Star size={15} strokeWidth={1.5} className="text-[var(--rating)]" />
+                    <span>Log</span>
                   </button>
-                  <button
-                    onClick={() => setSpotlightIndex((prev) => (prev < spotlightPool.length - 1 ? prev + 1 : 0))}
-                    className="p-1 rounded-full hover:bg-[var(--surface-elevated)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors cursor-pointer"
-                    title="Next release"
-                    aria-label="Next release"
+
+                  <Link
+                    href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
+                    className="h-10 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-sm inline-flex items-center gap-1 transition-colors"
                   >
-                    <ChevronRight size={14} strokeWidth={1.5} />
-                  </button>
+                    <span>Details</span>
+                  </Link>
+                </div>
+              </div>
+
+              {/* Up Next 2-Tile Preview Strip (matched to Movie Hero) */}
+              {upNextSpotlight.length > 0 && (
+                <div className="space-y-2 pt-2 border-t border-[var(--border-subtle)]">
+                  <div className="text-[11px] font-medium text-[var(--text-muted)]">
+                    Up next in spotlight
+                  </div>
+                  <div className="grid grid-cols-2 gap-2.5">
+                    {upNextSpotlight.map(({ release, idx }) => (
+                      <button
+                        key={`${release.id}-${idx}`}
+                        type="button"
+                        onClick={() => setSpotlightIndex(idx)}
+                        className="group relative aspect-[16/10] rounded-[10px] overflow-hidden border border-[var(--border-subtle)] hover:border-[var(--border)] bg-[var(--surface-elevated)] text-left transition-colors cursor-pointer"
+                      >
+                        {release.artwork ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={release.artwork.replace('100x100bb', '400x400bb')}
+                            alt={release.title}
+                            className="w-full h-full object-cover"
+                          />
+                        ) : null}
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/30 to-transparent" />
+                        <div className="absolute bottom-1.5 left-2 right-2">
+                          <p className="text-[11px] font-medium text-white truncate">
+                            {release.title}
+                          </p>
+                          <p className="text-[10px] text-white/70 truncate">
+                            {release.artist}
+                          </p>
+                        </div>
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
-
-              <div className="flex flex-wrap items-center justify-center gap-2">
-                <button
-                  onClick={() => handlePlayAudio(spotlightItem)}
-                  className="h-9 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  {isSpotlightPlaying ? <Pause size={14} strokeWidth={1.5} /> : <Play size={14} strokeWidth={1.5} />}
-                  <span>{isSpotlightPlaying ? 'Pause' : 'Play preview'}</span>
-                </button>
-
-                <button
-                  onClick={() => {
-                    setQuickLogItem({
-                      id: spotlightItem.id,
-                      title: spotlightItem.title,
-                      type: 'music',
-                      posterUrl: spotlightItem.artwork || null,
-                      releaseYear: spotlightItem.releaseDate ? spotlightItem.releaseDate.split('-')[0] : null,
-                      subtitle: spotlightItem.artist,
-                    });
-                    setIsQuickLogOpen(true);
-                  }}
-                  className="h-9 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Star size={13} strokeWidth={1.5} className="text-[var(--rating)]" />
-                  <span>Log</span>
-                </button>
-
-                <Link
-                  href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
-                  className="h-9 px-3.5 rounded-[8px] bg-[var(--surface-elevated)] hover:bg-[var(--background)] border border-[var(--border)] text-[var(--text-primary)] font-medium text-xs inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <span>Details</span>
-                  <ChevronRight size={14} strokeWidth={1.5} />
-                </Link>
-              </div>
             </div>
           </div>
         </section>
