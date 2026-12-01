@@ -4,7 +4,7 @@ import { InboxMessagesPanel } from '@/components/InboxMessagesPanel';
 
 export default function MessagesPage() {
   return (
-    <div className="h-[calc(100dvh-3.5rem)] w-full bg-[var(--background)] text-[var(--text-primary)] overflow-hidden">
+    <div className="fixed inset-x-0 top-14 bottom-0 z-30 w-full bg-[var(--background)] text-[var(--text-primary)] overflow-hidden">
       <InboxMessagesPanel />
     </div>
   );

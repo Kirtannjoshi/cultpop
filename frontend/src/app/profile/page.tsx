@@ -591,23 +591,27 @@ export default function ProfilePage() {
 
               {socialTab === 'artists' && (
                 followedArtists.length > 0 ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  <div className="rounded-[12px] bg-[var(--surface)] border border-[var(--border-subtle)] divide-y divide-[var(--border-subtle)] overflow-hidden">
                     {followedArtists.map((artist) => {
                       const avatarSrc =
                         getSafePosterUrl(artist.profile_path) ||
                         (artist.avatar ? artist.avatar.replace('/w185/', '/w500/') : null);
+                      const artistHref =
+                        artist.type === 'music'
+                          ? `/music/artist/${encodeURIComponent(artist.id || artist.name)}`
+                          : `/person/${artist.id}`;
                       return (
                         <div
                           key={artist.id}
-                          className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--accent)] transition-colors flex items-center justify-between gap-3 min-w-0"
+                          className="px-4 py-3 hover:bg-[var(--surface-elevated)]/60 transition-colors flex items-center justify-between gap-3 min-w-0"
                         >
-                          <Link href={`/person/${artist.id}`} className="flex items-center gap-3 min-w-0 flex-1">
-                            <div className="w-12 h-12 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] overflow-hidden shrink-0">
+                          <Link href={artistHref} className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-10 h-10 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] overflow-hidden shrink-0">
                               {avatarSrc ? (
                                 /* eslint-disable-next-line @next/next/no-img-element */
                                 <img src={avatarSrc} alt={artist.name} loading="lazy" className="w-full h-full object-cover object-top" />
                               ) : (
-                                <div className="w-full h-full flex items-center justify-center text-sm font-medium text-[var(--text-muted)]">
+                                <div className="w-full h-full flex items-center justify-center text-xs font-medium text-[var(--text-muted)]">
                                   {artist.name[0]?.toUpperCase() || '?'}
                                 </div>
                               )}
@@ -616,8 +620,8 @@ export default function ProfilePage() {
                               <p className="text-sm font-medium text-[var(--text-primary)] truncate">
                                 {artist.name}
                               </p>
-                              <span className="text-[11px] text-[var(--accent)] block truncate">
-                                {artist.role || 'Artist'}
+                              <span className="text-xs text-[var(--text-muted)] block truncate">
+                                {artist.role || (artist.type === 'music' ? 'Music artist' : 'Artist')}
                               </span>
                             </div>
                           </Link>
@@ -629,9 +633,10 @@ export default function ProfilePage() {
                             }}
                             aria-label={`Unfollow ${artist.name}`}
                             title={`Unfollow ${artist.name}`}
-                            className="p-2 rounded-full bg-[var(--accent-soft)] text-[var(--accent)] hover:opacity-80 shrink-0 cursor-pointer"
+                            className="h-7 px-3 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/50 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1.5 shrink-0 cursor-pointer transition-colors"
                           >
-                            <Star size={14} strokeWidth={1.75} fill="currentColor" />
+                            <Star size={12} strokeWidth={1.5} className="text-[var(--accent)]" fill="currentColor" />
+                            <span>Following</span>
                           </button>
                         </div>
                       );
@@ -639,7 +644,7 @@ export default function ProfilePage() {
                   </div>
                 ) : (
                   <p className="text-xs text-[var(--text-muted)] py-4">
-                    No followed artists yet. Star any actor, director, or composer on a film page.
+                    No followed artists yet. Star any actor, director, or music artist to follow them
                   </p>
                 )
               )}

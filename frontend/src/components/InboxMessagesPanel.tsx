@@ -21,6 +21,9 @@ import {
   Image as ImageIcon,
   FileText,
   Download,
+  Mic,
+  Square,
+  Reply,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import InboxSendIcon from '@/components/icons/InboxSendIcon';
@@ -87,10 +90,20 @@ export function InboxMessagesPanel() {
     size: number;
     dataUrl: string;
   } | null>(null);
+  const [replyingTo, setReplyingTo] = useState<{
+    id: string;
+    sender: string;
+    text: string;
+  } | null>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
   const [showInfoDrawer, setShowInfoDrawer] = useState(false);
 
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const [userSearch, setUserSearch] = useState('');
   const [userResults, setUserResults] = useState<any[]>([]);
@@ -189,10 +202,84 @@ export function InboxMessagesPanel() {
     reader.readAsDataURL(file);
   };
 
+  const startRecording = async () => {
+    if (typeof navigator === 'undefined' || !navigator.mediaDevices?.getUserMedia) {
+      toast.error('Microphone not supported in this browser');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+      };
+      recorder.start();
+      mediaRecorderRef.current = recorder;
+      setRecordingSeconds(0);
+      setIsRecording(true);
+      recordTimerRef.current = setInterval(() => {
+        setRecordingSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      toast.error('Microphone permission denied');
+    }
+  };
+
+  const cancelRecording = () => {
+    if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.onstop = () => {
+        mediaRecorderRef.current?.stream?.getTracks().forEach((t) => t.stop());
+      };
+      mediaRecorderRef.current.stop();
+    }
+    setIsRecording(false);
+    setRecordingSeconds(0);
+  };
+
+  const stopAndAttachRecording = () => {
+    if (recordTimerRef.current) clearInterval(recordTimerRef.current);
+    const recorder = mediaRecorderRef.current;
+    if (!recorder || recorder.state === 'inactive') {
+      setIsRecording(false);
+      return;
+    }
+    recorder.onstop = () => {
+      recorder.stream.getTracks().forEach((t) => t.stop());
+      const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+      if (blob.size > 2_500_000) {
+        toast.error('Voice note exceeds 2.5 MB');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setPendingAttachment({
+            name: `voice-note-${Date.now()}.webm`,
+            mimeType: blob.type || 'audio/webm',
+            size: blob.size,
+            dataUrl: reader.result,
+          });
+        }
+      };
+      reader.readAsDataURL(blob);
+    };
+    recorder.stop();
+    setIsRecording(false);
+    setRecordingSeconds(0);
+  };
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if ((!text.trim() && !pendingAttachment) || sending) return;
     setSending(true);
+    const finalText = replyingTo
+      ? `> @${replyingTo.sender}: ${replyingTo.text.slice(0, 80)}\n${text.trim()}`
+      : text.trim();
     try {
       if (activePeer) {
         const res = await fetch('/api/messages', {
@@ -201,13 +288,14 @@ export function InboxMessagesPanel() {
           body: JSON.stringify({
             recipientId: activePeer.id,
             recipientUsername: activePeer.username,
-            text: text.trim(),
+            text: finalText,
             ...(pendingAttachment ? { attachment: pendingAttachment } : {}),
           }),
         });
         if (res.ok) {
           setText('');
           setPendingAttachment(null);
+          setReplyingTo(null);
           setShowEmojiPicker(false);
           setShowAttachMenu(false);
           await loadActiveMessages();
@@ -223,12 +311,13 @@ export function InboxMessagesPanel() {
           body: JSON.stringify({
             action: 'send',
             groupId: activeGroup.id,
-            text: text.trim() || (pendingAttachment ? `Shared ${pendingAttachment.name}` : ''),
+            text: finalText || (pendingAttachment ? `Shared ${pendingAttachment.name}` : ''),
           }),
         });
         if (res.ok) {
           setText('');
           setPendingAttachment(null);
+          setReplyingTo(null);
           setShowEmojiPicker(false);
           setShowAttachMenu(false);
           await loadActiveMessages();
@@ -667,7 +756,7 @@ export function InboxMessagesPanel() {
 
       {/* 3. MAIN FULL-HEIGHT CHAT CANVAS */}
       <main
-        className={`flex-1 flex-col overflow-hidden bg-[var(--background)] ${
+        className={`flex-1 min-h-0 flex-col overflow-hidden bg-[var(--background)] ${
           hasActiveChat ? 'flex' : 'hidden md:flex'
         }`}
       >
@@ -745,10 +834,10 @@ export function InboxMessagesPanel() {
             </header>
 
             {/* Chat Body + Optional Info Drawer */}
-            <div className="flex-1 flex overflow-hidden">
-              <div className="flex-1 flex flex-col overflow-hidden">
+            <div className="flex-1 min-h-0 flex overflow-hidden">
+              <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
                 {/* Scrollable Message Area */}
-                <div className="flex-1 overflow-y-auto px-4 sm:px-6 py-4 space-y-1">
+                <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 space-y-1">
                   {messages.length === 0 ? (
                     <div className="h-full flex flex-col items-center justify-center text-center text-xs text-[var(--text-muted)] py-10">
                       Say hello to {activePeer ? `@${activePeer.username}` : activeGroup?.name}
@@ -788,7 +877,7 @@ export function InboxMessagesPanel() {
                           )}
 
                           <div
-                            className={`flex flex-col ${isMine ? 'items-end' : 'items-start'} ${
+                            className={`group flex flex-col ${isMine ? 'items-end' : 'items-start'} ${
                               sameSenderPrev ? 'mt-0.5' : 'mt-3'
                             }`}
                           >
@@ -798,48 +887,66 @@ export function InboxMessagesPanel() {
                               </span>
                             )}
 
-                            <div
-                              className={`px-3.5 py-2 ${bubbleRadius} text-xs sm:text-sm leading-relaxed max-w-[82%] sm:max-w-[68%] break-words space-y-2 ${
-                                isMine
-                                  ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
-                                  : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
-                              }`}
-                            >
-                              {m.attachment?.dataUrl && m.attachment.mimeType?.startsWith('image/') && (
-                                <a
-                                  href={m.attachment.dataUrl}
-                                  download={m.attachment.name}
-                                  className="block rounded-[10px] overflow-hidden"
-                                >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={m.attachment.dataUrl}
-                                    alt={m.attachment.name}
-                                    className="max-h-60 w-auto rounded-[10px] object-cover"
-                                  />
-                                </a>
-                              )}
-                              {m.attachment?.dataUrl && m.attachment.mimeType?.startsWith('audio/') && (
-                                <audio controls src={m.attachment.dataUrl} className="w-56 max-w-full h-8" />
-                              )}
-                              {m.attachment?.dataUrl &&
-                                !m.attachment.mimeType?.startsWith('image/') &&
-                                !m.attachment.mimeType?.startsWith('audio/') && (
+                            <div className={`flex items-center gap-1.5 max-w-[85%] sm:max-w-[70%] ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
+                              <div
+                                className={`px-3.5 py-2 ${bubbleRadius} text-xs sm:text-sm leading-relaxed break-words space-y-2 ${
+                                  isMine
+                                    ? 'bg-[var(--accent)] text-[var(--accent-foreground)]'
+                                    : 'bg-[var(--surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {m.attachment?.dataUrl && m.attachment.mimeType?.startsWith('image/') && (
                                   <a
                                     href={m.attachment.dataUrl}
                                     download={m.attachment.name}
-                                    className={`flex items-center gap-2 p-2 rounded-[8px] border text-xs ${
-                                      isMine
-                                        ? 'bg-black/15 border-white/20 text-[var(--accent-foreground)]'
-                                        : 'bg-[var(--background)] border-[var(--border-subtle)] text-[var(--text-primary)]'
-                                    }`}
+                                    className="block rounded-[10px] overflow-hidden"
                                   >
-                                    <FileText size={16} strokeWidth={1.5} className="shrink-0" />
-                                    <span className="truncate flex-1">{m.attachment.name}</span>
-                                    <Download size={14} strokeWidth={1.5} className="shrink-0" />
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={m.attachment.dataUrl}
+                                      alt={m.attachment.name}
+                                      className="max-h-60 w-auto rounded-[10px] object-cover"
+                                    />
                                   </a>
                                 )}
-                              {m.text && <p>{m.text}</p>}
+                                {m.attachment?.dataUrl && m.attachment.mimeType?.startsWith('audio/') && (
+                                  <audio controls src={m.attachment.dataUrl} className="w-56 max-w-full h-8" />
+                                )}
+                                {m.attachment?.dataUrl &&
+                                  !m.attachment.mimeType?.startsWith('image/') &&
+                                  !m.attachment.mimeType?.startsWith('audio/') && (
+                                    <a
+                                      href={m.attachment.dataUrl}
+                                      download={m.attachment.name}
+                                      className={`flex items-center gap-2 p-2 rounded-[8px] border text-xs ${
+                                        isMine
+                                          ? 'bg-black/15 border-white/20 text-[var(--accent-foreground)]'
+                                          : 'bg-[var(--background)] border-[var(--border-subtle)] text-[var(--text-primary)]'
+                                      }`}
+                                    >
+                                      <FileText size={16} strokeWidth={1.5} className="shrink-0" />
+                                      <span className="truncate flex-1">{m.attachment.name}</span>
+                                      <Download size={14} strokeWidth={1.5} className="shrink-0" />
+                                    </a>
+                                  )}
+                                {m.text && <p className="whitespace-pre-wrap">{m.text}</p>}
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReplyingTo({
+                                    id: String(m._id || idx),
+                                    sender: isMine ? 'You' : activePeer?.username || m.senderUsername || 'user',
+                                    text: m.text || m.attachment?.name || 'Attachment',
+                                  })
+                                }
+                                aria-label="Reply to message"
+                                title="Reply"
+                                className="opacity-0 group-hover:opacity-100 focus:opacity-100 p-1 rounded-full text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-opacity cursor-pointer shrink-0"
+                              >
+                                <Reply size={13} strokeWidth={1.5} />
+                              </button>
                             </div>
 
                             {!sameSenderNext && (
@@ -878,6 +985,24 @@ export function InboxMessagesPanel() {
                     onChange={handleFileSelect}
                     className="hidden"
                   />
+
+                  {/* Replying-to Quote Banner */}
+                  {replyingTo && (
+                    <div className="flex items-center justify-between gap-2 px-3 py-1.5 rounded-[10px] bg-[var(--background)] border-l-2 border-[var(--accent)] text-xs">
+                      <div className="min-w-0">
+                        <span className="font-medium text-[var(--accent)]">@{replyingTo.sender}</span>
+                        <p className="text-[var(--text-secondary)] truncate">{replyingTo.text}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setReplyingTo(null)}
+                        className="p-1 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer shrink-0"
+                        aria-label="Cancel reply"
+                      >
+                        <X size={13} strokeWidth={1.5} />
+                      </button>
+                    </div>
+                  )}
 
                   {/* Pending Attachment Preview */}
                   {pendingAttachment && (
@@ -952,57 +1077,98 @@ export function InboxMessagesPanel() {
                     </div>
                   )}
 
-                  <form onSubmit={handleSend} className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setShowAttachMenu((v) => !v);
-                        setShowEmojiPicker(false);
-                      }}
-                      aria-label="Attach file"
-                      className={`h-10 w-10 rounded-full border flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
-                        showAttachMenu
-                          ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
-                          : 'bg-[var(--background)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                      }`}
-                    >
-                      <Paperclip size={17} strokeWidth={1.5} />
-                    </button>
-
-                    <div className="flex-1 flex items-center gap-2 h-10 bg-[var(--background)] border border-[var(--border-subtle)] focus-within:border-[var(--accent)] rounded-full px-3.5 transition-colors">
+                  {isRecording ? (
+                    <div className="flex items-center justify-between gap-3 h-10 px-3 rounded-full bg-[var(--background)] border border-[var(--accent)]/50">
+                      <div className="flex items-center gap-2 text-xs text-[var(--text-primary)] tabular-nums">
+                        <span className="w-2 h-2 rounded-full bg-[var(--error)]" />
+                        <span>
+                          Recording {Math.floor(recordingSeconds / 60)}:
+                          {(recordingSeconds % 60).toString().padStart(2, '0')}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={cancelRecording}
+                          className="h-7 px-2.5 rounded-full text-xs text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={stopAndAttachRecording}
+                          className="h-7 px-3 rounded-full bg-[var(--accent)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <Square size={11} strokeWidth={1.5} fill="currentColor" />
+                          <span>Attach</span>
+                        </button>
+                      </div>
+                    </div>
+                  ) : (
+                    <form onSubmit={handleSend} className="flex items-center gap-2">
                       <button
                         type="button"
                         onClick={() => {
-                          setShowEmojiPicker((v) => !v);
-                          setShowAttachMenu(false);
+                          setShowAttachMenu((v) => !v);
+                          setShowEmojiPicker(false);
                         }}
-                        aria-label="Toggle quick reactions"
-                        className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
+                        aria-label="Attach file"
+                        className={`h-10 w-10 rounded-full border flex items-center justify-center cursor-pointer transition-colors shrink-0 ${
+                          showAttachMenu
+                            ? 'bg-[var(--accent-soft)] border-[var(--accent)]/40 text-[var(--accent)]'
+                            : 'bg-[var(--background)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                        }`}
                       >
-                        <Smile size={17} strokeWidth={1.5} />
+                        <Paperclip size={17} strokeWidth={1.5} />
                       </button>
-                      <input
-                        type="text"
-                        value={text}
-                        onChange={(e) => setText(e.target.value)}
-                        placeholder={
-                          activePeer
-                            ? `Message @${activePeer.username}`
-                            : `Message ${activeGroup?.name || 'group'}`
-                        }
-                        className="flex-1 bg-transparent text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
-                      />
-                    </div>
 
-                    <button
-                      type="submit"
-                      disabled={(!text.trim() && !pendingAttachment) || sending}
-                      aria-label="Send message"
-                      className="h-10 w-10 rounded-full bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] flex items-center justify-center disabled:opacity-40 cursor-pointer transition-colors shrink-0"
-                    >
-                      <Send size={16} strokeWidth={1.5} />
-                    </button>
-                  </form>
+                      <div className="flex-1 flex items-center gap-2 h-10 bg-[var(--background)] border border-[var(--border-subtle)] focus-within:border-[var(--accent)] rounded-full px-3.5 transition-colors">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowEmojiPicker((v) => !v);
+                            setShowAttachMenu(false);
+                          }}
+                          aria-label="Toggle quick reactions"
+                          className="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer transition-colors shrink-0"
+                        >
+                          <Smile size={17} strokeWidth={1.5} />
+                        </button>
+                        <input
+                          type="text"
+                          value={text}
+                          onChange={(e) => setText(e.target.value)}
+                          placeholder={
+                            activePeer
+                              ? `Message @${activePeer.username}`
+                              : `Message ${activeGroup?.name || 'group'}`
+                          }
+                          className="flex-1 bg-transparent text-xs sm:text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] outline-none"
+                        />
+                      </div>
+
+                      {text.trim() || pendingAttachment ? (
+                        <button
+                          type="submit"
+                          disabled={sending}
+                          aria-label="Send message"
+                          className="h-10 w-10 rounded-full bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] flex items-center justify-center disabled:opacity-40 cursor-pointer transition-colors shrink-0"
+                        >
+                          <Send size={16} strokeWidth={1.5} />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={startRecording}
+                          aria-label="Record voice note"
+                          title="Record voice note"
+                          className="h-10 w-10 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-[var(--accent)]/50 text-[var(--text-secondary)] hover:text-[var(--accent)] flex items-center justify-center cursor-pointer transition-colors shrink-0"
+                        >
+                          <Mic size={17} strokeWidth={1.5} />
+                        </button>
+                      )}
+                    </form>
+                  )}
                 </div>
               </div>
 
