@@ -14,6 +14,8 @@ import {
   Send,
   X,
   Trash2,
+  Globe,
+  Lock,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { CommunityItem } from '@/components/CommunitiesPanel';
@@ -53,8 +55,11 @@ export function LinesView() {
   const [sortMode, setSortMode] = useState<SortMode>('new');
 
   // Composer state
+  const MAX_POST_CHARS = 500;
   const [postContent, setPostContent] = useState('');
   const [postMediaTag, setPostMediaTag] = useState('');
+  const [showMediaTag, setShowMediaTag] = useState(false);
+  const [postVisibility, setPostVisibility] = useState<'public' | 'private'>('public');
   const [posting, setPosting] = useState(false);
 
   // Create Line modal/drawer state
@@ -202,40 +207,72 @@ export function LinesView() {
 
   const handlePublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!postContent.trim() || posting) return;
-    setPosting(true);
+    const trimmed = postContent.trim();
+    if (!trimmed || posting) return;
+
     const mediaTitle = postMediaTag.trim() || undefined;
     const tags = mediaTitle ? [mediaTitle.replace(/\s+/g, '')] : ['Lines'];
+    const optimisticId = `optimistic-${Date.now()}`;
+    const optimisticPost: LinePost = {
+      id: optimisticId,
+      author: myUsername || 'You',
+      content: trimmed,
+      movieTitle: mediaTitle,
+      communityId: selectedLine?.id,
+      communityName: selectedLine?.name,
+      tags,
+      timestamp: new Date().toISOString(),
+      likes: 0,
+      comments: [],
+    };
+
+    const prevContent = postContent;
+    const prevMediaTag = postMediaTag;
+
+    // Optimistic insert
+    setPosting(true);
+    setPosts((prev) => [optimisticPost, ...prev]);
+    setPostContent('');
+    setPostMediaTag('');
+    setShowMediaTag(false);
 
     try {
       const res = await fetch('/api/social/posts', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          content: postContent.trim(),
+          content: trimmed,
           mediaTitle,
           tags,
+          visibility: postVisibility,
           communityId: selectedLine?.id || undefined,
           communityName: selectedLine?.name || undefined,
         }),
       });
       if (res.status === 401) {
+        setPosts((prev) => prev.filter((p) => p.id !== optimisticId));
+        setPostContent(prevContent);
+        setPostMediaTag(prevMediaTag);
         toast.error('Sign in to post to Lines');
         return;
       }
       if (res.ok) {
         const data = await res.json();
         if (data?.post) {
-          setPosts((prev) => [data.post, ...prev]);
-          setPostContent('');
-          setPostMediaTag('');
-          toast.success(selectedLine ? `Posted to l/${selectedLine.slug}` : 'Posted to Lines');
+          setPosts((prev) => prev.map((p) => (p.id === optimisticId ? data.post : p)));
         }
+        toast.success(selectedLine ? `Posted to l/${selectedLine.slug}` : 'Posted to Lines');
       } else {
-        toast.error('Could not publish post');
+        setPosts((prev) => prev.filter((p) => p.id !== optimisticId));
+        setPostContent(prevContent);
+        setPostMediaTag(prevMediaTag);
+        toast.error('Could not publish post — restored draft');
       }
     } catch {
-      toast.error('Could not publish post');
+      setPosts((prev) => prev.filter((p) => p.id !== optimisticId));
+      setPostContent(prevContent);
+      setPostMediaTag(prevMediaTag);
+      toast.error('Could not publish post — restored draft');
     } finally {
       setPosting(false);
     }
@@ -502,59 +539,131 @@ export function LinesView() {
             </form>
           )}
 
-          {/* Threads/Twitter-style Composer */}
+          {/* Twitter/Reddit-style Composer with Avatar, Auto-Grow, Visibility & Optimistic Post */}
           <form
             onSubmit={handlePublish}
             className="rounded-[14px] bg-[var(--surface)] border border-[var(--border-subtle)] p-4 space-y-3"
           >
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1.5">
-                <Hash size={13} strokeWidth={1.5} className="text-[var(--accent)]" />
-                {selectedLine ? `Posting in l/${selectedLine.slug}` : 'Posting to All lines'}
-              </span>
-              {selectedLine && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedLine(null)}
-                  className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
-                >
-                  Clear
-                </button>
-              )}
-            </div>
-
-            <textarea
-              value={postContent}
-              onChange={(e) => setPostContent(e.target.value)}
-              rows={3}
-              placeholder="Start a thread, drop a hot take, or tag a movie or album..."
-              className="w-full rounded-[10px] bg-[var(--background)] border border-[var(--border-subtle)] p-3 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none"
-            />
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="relative flex-1 max-w-xs">
-                <Film
-                  size={14}
-                  strokeWidth={1.5}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
-                />
-                <input
-                  type="text"
-                  value={postMediaTag}
-                  onChange={(e) => setPostMediaTag(e.target.value)}
-                  placeholder="Tag a movie, album, or title"
-                  className="w-full h-8 pl-8 pr-3 rounded-[8px] bg-[var(--background)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
-                />
+            <div className="flex items-start gap-3">
+              <div className="w-9 h-9 rounded-full bg-[var(--surface-elevated)] border border-[var(--border)] flex items-center justify-center text-xs font-medium text-[var(--accent)] shrink-0 mt-0.5">
+                {(myUsername || 'U').slice(0, 2).toUpperCase()}
               </div>
 
-              <button
-                type="submit"
-                disabled={posting || !postContent.trim()}
-                className="h-8 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer transition-colors"
-              >
-                <Send size={13} strokeWidth={1.5} />
-                <span>{posting ? 'Posting...' : 'Post'}</span>
-              </button>
+              <div className="flex-1 min-w-0 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs font-medium text-[var(--text-secondary)] inline-flex items-center gap-1 truncate">
+                      <Hash size={13} strokeWidth={1.5} className="text-[var(--accent)] shrink-0" />
+                      <span className="truncate">
+                        {selectedLine ? `l/${selectedLine.slug}` : 'All lines'}
+                      </span>
+                    </span>
+                    {selectedLine && (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border-subtle)] text-[10px] text-[var(--text-muted)] capitalize shrink-0">
+                        {selectedLine.visibility === 'private' ? <Lock size={10} /> : <Globe size={10} />}
+                        {selectedLine.visibility || 'public'}
+                      </span>
+                    )}
+                  </div>
+                  {selectedLine && (
+                    <button
+                      type="button"
+                      onClick={() => setSelectedLine(null)}
+                      className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  )}
+                </div>
+
+                <textarea
+                  value={postContent}
+                  maxLength={MAX_POST_CHARS}
+                  onChange={(e) => {
+                    setPostContent(e.target.value);
+                    e.target.style.height = 'auto';
+                    e.target.style.height = `${Math.min(220, e.target.scrollHeight)}px`;
+                  }}
+                  rows={2}
+                  placeholder="Start a thread, drop a hot take, or tag a movie or album..."
+                  className="w-full min-h-[56px] rounded-[10px] bg-[var(--background)] border border-[var(--border-subtle)] px-3 py-2.5 text-sm text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)] resize-none leading-relaxed"
+                />
+
+                {showMediaTag && (
+                  <div className="relative">
+                    <Film
+                      size={14}
+                      strokeWidth={1.5}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--text-muted)]"
+                    />
+                    <input
+                      type="text"
+                      value={postMediaTag}
+                      onChange={(e) => setPostMediaTag(e.target.value)}
+                      placeholder="Tag a movie, album, book, or game"
+                      className="w-full h-8 pl-8 pr-8 rounded-[8px] bg-[var(--background)] border border-[var(--border-subtle)] text-xs text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none focus:border-[var(--accent)]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPostMediaTag('');
+                        setShowMediaTag(false);
+                      }}
+                      aria-label="Remove tag"
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-[var(--border-subtle)]">
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowMediaTag((v) => !v)}
+                      className={`h-7 px-2.5 rounded-[7px] border text-[11px] font-medium inline-flex items-center gap-1 cursor-pointer transition-colors ${
+                        showMediaTag || postMediaTag
+                          ? 'bg-[var(--accent)]/15 border-[var(--accent)]/40 text-[var(--accent)]'
+                          : 'bg-[var(--background)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <Film size={12} strokeWidth={1.5} />
+                      <span>Tag media</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setPostVisibility((v) => (v === 'public' ? 'private' : 'public'))}
+                      title="Toggle post visibility"
+                      className="h-7 px-2.5 rounded-[7px] bg-[var(--background)] border border-[var(--border-subtle)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] inline-flex items-center gap-1 cursor-pointer transition-colors capitalize"
+                    >
+                      {postVisibility === 'private' ? <Lock size={12} strokeWidth={1.5} /> : <Globe size={12} strokeWidth={1.5} />}
+                      <span>{postVisibility}</span>
+                    </button>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      className={`text-[11px] tabular-nums ${
+                        postContent.length >= MAX_POST_CHARS - 40
+                          ? 'text-[var(--accent)] font-medium'
+                          : 'text-[var(--text-muted)]'
+                      }`}
+                    >
+                      {postContent.length}/{MAX_POST_CHARS}
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={posting || !postContent.trim()}
+                      className="h-8 px-4 rounded-full bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] text-xs font-medium inline-flex items-center justify-center gap-1.5 disabled:opacity-40 cursor-pointer transition-colors"
+                    >
+                      <Send size={13} strokeWidth={1.5} />
+                      <span>{posting ? 'Posting…' : 'Post'}</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
             </div>
           </form>
 

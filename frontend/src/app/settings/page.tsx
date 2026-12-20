@@ -21,6 +21,7 @@ import {
   User,
   Upload,
 } from 'lucide-react';
+import { BackButton } from '@/components/BackButton';
 import toast from 'react-hot-toast';
 import {
   useTheme,
@@ -314,14 +315,9 @@ export default function SettingsPage() {
               Manage your account, appearance, privacy, and connected apps.
             </p>
           </div>
-          <Link
-            href="/library"
-            className="shrink-0 inline-flex items-center gap-1.5 h-9 px-3.5 text-xs font-medium rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] transition-colors"
-          >
-            <ArrowLeft size={14} strokeWidth={1.5} />
-            <span className="hidden sm:inline">Back to library</span>
-            <span className="sm:hidden">Library</span>
-          </Link>
+          <div className="shrink-0 h-9 px-3 rounded-[8px] bg-[var(--surface-elevated)] border border-[var(--border)] inline-flex items-center">
+            <BackButton label="Back" fallbackHref="/" />
+          </div>
         </div>
       </div>
 
