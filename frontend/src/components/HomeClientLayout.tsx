@@ -17,7 +17,7 @@ import {
 import { motion } from 'framer-motion';
 import { QuickLogModal } from './QuickLogModal';
 import { TrackedItem } from '@/lib/services/trackingService';
-import { CuratedMovie, CURATED_MOVIES } from '@/lib/data/curatedMovies';
+import { CuratedMovie } from '@/lib/data/curatedMovies';
 import {
   computeHybridRecommendations,
   HybridRecommendationResult,
@@ -240,7 +240,6 @@ export function HomeClientLayout({
         ...liveNowPlaying,
         ...liveRecommended,
         ...extraCatalogMovies,
-        ...CURATED_MOVIES,
       ].map((m) => [m.id, m])
     ).values()
   );
@@ -333,7 +332,6 @@ export function HomeClientLayout({
         ...trendingPool,
         ...nowPlayingPool,
         ...recommendedPool,
-        ...CURATED_MOVIES,
       ];
       const result = computeHybridRecommendations(logs, allCandidates, starredCreators);
       setHybridRecs(result);

@@ -56,9 +56,15 @@ export async function GET(request: NextRequest) {
 
     if (res && res.ok) {
       const data = await res.json();
-      return NextResponse.json(data, {
-        headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' },
-      });
+      const filteredResults = Array.isArray(data.results)
+        ? data.results.filter((m: any) => Boolean(m?.poster_path))
+        : [];
+      return NextResponse.json(
+        { ...data, results: filteredResults },
+        {
+          headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' },
+        }
+      );
     }
 
     return NextResponse.json({ results: [] });

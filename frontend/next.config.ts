@@ -7,7 +7,7 @@ const nextConfig: NextConfig = {
   ...(isVercel ? {} : { output: 'standalone' }),
   images: {
     formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 60 * 60 * 24, // 24 hours
+    minimumCacheTTL: 300, // Keep short so upstream 404s never linger
     remotePatterns: [
       {
         protocol: 'https',

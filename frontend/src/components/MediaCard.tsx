@@ -5,7 +5,7 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { Film, Tv, Gamepad2, BookOpen, Disc3, User } from 'lucide-react';
 import type { MediaItem } from '@/types/media';
-import { DARK_BLUR_DATA_URL, getSafePosterUrl, type ImageSize } from '@/lib/utils/movieImage';
+import { DARK_BLUR_DATA_URL, getSafePosterUrl, markImageUrlFailed, type ImageSize } from '@/lib/utils/movieImage';
 import { UnifiedMediaCard, SkeletonUnifiedMediaCard } from './UnifiedMediaCard';
 
 export type MediaCardVariant = 'poster' | 'square' | 'game';
@@ -196,7 +196,10 @@ export function MediaCard(props: MediaCardProps) {
               blurDataURL={DARK_BLUR_DATA_URL}
               sizes={config.sizes}
               className="object-cover"
-              onError={() => setFailed(true)}
+              onError={() => {
+                markImageUrlFailed(resolvedUrl);
+                setFailed(true);
+              }}
             />
           ) : (
             <div className="flex h-full w-full flex-col items-center justify-center p-4 text-center bg-[var(--surface-elevated)]">

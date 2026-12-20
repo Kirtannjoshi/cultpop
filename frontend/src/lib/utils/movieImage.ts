@@ -9,6 +9,19 @@ export type ImageSize = 'sm' | 'md' | 'lg' | 'hero';
 export const DARK_BLUR_DATA_URL =
   'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSIyNCI+PHJlY3Qgd2lkdGg9IjE2IiBoZWlnaHQ9IjI0IiBmaWxsPSIjMTYxODFkIi8+PC9zdmc+';
 
+// Session-scoped registry so broken image URLs (e.g. 404s) are never retried.
+const failedImageUrls = new Set<string>();
+
+export function markImageUrlFailed(url?: string | null): void {
+  if (!url) return;
+  failedImageUrls.add(url.trim());
+}
+
+export function hasImageUrlFailed(url?: string | null): boolean {
+  if (!url) return true;
+  return failedImageUrls.has(url.trim());
+}
+
 const TMDB_POSTER_SIZES: Record<ImageSize, string> = {
   sm: 'w185',
   md: 'w342',
@@ -62,12 +75,12 @@ export function getSafePosterUrl(path?: string | null, size: ImageSize = 'md'): 
   const trimmed = path.trim();
   if (trimmed.length === 0) return null;
 
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return optimizeExternalImageUrl(trimmed, size, 'poster');
-  }
+  const resolved =
+    trimmed.startsWith('http://') || trimmed.startsWith('https://')
+      ? optimizeExternalImageUrl(trimmed, size, 'poster')
+      : `https://image.tmdb.org/t/p/${TMDB_POSTER_SIZES[size]}${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}`;
 
-  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  return `https://image.tmdb.org/t/p/${TMDB_POSTER_SIZES[size]}${clean}`;
+  return failedImageUrls.has(resolved) ? null : resolved;
 }
 
 export function getSafeBackdropUrl(path?: string | null, size: ImageSize = 'lg'): string | null {
@@ -75,11 +88,11 @@ export function getSafeBackdropUrl(path?: string | null, size: ImageSize = 'lg')
   const trimmed = path.trim();
   if (trimmed.length === 0) return null;
 
-  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-    return optimizeExternalImageUrl(trimmed, size, 'backdrop');
-  }
+  const resolved =
+    trimmed.startsWith('http://') || trimmed.startsWith('https://')
+      ? optimizeExternalImageUrl(trimmed, size, 'backdrop')
+      : `https://image.tmdb.org/t/p/${TMDB_BACKDROP_SIZES[size]}${trimmed.startsWith('/') ? trimmed : `/${trimmed}`}`;
 
-  const clean = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
-  return `https://image.tmdb.org/t/p/${TMDB_BACKDROP_SIZES[size]}${clean}`;
+  return failedImageUrls.has(resolved) ? null : resolved;
 }
 

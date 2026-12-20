@@ -9,7 +9,7 @@ import toast from 'react-hot-toast';
 import { MediaItem, MediaType } from '@/types/media';
 import { trackingService } from '@/lib/services/trackingService';
 import { QuickLogModal } from '@/components/QuickLogModal';
-import { getSafePosterUrl } from '@/lib/utils/movieImage';
+import { getSafePosterUrl, markImageUrlFailed } from '@/lib/utils/movieImage';
 
 export interface UnifiedMediaItem {
   id: string | number;
@@ -136,7 +136,10 @@ export function UnifiedMediaCard({ item }: { item: MediaItem | UnifiedMediaItem;
                   sizes="(max-width: 640px) 50vw, (max-width: 768px) 33vw, 20vw"
                   className="object-cover"
                   priority={false}
-                  onError={() => setImageError(true)}
+                  onError={() => {
+                    markImageUrlFailed(imageUrl);
+                    setImageError(true);
+                  }}
                 />
               ) : (
                 /* eslint-disable-next-line @next/next/no-img-element */
@@ -144,7 +147,10 @@ export function UnifiedMediaCard({ item }: { item: MediaItem | UnifiedMediaItem;
                   src={imageUrl}
                   alt={normalizedItem.title}
                   className="h-full w-full object-cover"
-                  onError={() => setImageError(true)}
+                  onError={() => {
+                    markImageUrlFailed(imageUrl);
+                    setImageError(true);
+                  }}
                 />
               )
             ) : (
