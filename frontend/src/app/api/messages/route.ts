@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getToken } from 'next-auth/jwt';
 import { getDb } from '@/lib/db';
+import { canSendMessage, normalizePrivacy } from '@/lib/privacy';
 
 export const dynamic = 'force-dynamic';
 
@@ -76,10 +77,16 @@ export async function GET(request: NextRequest) {
               !blockedIds.has(String(u._id))
           )
           .map((u: any) => {
-            const isConnected =
-              (Array.isArray(u.following) && u.following.map(String).includes(me.id)) ||
-              (Array.isArray(u.followers) && u.followers.map(String).includes(me.id));
-            const allowMessages = u.privacy?.allowMessages !== false || isConnected;
+            const isFriend =
+              Array.isArray(u.following) &&
+              u.following.map(String).includes(me.id) &&
+              Array.isArray(u.followers) &&
+              u.followers.map(String).includes(me.id);
+            const dmAccess = canSendMessage(normalizePrivacy(u.privacy).whoCanMessage, {
+              isSelf: false,
+              isFriend,
+              isBlocked: false,
+            });
             return {
               id: String(u._id),
               username: u.username,
@@ -87,7 +94,7 @@ export async function GET(request: NextRequest) {
               bio: u.bio || '',
               avatar: u.avatar || '',
               followersCount: Array.isArray(u.followers) ? u.followers.length : 0,
-              allowMessages,
+              allowMessages: dmAccess.allowed,
             };
           }),
       });
@@ -124,13 +131,20 @@ export async function GET(request: NextRequest) {
             { _id: peerOid },
             { projection: { privacy: 1, following: 1, followers: 1 } }
           );
-          if (peerUser && peerUser.privacy?.allowMessages === false) {
-            const isConnected =
-              (Array.isArray(peerUser.following) && peerUser.following.map(String).includes(me.id)) ||
-              (Array.isArray(peerUser.followers) && peerUser.followers.map(String).includes(me.id));
-            if (!isConnected) {
+          if (peerUser) {
+            const isFriend =
+              Array.isArray(peerUser.following) &&
+              peerUser.following.map(String).includes(me.id) &&
+              Array.isArray(peerUser.followers) &&
+              peerUser.followers.map(String).includes(me.id);
+            const dmAccess = canSendMessage(normalizePrivacy(peerUser.privacy).whoCanMessage, {
+              isSelf: false,
+              isFriend,
+              isBlocked: false,
+            });
+            if (!dmAccess.allowed) {
               canMessage = false;
-              dmClosedReason = 'This user only accepts messages from connected friends';
+              dmClosedReason = dmAccess.reason || "This user isn't accepting messages.";
             }
           }
         }
@@ -296,13 +310,20 @@ export async function POST(request: NextRequest) {
         { _id: recipientOid },
         { projection: { privacy: 1, following: 1, followers: 1 } }
       );
-      if (recipientUser && recipientUser.privacy?.allowMessages === false) {
-        const isConnected =
-          (Array.isArray(recipientUser.following) && recipientUser.following.map(String).includes(me.id)) ||
-          (Array.isArray(recipientUser.followers) && recipientUser.followers.map(String).includes(me.id));
-        if (!isConnected) {
+      if (recipientUser) {
+        const isFriend =
+          Array.isArray(recipientUser.following) &&
+          recipientUser.following.map(String).includes(me.id) &&
+          Array.isArray(recipientUser.followers) &&
+          recipientUser.followers.map(String).includes(me.id);
+        const dmAccess = canSendMessage(normalizePrivacy(recipientUser.privacy).whoCanMessage, {
+          isSelf: false,
+          isFriend,
+          isBlocked: false,
+        });
+        if (!dmAccess.allowed) {
           return NextResponse.json(
-            { error: 'This user only accepts messages from connected friends' },
+            { error: dmAccess.reason || "This user isn't accepting messages." },
             { status: 403 }
           );
         }

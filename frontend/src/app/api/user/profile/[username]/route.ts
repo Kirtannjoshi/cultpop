@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { ObjectId } from 'mongodb';
 import { getDb } from '@/lib/db';
 import { resolveSessionUser } from '@/lib/auth/resolveSessionUser';
+import { canSendMessage, canViewResource, normalizePrivacy } from '@/lib/privacy';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,17 +31,27 @@ export async function GET(
     const auth = await resolveSessionUser(request).catch(() => null);
     const targetIdStr = String(targetUser._id);
     const isSelf = auth?.userIdStr === targetIdStr;
-    const isPublic = targetUser.privacy?.isPublicProfile !== false;
-    const showActivity = isSelf || targetUser.privacy?.showActivity !== false;
+    const privacy = normalizePrivacy(targetUser.privacy);
 
     const followersList: any[] = Array.isArray(targetUser.followers) ? targetUser.followers : [];
     const followingList: any[] = Array.isArray(targetUser.following) ? targetUser.following : [];
     const isFollowing = Boolean(
       auth && followersList.some((fid: any) => String(fid) === auth.userIdStr)
     );
+    const targetFollowsViewer = Boolean(
+      auth && followingList.some((fid: any) => String(fid) === auth.userIdStr)
+    );
+    const isFriend = isFollowing && targetFollowsViewer;
+
+    const relation = { isSelf, isFriend, isBlocked: false };
+    const canViewProfile = canViewResource(privacy.profileVisibility, relation);
+    const canViewLogs = canViewProfile && canViewResource(privacy.logsVisibility, relation);
+    const canViewLibrary = canViewProfile && canViewResource(privacy.libraryVisibility, relation);
+    const canViewLines = canViewProfile && canViewResource(privacy.linesVisibility, relation);
+    const dmAccess = canSendMessage(privacy.whoCanMessage, relation);
 
     let recentLogs: any[] = [];
-    if ((isPublic || isSelf) && showActivity) {
+    if (canViewLogs) {
       const userIdMatch = ObjectId.isValid(targetIdStr)
         ? { $in: [targetIdStr, new ObjectId(targetIdStr)] }
         : targetIdStr;
@@ -105,17 +116,26 @@ export async function GET(
         username: targetUser.username,
         displayName: targetUser.displayName || targetUser.username,
         avatar: targetUser.avatar || '',
-        bio: isPublic || isSelf ? targetUser.bio || '' : '',
+        bio: canViewProfile ? targetUser.bio || '' : '',
         bannerUrl: targetUser.bannerUrl || '',
         bannerGradient: targetUser.bannerGradient || '',
-        socialLinks: isPublic || isSelf ? targetUser.socialLinks || {} : {},
-        followedArtists: isPublic || isSelf ? targetUser.followedArtists || [] : [],
+        socialLinks: canViewProfile ? targetUser.socialLinks || {} : {},
+        followedArtists: canViewProfile ? targetUser.followedArtists || [] : [],
         followersCount: followersList.length,
         followingCount: followingList.length,
-        isPrivate: !isPublic && !isSelf,
+        isPrivate: !canViewProfile,
       },
       isSelf,
       isFollowing,
+      isFriend,
+      permissions: {
+        canViewProfile,
+        canViewLogs,
+        canViewLibrary,
+        canViewLines,
+        canMessage: dmAccess.allowed,
+        dmClosedReason: dmAccess.reason || null,
+      },
       recentLogs,
     });
   } catch (err: any) {
