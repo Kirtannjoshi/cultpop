@@ -985,7 +985,7 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] relative">
       {/* Backdrop Header */}
-      <div className="relative w-full h-[28vh] min-h-[200px] max-h-[360px] sm:h-[40vh] md:h-[48vh] overflow-hidden bg-[var(--surface-deepest)]">
+      <div className="relative w-full h-[34vh] min-h-[240px] max-h-[540px] sm:h-[44vh] md:h-[54vh] overflow-hidden bg-[var(--surface-deepest)]">
         {/* Clean Back navigation inside hero */}
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 relative z-30">
           <div className="inline-flex items-center px-3 py-1.5 rounded-[8px] bg-[var(--surface)]/90 backdrop-blur-md border border-[var(--border)] shadow-sm">
@@ -1001,13 +1001,24 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             sizes="100vw"
             placeholder="blur"
             blurDataURL={backdropBlurDataUrl}
-            className="object-cover object-top opacity-50"
+            className="object-cover object-[50%_25%] opacity-65"
+          />
+        ) : displayPoster ? (
+          <Image
+            src={displayPoster}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            placeholder="blur"
+            blurDataURL={backdropBlurDataUrl}
+            className="object-cover object-center blur-2xl scale-110 opacity-35"
           />
         ) : (
           <div className="absolute inset-0 bg-gradient-to-br from-[var(--surface-elevated)] via-[var(--surface)] to-[var(--background)]" />
         )}
         {/* Seamless readability gradients into theme background */}
-        <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/75 to-transparent" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/70 to-transparent" />
         <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-[var(--background)]" />
 
         {activeSource && (

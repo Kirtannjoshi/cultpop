@@ -279,8 +279,14 @@ async function fetchSpotifySearchReleases(token: string, q: string, defaultGenre
  */
 async function fetchITunesRSSReleases(country: 'us' | 'in', category: 'albums' | 'songs'): Promise<CultPopMusicItem[]> {
   try {
-    const url = `https://rss.applemarketingtools.com/api/v2/${country}/music/most-recent/${category}/50/${category}.json`;
-    const res = await fetch(url, { headers: { 'User-Agent': 'Mozilla/5.0' }, cache: 'no-store' });
+    // Apple moved rss.applemarketingtools.com (301) -> rss.marketingtools.apple.com (200)
+    // Try most-played first (reliable for both IN & US), then fall back to iTunes Search
+    const feedSlug = category === 'songs' ? 'songs' : 'albums';
+    const url = `https://rss.marketingtools.apple.com/api/v2/${country}/music/most-played/50/${feedSlug}.json`;
+    const res = await fetch(url, {
+      headers: { 'User-Agent': 'Mozilla/5.0' },
+      next: { revalidate: 1800 },
+    });
 
     if (res.ok) {
       const data = await res.json();

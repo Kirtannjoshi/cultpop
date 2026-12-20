@@ -318,8 +318,22 @@ export function getLatestReleases<T extends Record<string, any>>(
     validItems.push({ item, timestamp: releaseTime, popularity: pop });
   }
 
+  // If strict date cutoff returned too few items, relax to newest valid non-future releases
+  let pool = validItems;
+  if (pool.length < 6 && deduplicated.length > 0) {
+    const relaxed: { item: T; timestamp: number; popularity: number }[] = [];
+    for (const item of deduplicated) {
+      const parsed = parseNormalizedDate(item[dateField]);
+      if (!parsed) continue;
+      const releaseTime = parsed.date.getTime();
+      if (releaseTime > now.getTime() + 24 * 60 * 60 * 1000) continue;
+      relaxed.push({ item, timestamp: releaseTime, popularity: Number(item.popularity || 50) });
+    }
+    pool = relaxed;
+  }
+
   // Sort primarily by release date (newest first), secondarily by popularity signal
-  return validItems
+  return pool
     .sort((a, b) => {
       const dayDiff = Math.floor((b.timestamp - a.timestamp) / (1000 * 60 * 60 * 24));
       if (Math.abs(dayDiff) >= 2) {
