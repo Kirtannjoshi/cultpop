@@ -551,7 +551,7 @@ export function HomeClientLayout({
             setHeroTouchStartX(null);
           }}
         >
-          {/* Full-Bleed Backdrop (first slide priority + blur placeholder) */}
+          {/* Full-Bleed Backdrop (bright, first slide priority + blur placeholder) */}
           {heroBackdrop && !failedImages[`hero-backdrop-${heroMovie.id}`] ? (
             <Image
               key={heroMovie.id}
@@ -563,21 +563,21 @@ export function HomeClientLayout({
               blurDataURL={DARK_BLUR_DATA_URL}
               onError={() => markImageFailed(`hero-backdrop-${heroMovie.id}`)}
               sizes="100vw"
-              className="object-cover object-top opacity-75"
+              className="object-cover object-[50%_20%]"
             />
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-[var(--surface-elevated)] via-[var(--surface)] to-[var(--background)]" />
           )}
 
-          {/* Editorial Scrims for high-contrast legible ivory typography */}
-          <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/55 to-black/25" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[var(--background)]/95 via-[var(--background)]/50 to-transparent" />
+          {/* Scrim focused behind bottom-left text only so image stays bright */}
+          <div className="absolute inset-x-0 bottom-0 h-2/3 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/45 to-transparent pointer-events-none" />
+          <div className="absolute inset-y-0 left-0 w-3/5 max-w-2xl bg-gradient-to-r from-[var(--background)]/80 via-[var(--background)]/30 to-transparent pointer-events-none" />
 
-          {/* Foreground Content */}
+          {/* Foreground Content — Title, minimal meta, compact actions (no description) */}
           <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-7 sm:pb-10">
-            <div className="max-w-2xl space-y-3">
+            <div className="max-w-2xl space-y-2.5">
               {/* Meta Line */}
-              <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
+              <div className="flex flex-wrap items-center gap-2 text-xs text-white/85 drop-shadow-sm">
                 {heroMovie.release_date && (
                   <span className="tabular-nums font-medium">
                     {new Date(heroMovie.release_date).getFullYear()}
@@ -585,7 +585,7 @@ export function HomeClientLayout({
                 )}
                 {heroMovie.genres?.slice(0, 2).map((g) => (
                   <span key={g.id || g.name} className="inline-flex items-center gap-2">
-                    <span aria-hidden="true" className="text-white/40">·</span>
+                    <span aria-hidden="true" className="text-white/45">·</span>
                     <span>{g.name}</span>
                   </span>
                 ))}
@@ -606,23 +606,16 @@ export function HomeClientLayout({
                       alt={heroMovie.title}
                       fill
                       sizes="(max-width: 640px) 224px, 320px"
-                      className="object-contain object-left"
+                      className="object-contain object-left drop-shadow-md"
                       onError={() => markImageFailed(`hero-logo-${heroMovie.id}`)}
                     />
                   </div>
                 ) : (
-                  <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.025em] text-white font-display leading-[1.04] group-hover:text-white/90 transition-colors">
+                  <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.025em] text-white font-display leading-[1.04] drop-shadow-md group-hover:text-white/90 transition-colors">
                     {heroMovie.title}
                   </h1>
                 )}
               </Link>
-
-              {/* Brief Synopsis */}
-              {heroMovie.overview && (
-                <p className="text-xs sm:text-sm text-white/75 leading-relaxed line-clamp-2 max-w-xl">
-                  {heroMovie.overview}
-                </p>
-              )}
 
               {/* Compact Actions: Play Trailer / Log / Info */}
               <div className="flex flex-wrap items-center gap-2 pt-2">

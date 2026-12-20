@@ -564,23 +564,36 @@ export function MusicHub() {
                 </div>
               </div>
 
-              {/* Framed 1:1 Album Sleeve (Desktop/Tablet) */}
+              {/* Framed 1:1 Crisp Album Sleeve (high-res 1000x1000bb, zero overlay, subtle vinyl slide-out on hover/play) */}
               <Link
                 href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
-                className="hidden sm:block w-40 h-40 lg:w-52 lg:h-52 rounded-[12px] overflow-hidden border border-white/20 bg-[var(--surface-elevated)] shadow-2xl shrink-0"
+                className="group/sleeve hidden sm:block relative w-40 h-40 lg:w-52 lg:h-52 shrink-0"
               >
-                {spotlightItem.artwork ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={spotlightItem.artwork.replace('100x100bb', '600x600bb').replace('200x200bb', '600x600bb')}
-                    alt={spotlightItem.title}
-                    className="w-full h-full object-cover"
-                  />
-                ) : (
-                  <div className="w-full h-full flex items-center justify-center text-white/60">
-                    <Disc3 size={36} strokeWidth={1.5} />
-                  </div>
-                )}
+                {/* Minimal CSS vinyl disc sliding out on hover/play */}
+                <span
+                  aria-hidden="true"
+                  className={`absolute inset-y-2 right-0 w-[88%] rounded-full bg-gradient-to-br from-zinc-900 via-zinc-800 to-black border border-white/10 shadow-xl transition-transform duration-300 ease-out motion-reduce:transition-none ${
+                    isSpotlightPlaying
+                      ? 'translate-x-10'
+                      : 'translate-x-2 group-hover/sleeve:translate-x-8'
+                  }`}
+                >
+                  <span className="absolute inset-0 m-auto w-12 h-12 rounded-full bg-[var(--accent)]/85 border-4 border-zinc-950" />
+                </span>
+                <div className="relative z-10 w-full h-full rounded-[12px] overflow-hidden border border-white/20 bg-[var(--surface-elevated)] shadow-2xl transition-transform duration-300 ease-out group-hover/sleeve:-translate-y-0.5 motion-reduce:transition-none">
+                  {spotlightItem.artwork ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={spotlightItem.artwork.replace(/\d+x\d+(bb|sr|cc)?\./, '1000x1000bb.')}
+                      alt={spotlightItem.title}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex items-center justify-center text-white/60">
+                      <Disc3 size={36} strokeWidth={1.5} />
+                    </div>
+                  )}
+                </div>
               </Link>
             </div>
 
