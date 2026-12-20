@@ -84,6 +84,50 @@ function SearchContent() {
   const [trendingTv, setTrendingTv] = useState<Media[]>([]);
   const [trendingMovies, setTrendingMovies] = useState<Media[]>([]);
   const [loadingTrending, setLoadingTrending] = useState(true);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('cultpop_recent_searches') || '[]');
+      if (Array.isArray(saved)) setRecentSearches(saved.slice(0, 6));
+    } catch {}
+  }, []);
+
+  const recordRecentSearch = useCallback((term: string) => {
+    const clean = term.trim();
+    if (clean.length < 2) return;
+    setRecentSearches((prev) => {
+      const next = [clean, ...prev.filter((t) => t.toLowerCase() !== clean.toLowerCase())].slice(0, 6);
+      try {
+        localStorage.setItem('cultpop_recent_searches', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  }, []);
+
+  const clearRecentSearches = () => {
+    setRecentSearches([]);
+    try {
+      localStorage.removeItem('cultpop_recent_searches');
+    } catch {}
+  };
+
+  // Keyboard shortcuts: "/" focuses search, "Escape" clears query
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      const input = document.getElementById('search-input') as HTMLInputElement | null;
+      if (!input) return;
+      if (e.key === '/' && document.activeElement !== input && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
+        e.preventDefault();
+        input.focus();
+      } else if (e.key === 'Escape' && document.activeElement === input) {
+        setQuery('');
+        input.blur();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   useEffect(() => {
     async function fetchTrending() {
@@ -263,6 +307,11 @@ function SearchContent() {
               placeholder="Search movies, albums, artists, books, or games"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && query.trim().length >= 2) {
+                  recordRecentSearch(query);
+                }
+              }}
               className="w-full h-11 bg-[var(--background)] border border-[var(--border)] focus:border-[var(--accent)] text-[var(--text-primary)] placeholder-[var(--text-muted)] pl-11 pr-10 text-sm outline-none transition-colors rounded-[10px]"
             />
 
@@ -292,6 +341,33 @@ function SearchContent() {
               </button>
             )}
           </div>
+
+          {/* Recent Searches (when idle) */}
+          {!query && recentSearches.length > 0 && (
+            <div className="pt-1 flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] text-[var(--text-muted)] mr-1">Recent:</span>
+              {recentSearches.map((term) => (
+                <button
+                  key={term}
+                  type="button"
+                  onClick={() => {
+                    setQuery(term);
+                    recordRecentSearch(term);
+                  }}
+                  className="px-2.5 py-1 rounded-full bg-[var(--background)] border border-[var(--border-subtle)] hover:border-[var(--accent)] text-[11px] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer transition-colors"
+                >
+                  {term}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={clearRecentSearches}
+                className="text-[11px] text-[var(--text-muted)] hover:text-[var(--text-primary)] ml-1 underline underline-offset-2 cursor-pointer"
+              >
+                Clear
+              </button>
+            </div>
+          )}
 
           {/* Category Tabs */}
           <div className="pt-2 flex items-center gap-2 overflow-x-auto scrollbar-hide">
