@@ -110,6 +110,67 @@ export async function GET(
         .slice(0, 16);
     }
 
+    // Fetch public Line posts & replies when allowed by privacy settings
+    let linePosts: any[] = [];
+    if (canViewLines) {
+      const escapedUser = targetUser.username.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const postDocs = await db
+        .collection('social_posts')
+        .find({
+          $or: [
+            { authorId: targetIdStr },
+            { author: { $regex: `^${escapedUser}$`, $options: 'i' } },
+          ],
+        })
+        .sort({ timestamp: -1, createdAt: -1 })
+        .limit(12)
+        .toArray()
+        .catch(() => []);
+      linePosts = postDocs.map((p: any) => ({
+        id: String(p._id),
+        content: p.content || '',
+        movieTitle: p.movieTitle || '',
+        communityName: p.communityName || '',
+        likes: typeof p.likes === 'number' ? p.likes : Array.isArray(p.likedBy) ? p.likedBy.length : 0,
+        commentsCount: Array.isArray(p.comments) ? p.comments.length : 0,
+        timestamp: p.timestamp || p.createdAt || new Date().toISOString(),
+      }));
+    }
+
+    // Fetch collections/shelves respecting library visibility + per-collection visibility
+    let collections: any[] = [];
+    if (canViewLibrary) {
+      const userIdMatch = ObjectId.isValid(targetIdStr)
+        ? { $in: [targetIdStr, new ObjectId(targetIdStr)] }
+        : targetIdStr;
+      const colDocs = await db
+        .collection('collections')
+        .find(
+          isSelf
+            ? { userId: userIdMatch }
+            : {
+                userId: userIdMatch,
+                $or: [
+                  { visibility: 'public' },
+                  ...(isFriend ? [{ visibility: 'friends' }] : []),
+                  { visibility: { $exists: false }, isPublic: { $ne: false } },
+                ],
+              }
+        )
+        .sort({ createdAt: -1 })
+        .limit(12)
+        .toArray()
+        .catch(() => []);
+      collections = colDocs.map((c: any) => ({
+        id: String(c._id),
+        name: c.name || 'Untitled shelf',
+        description: c.description || '',
+        visibility: c.visibility || (c.isPublic === false ? 'private' : 'public'),
+        itemCount: Array.isArray(c.movies) ? c.movies.length : Array.isArray(c.items) ? c.items.length : 0,
+        createdAt: c.createdAt || new Date().toISOString(),
+      }));
+    }
+
     return NextResponse.json({
       user: {
         _id: targetIdStr,
@@ -119,6 +180,7 @@ export async function GET(
         bio: canViewProfile ? targetUser.bio || '' : '',
         bannerUrl: targetUser.bannerUrl || '',
         bannerGradient: targetUser.bannerGradient || '',
+        appearance: targetUser.appearance || null,
         socialLinks: canViewProfile ? targetUser.socialLinks || {} : {},
         followedArtists: canViewProfile ? targetUser.followedArtists || [] : [],
         followersCount: followersList.length,
@@ -137,6 +199,8 @@ export async function GET(
         dmClosedReason: dmAccess.reason || null,
       },
       recentLogs,
+      linePosts,
+      collections,
     });
   } catch (err: any) {
     console.error('[GET /api/user/profile]', err?.message);

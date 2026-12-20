@@ -51,6 +51,34 @@ interface PublicLog {
   loggedAt: string;
 }
 
+interface PublicLinePost {
+  id: string;
+  content: string;
+  movieTitle?: string;
+  communityName?: string;
+  likes: number;
+  commentsCount: number;
+  timestamp: string;
+}
+
+interface PublicCollection {
+  id: string;
+  name: string;
+  description?: string;
+  visibility: 'public' | 'friends' | 'private';
+  itemCount: number;
+  createdAt: string;
+}
+
+interface ProfilePermissions {
+  canViewProfile: boolean;
+  canViewLogs: boolean;
+  canViewLibrary: boolean;
+  canViewLines: boolean;
+  canMessage: boolean;
+  dmClosedReason: string | null;
+}
+
 function buildSocialHref(kind: string, val: string): string {
   const clean = val.trim();
   if (clean.startsWith('http://') || clean.startsWith('https://')) return clean;
@@ -67,6 +95,17 @@ export default function PublicUserProfilePage() {
   const username = String(params?.username || '');
   const [user, setUser] = useState<PublicUser | null>(null);
   const [recentLogs, setRecentLogs] = useState<PublicLog[]>([]);
+  const [linePosts, setLinePosts] = useState<PublicLinePost[]>([]);
+  const [collections, setCollections] = useState<PublicCollection[]>([]);
+  const [permissions, setPermissions] = useState<ProfilePermissions>({
+    canViewProfile: true,
+    canViewLogs: true,
+    canViewLibrary: true,
+    canViewLines: true,
+    canMessage: true,
+    dmClosedReason: null,
+  });
+  const [activeTab, setActiveTab] = useState<'logs' | 'lines' | 'shelves'>('logs');
   const [isFollowing, setIsFollowing] = useState(false);
   const [isSelf, setIsSelf] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -74,13 +113,15 @@ export default function PublicUserProfilePage() {
 
   useEffect(() => {
     if (!username) return;
-    setLoading(true);
     fetch(`/api/user/profile/${encodeURIComponent(username)}`)
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data?.error || 'User not found');
         setUser(data.user);
         setRecentLogs(Array.isArray(data.recentLogs) ? data.recentLogs : []);
+        setLinePosts(Array.isArray(data.linePosts) ? data.linePosts : []);
+        setCollections(Array.isArray(data.collections) ? data.collections : []);
+        if (data.permissions) setPermissions(data.permissions);
         setIsFollowing(Boolean(data.isFollowing));
         setIsSelf(Boolean(data.isSelf));
       })
@@ -197,13 +238,23 @@ export default function PublicUserProfilePage() {
                     {isFollowing ? <UserCheck size={14} strokeWidth={1.5} /> : <UserPlus size={14} strokeWidth={1.5} />}
                     <span>{isFollowing ? 'Connected' : 'Add friend'}</span>
                   </button>
-                  <Link
-                    href={`/messages?user=${encodeURIComponent(user.username)}`}
-                    className="h-9 px-3.5 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5"
-                  >
-                    <MessageSquare size={14} strokeWidth={1.5} />
-                    <span>Message</span>
-                  </Link>
+                  {permissions.canMessage ? (
+                    <Link
+                      href={`/messages?user=${encodeURIComponent(user.username)}`}
+                      className="h-9 px-3.5 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5"
+                    >
+                      <MessageSquare size={14} strokeWidth={1.5} />
+                      <span>Message</span>
+                    </Link>
+                  ) : (
+                    <span
+                      title={permissions.dmClosedReason || "This user isn't accepting messages"}
+                      className="h-9 px-3.5 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--text-muted)] inline-flex items-center gap-1.5 cursor-not-allowed"
+                    >
+                      <Lock size={13} strokeWidth={1.5} />
+                      <span>DMs closed</span>
+                    </span>
+                  )}
                 </div>
               )}
             </div>
@@ -264,65 +315,174 @@ export default function PublicUserProfilePage() {
               </div>
             )}
 
-            <div className="space-y-3">
-              <h2 className="text-sm font-medium text-[var(--text-primary)]">Recent activity</h2>
-              {recentLogs.length === 0 ? (
-                <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
-                  No recent logs shared yet.
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {recentLogs.map((log) => {
-                    const href =
-                      log.type === 'music'
-                        ? `/music/album/${log.mediaId}`
-                        : log.type === 'tv'
-                        ? `/tv/${log.mediaId}`
-                        : log.type === 'book'
-                        ? `/book/${log.mediaId}`
-                        : log.type === 'game'
-                        ? `/game/${log.mediaId}`
-                        : `/movie/${log.mediaId}`;
-                    const Icon =
-                      log.type === 'music'
-                        ? Music
-                        : log.type === 'book'
-                        ? BookOpen
-                        : log.type === 'game'
-                        ? Gamepad2
-                        : Film;
+            <div className="space-y-4">
+              {/* Profile Tabs */}
+              <div className="flex items-center gap-1 border-b border-[var(--border-subtle)]">
+                {(
+                  [
+                    { id: 'logs', label: 'Recent logs', count: recentLogs.length },
+                    { id: 'lines', label: 'Lines', count: linePosts.length },
+                    { id: 'shelves', label: 'Shelves', count: collections.length },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`px-3.5 py-2.5 text-xs font-medium border-b-2 transition-colors cursor-pointer ${
+                      activeTab === tab.id
+                        ? 'border-[var(--accent)] text-[var(--text-primary)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-secondary)]'
+                    }`}
+                  >
+                    {tab.label}
+                    {tab.count > 0 && (
+                      <span className="ml-1.5 text-[11px] tabular-nums text-[var(--text-muted)]">
+                        {tab.count}
+                      </span>
+                    )}
+                  </button>
+                ))}
+              </div>
 
-                    return (
-                      <Link
-                        key={log.id}
-                        href={href}
-                        className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] flex items-center gap-3 transition-colors"
+              {activeTab === 'logs' && (
+                !permissions.canViewLogs ? (
+                  <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)] space-y-1">
+                    <Lock size={16} strokeWidth={1.5} className="mx-auto" />
+                    <p>@{user.username}&apos;s logs are private.</p>
+                  </div>
+                ) : recentLogs.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
+                    No recent logs shared yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {recentLogs.map((log) => {
+                      const href =
+                        log.type === 'music'
+                          ? `/music/album/${log.mediaId}`
+                          : log.type === 'tv'
+                          ? `/tv/${log.mediaId}`
+                          : log.type === 'book'
+                          ? `/book/${log.mediaId}`
+                          : log.type === 'game'
+                          ? `/game/${log.mediaId}`
+                          : `/movie/${log.mediaId}`;
+                      const Icon =
+                        log.type === 'music'
+                          ? Music
+                          : log.type === 'book'
+                          ? BookOpen
+                          : log.type === 'game'
+                          ? Gamepad2
+                          : Film;
+
+                      return (
+                        <Link
+                          key={log.id}
+                          href={href}
+                          className="p-3 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] hover:border-[var(--border)] flex items-center gap-3 transition-colors"
+                        >
+                          <div className="w-11 h-14 rounded-lg bg-[var(--surface-elevated)] overflow-hidden flex items-center justify-center shrink-0">
+                            {log.posterUrl ? (
+                              /* eslint-disable-next-line @next/next/no-img-element */
+                              <img src={log.posterUrl} alt={log.title} className="w-full h-full object-cover" />
+                            ) : (
+                              <Icon size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" />
+                            )}
+                          </div>
+                          <div className="min-w-0 flex-1 space-y-0.5">
+                            <p className="text-xs font-medium text-[var(--text-primary)] truncate">{log.title}</p>
+                            <p className="text-[11px] text-[var(--text-muted)] capitalize">
+                              {log.type}
+                              {log.subtitle ? ` · ${log.subtitle}` : ''}
+                            </p>
+                            {log.rating && (
+                              <span className="inline-flex items-center gap-1 text-[11px] text-[var(--rating)] tabular-nums">
+                                <Star size={10} fill="currentColor" />
+                                {log.rating}/5
+                              </span>
+                            )}
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                )
+              )}
+
+              {activeTab === 'lines' && (
+                !permissions.canViewLines ? (
+                  <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)] space-y-1">
+                    <Lock size={16} strokeWidth={1.5} className="mx-auto" />
+                    <p>@{user.username}&apos;s Line posts are private.</p>
+                  </div>
+                ) : linePosts.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
+                    No Line posts yet.
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {linePosts.map((post) => (
+                      <div
+                        key={post.id}
+                        className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-2"
                       >
-                        <div className="w-11 h-14 rounded-lg bg-[var(--surface-elevated)] overflow-hidden flex items-center justify-center shrink-0">
-                          {log.posterUrl ? (
-                            /* eslint-disable-next-line @next/next/no-img-element */
-                            <img src={log.posterUrl} alt={log.title} className="w-full h-full object-cover" />
-                          ) : (
-                            <Icon size={16} strokeWidth={1.5} className="text-[var(--text-muted)]" />
-                          )}
+                        <div className="flex items-center justify-between text-[11px] text-[var(--text-muted)]">
+                          <span>{post.communityName ? `l/${post.communityName}` : 'General Line'}</span>
+                          <span className="tabular-nums">
+                            {new Date(post.timestamp).toLocaleDateString()}
+                          </span>
                         </div>
-                        <div className="min-w-0 flex-1 space-y-0.5">
-                          <p className="text-xs font-medium text-[var(--text-primary)] truncate">{log.title}</p>
-                          <p className="text-[11px] text-[var(--text-muted)] capitalize">
-                            {log.type}
-                            {log.subtitle ? ` · ${log.subtitle}` : ''}
-                          </p>
-                          {log.rating && (
-                            <span className="inline-flex items-center gap-1 text-[11px] text-[var(--rating)] tabular-nums">
-                              <Star size={10} fill="currentColor" />
-                              {log.rating}/5
-                            </span>
-                          )}
+                        <p className="text-sm text-[var(--text-primary)] leading-relaxed">{post.content}</p>
+                        {post.movieTitle && (
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border-subtle)] text-[11px] text-[var(--text-secondary)]">
+                            <Film size={11} strokeWidth={1.5} />
+                            {post.movieTitle}
+                          </span>
+                        )}
+                        <div className="text-[11px] text-[var(--text-muted)] tabular-nums pt-1">
+                          {post.likes} likes · {post.commentsCount} replies
                         </div>
-                      </Link>
-                    );
-                  })}
-                </div>
+                      </div>
+                    ))}
+                  </div>
+                )
+              )}
+
+              {activeTab === 'shelves' && (
+                !permissions.canViewLibrary ? (
+                  <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)] space-y-1">
+                    <Lock size={16} strokeWidth={1.5} className="mx-auto" />
+                    <p>@{user.username}&apos;s library &amp; shelves are private.</p>
+                  </div>
+                ) : collections.length === 0 ? (
+                  <div className="p-8 rounded-2xl bg-[var(--surface)] border border-[var(--border-subtle)] text-center text-xs text-[var(--text-muted)]">
+                    No public shelves shared yet.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {collections.map((col) => (
+                      <div
+                        key={col.id}
+                        className="p-4 rounded-xl bg-[var(--surface)] border border-[var(--border-subtle)] space-y-1.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <p className="text-sm font-medium text-[var(--text-primary)] truncate">{col.name}</p>
+                          <span className="text-[10px] capitalize px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border-subtle)] text-[var(--text-muted)]">
+                            {col.visibility}
+                          </span>
+                        </div>
+                        {col.description && (
+                          <p className="text-xs text-[var(--text-secondary)] line-clamp-2">{col.description}</p>
+                        )}
+                        <p className="text-[11px] text-[var(--text-muted)] tabular-nums">
+                          {col.itemCount} {col.itemCount === 1 ? 'item' : 'items'}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )
               )}
             </div>
           </>

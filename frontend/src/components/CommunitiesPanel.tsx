@@ -10,9 +10,14 @@ export interface CommunityItem {
   slug: string;
   description: string;
   category: 'cinema' | 'music' | 'books' | 'games' | 'general';
+  visibility?: 'public' | 'private';
   creatorUsername: string;
   memberCount: number;
   joinedByMe: boolean;
+  myRole?: 'owner' | 'moderator' | 'member' | null;
+  requestedByMe?: boolean;
+  pendingRequests?: Array<{ userId: string; username: string; requestedAt: string }>;
+  pendingRequestCount?: number;
   createdAt: string;
 }
 
