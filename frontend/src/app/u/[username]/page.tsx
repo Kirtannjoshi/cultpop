@@ -198,7 +198,7 @@ export default function PublicUserProfilePage() {
                     <span>{isFollowing ? 'Connected' : 'Add friend'}</span>
                   </button>
                   <Link
-                    href={`/inbox?user=${encodeURIComponent(user.username)}`}
+                    href={`/messages?user=${encodeURIComponent(user.username)}`}
                     className="h-9 px-3.5 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border)] text-xs font-medium text-[var(--text-primary)] inline-flex items-center gap-1.5"
                   >
                     <MessageSquare size={14} strokeWidth={1.5} />

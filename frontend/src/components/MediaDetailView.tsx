@@ -979,6 +979,8 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
   // Use personalizedPosterPath (from client-side JWT fetch with genre affinity) when available
   const activePosterPath = personalizedPosterPath || movie.poster_path;
   const displayPoster = getSafePosterUrl(activePosterPath);
+  const backdropBlurDataUrl =
+    'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNiIgaGVpZ2h0PSI5Ij48cmVjdCB3aWR0aD0iMTYiIGhlaWdodD0iOSIgZmlsbD0iIzE2MTgxZCIvPjwvc3ZnPg==';
 
   return (
     <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] relative">
@@ -990,17 +992,23 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
             <BackButton label="Back" />
           </div>
         </div>
-        {getSafeBackdropUrl(movie.backdrop_path) ? (
-          <div
-            className="absolute inset-0 bg-cover bg-center opacity-35"
-            style={{ backgroundImage: `url(${getSafeBackdropUrl(movie.backdrop_path)})` }}
+        {displayBackdrop ? (
+          <Image
+            src={displayBackdrop}
+            alt=""
+            fill
+            priority
+            sizes="100vw"
+            placeholder="blur"
+            blurDataURL={backdropBlurDataUrl}
+            className="object-cover object-top opacity-50"
           />
         ) : (
-          <div className="absolute inset-0 bg-[var(--surface)]" />
+          <div className="absolute inset-0 bg-gradient-to-br from-[var(--surface-elevated)] via-[var(--surface)] to-[var(--background)]" />
         )}
-        {/* Seamless gradients into theme background */}
+        {/* Seamless readability gradients into theme background */}
         <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/75 to-transparent" />
-        <div className="absolute inset-0 bg-gradient-to-b from-black/50 via-transparent to-[var(--background)]" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/55 via-transparent to-[var(--background)]" />
 
         {activeSource && (
           <div className="relative z-20 w-full h-full max-w-5xl mx-auto flex items-center justify-center p-3 sm:p-4">
@@ -1026,7 +1034,6 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
                     src={displayPoster}
                     alt={movie.title}
                     fill
-                    unoptimized
                     sizes="(max-width: 640px) 128px, (max-width: 768px) 160px, 224px"
                     className="object-cover"
                     priority

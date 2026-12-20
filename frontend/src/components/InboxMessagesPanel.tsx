@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   MessageSquare,
@@ -154,6 +155,7 @@ function VoiceNoteBubble({ id, src }: { id: string; src: string }) {
 }
 
 export function InboxMessagesPanel() {
+  const searchParams = useSearchParams();
   const [subTab, setSubTab] = useState<'dms' | 'requests' | 'groups'>('dms');
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [requests, setRequests] = useState<ConversationSummary[]>([]);
@@ -162,7 +164,9 @@ export function InboxMessagesPanel() {
 
   const [activePeer, setActivePeer] = useState<{ id: string; username: string } | null>(null);
   const [activeGroup, setActiveGroup] = useState<GroupSummary | null>(null);
+  const [dmClosedReason, setDmClosedReason] = useState<string | null>(null);
   const [messages, setMessages] = useState<any[]>([]);
+  const deepLinkedUserRef = useRef<string | null>(null);
   const [text, setText] = useState('');
   const [sending, setSending] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
@@ -226,15 +230,56 @@ export function InboxMessagesPanel() {
       if (res?.ok) {
         const d = await res.json();
         setMessages(Array.isArray(d.messages) ? d.messages : []);
+        setDmClosedReason(typeof d.dmClosedReason === 'string' && d.dmClosedReason ? d.dmClosedReason : null);
       }
     } else if (activeGroup) {
+      setDmClosedReason(null);
       const res = await fetch(`/api/messages/groups?groupId=${encodeURIComponent(activeGroup.id)}`).catch(() => null);
       if (res?.ok) {
         const d = await res.json();
         setMessages(Array.isArray(d.messages) ? d.messages : []);
       }
+    } else {
+      setDmClosedReason(null);
     }
   }, [activePeer, activeGroup]);
+
+  useEffect(() => {
+    setDmClosedReason(null);
+  }, [activePeer?.id, activeGroup?.id]);
+
+  // Open a DM directly when routed with /messages?user=<username> (e.g., from a user's profile)
+  useEffect(() => {
+    const requestedUser = searchParams.get('user')?.trim();
+    if (!requestedUser) return;
+    if (deepLinkedUserRef.current?.toLowerCase() === requestedUser.toLowerCase()) return;
+    deepLinkedUserRef.current = requestedUser;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await fetch(`/api/messages?searchUsers=${encodeURIComponent(requestedUser)}`);
+        if (!res.ok || cancelled) return;
+        const d = await res.json();
+        const users: any[] = Array.isArray(d.users) ? d.users : [];
+        const match =
+          users.find((u) => String(u.username || '').toLowerCase() === requestedUser.toLowerCase()) ||
+          users[0];
+        if (match?.id && !cancelled) {
+          setSubTab('dms');
+          setActiveGroup(null);
+          setActivePeer({ id: match.id, username: match.username });
+          if (match.allowMessages === false) {
+            setDmClosedReason("This user isn't accepting messages right now.");
+          }
+        }
+      } catch {}
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams]);
 
   useEffect(() => {
     loadActiveMessages();
@@ -256,7 +301,7 @@ export function InboxMessagesPanel() {
       setUserResults([]);
       return;
     }
-    const res = await fetch(`/api/social/discover?q=${encodeURIComponent(q.trim())}`).catch(() => null);
+    const res = await fetch(`/api/messages?searchUsers=${encodeURIComponent(q.trim())}`).catch(() => null);
     if (res?.ok) {
       const d = await res.json();
       setUserResults(Array.isArray(d.users) ? d.users : []);
@@ -386,6 +431,9 @@ export function InboxMessagesPanel() {
           loadThreads();
         } else {
           const err = await res.json().catch(() => ({}));
+          if (res.status === 403) {
+            setDmClosedReason(err.error || "This user isn't accepting messages right now.");
+          }
           toast.error(err.error || 'Could not send');
         }
       } else if (activeGroup) {
@@ -1176,7 +1224,12 @@ export function InboxMessagesPanel() {
                     </div>
                   )}
 
-                  {isRecording ? (
+                  {activePeer && dmClosedReason ? (
+                    <div className="flex items-center justify-center gap-2 py-2.5 px-4 rounded-[12px] bg-[var(--background)] border border-[var(--border-subtle)] text-xs text-[var(--text-secondary)]">
+                      <Info size={14} strokeWidth={1.5} className="text-[var(--text-muted)] shrink-0" />
+                      <span>{dmClosedReason}</span>
+                    </div>
+                  ) : isRecording ? (
                     <div className="flex items-center justify-between gap-3 h-10 px-3 rounded-full bg-[var(--background)] border border-[var(--accent)]/50">
                       <div className="flex items-center gap-2 text-xs text-[var(--text-primary)] tabular-nums">
                         <span className="w-2 h-2 rounded-full bg-[var(--error)]" />

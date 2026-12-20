@@ -29,35 +29,112 @@ export async function GET(request: NextRequest) {
       const filter =
         searchQ === '*'
           ? { isBanned: { $ne: true } }
-          : { isBanned: { $ne: true }, username: { $regex: escapedSearch, $options: 'i' } };
+          : {
+              isBanned: { $ne: true },
+              $or: [
+                { username: { $regex: escapedSearch, $options: 'i' } },
+                { displayName: { $regex: escapedSearch, $options: 'i' } },
+              ],
+            };
+      const { ObjectId } = await import('mongodb');
+      const blockedIds = new Set<string>();
+      if (ObjectId.isValid(me.id)) {
+        const meOid = new ObjectId(me.id);
+        const blocks = await db
+          .collection('blocks')
+          .find({ $or: [{ blockerId: meOid }, { blockedId: meOid }] })
+          .toArray()
+          .catch(() => []);
+        blocks.forEach((b: any) => {
+          blockedIds.add(String(b.blockerId));
+          blockedIds.add(String(b.blockedId));
+        });
+      }
       const users = await db
         .collection('users')
-        .find(filter, { projection: { _id: 1, username: 1, displayName: 1, bio: 1, avatar: 1, followers: 1 } })
+        .find(filter, {
+          projection: {
+            _id: 1,
+            username: 1,
+            displayName: 1,
+            bio: 1,
+            avatar: 1,
+            followers: 1,
+            following: 1,
+            privacy: 1,
+          },
+        })
         .sort({ lastActiveAt: -1, createdAt: -1 })
-        .limit(15)
+        .limit(20)
         .toArray();
       return NextResponse.json({
         users: users
-          .filter((u: any) => String(u._id) !== me.id && u.username !== me.username)
-          .map((u: any) => ({
-            id: String(u._id),
-            username: u.username,
-            displayName: u.displayName || u.username,
-            bio: u.bio || '',
-            avatar: u.avatar || '',
-            followersCount: Array.isArray(u.followers) ? u.followers.length : 0,
-          })),
+          .filter(
+            (u: any) =>
+              String(u._id) !== me.id &&
+              u.username !== me.username &&
+              !blockedIds.has(String(u._id))
+          )
+          .map((u: any) => {
+            const isConnected =
+              (Array.isArray(u.following) && u.following.map(String).includes(me.id)) ||
+              (Array.isArray(u.followers) && u.followers.map(String).includes(me.id));
+            const allowMessages = u.privacy?.allowMessages !== false || isConnected;
+            return {
+              id: String(u._id),
+              username: u.username,
+              displayName: u.displayName || u.username,
+              bio: u.bio || '',
+              avatar: u.avatar || '',
+              followersCount: Array.isArray(u.followers) ? u.followers.length : 0,
+              allowMessages,
+            };
+          }),
       });
     }
 
     const messagesCol = db.collection('messages');
 
-    // If peerId is provided, return conversation history and mark incoming as read
+    // If peerId is provided, return conversation history, mark incoming as read, and report DM eligibility
     if (peerId) {
       await messagesCol.updateMany(
         { senderId: peerId, recipientId: me.id, readAt: null },
         { $set: { readAt: new Date() } }
       );
+      const { ObjectId } = await import('mongodb');
+      let canMessage = true;
+      let dmClosedReason: string | null = null;
+      if (ObjectId.isValid(peerId)) {
+        const peerOid = new ObjectId(peerId);
+        if (ObjectId.isValid(me.id)) {
+          const meOid = new ObjectId(me.id);
+          const blocked = await db.collection('blocks').findOne({
+            $or: [
+              { blockerId: meOid, blockedId: peerOid },
+              { blockerId: peerOid, blockedId: meOid },
+            ],
+          });
+          if (blocked) {
+            canMessage = false;
+            dmClosedReason = 'This user isn\'t accepting messages';
+          }
+        }
+        if (canMessage) {
+          const peerUser = await db.collection('users').findOne(
+            { _id: peerOid },
+            { projection: { privacy: 1, following: 1, followers: 1 } }
+          );
+          if (peerUser && peerUser.privacy?.allowMessages === false) {
+            const isConnected =
+              (Array.isArray(peerUser.following) && peerUser.following.map(String).includes(me.id)) ||
+              (Array.isArray(peerUser.followers) && peerUser.followers.map(String).includes(me.id));
+            if (!isConnected) {
+              canMessage = false;
+              dmClosedReason = 'This user only accepts messages from connected friends';
+            }
+          }
+        }
+      }
       const messages = await messagesCol
         .find({
           $or: [
@@ -71,6 +148,8 @@ export async function GET(request: NextRequest) {
 
       return NextResponse.json({
         me,
+        canMessage,
+        dmClosedReason,
         messages: messages.map((m: any) => ({ ...m, _id: String(m._id) })),
       });
     }
