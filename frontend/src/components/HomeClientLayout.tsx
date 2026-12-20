@@ -13,6 +13,8 @@ import {
   ChevronLeft,
   Compass,
   Eye,
+  Play,
+  X,
 } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { QuickLogModal } from './QuickLogModal';
@@ -27,7 +29,7 @@ import {
   syncFollowedArtistsFromBackend,
   FOLLOWED_ARTISTS_EVENT,
 } from '@/lib/services/followedArtistsService';
-import { getSafePosterUrl, getSafeBackdropUrl } from '@/lib/utils/movieImage';
+import { getSafePosterUrl, getSafeBackdropUrl, DARK_BLUR_DATA_URL } from '@/lib/utils/movieImage';
 import { useTheme, PosterSize } from '@/components/ThemeProvider';
 
 interface HomeClientLayoutProps {
@@ -196,6 +198,9 @@ export function HomeClientLayout({
   const [heroIndex, setHeroIndex] = useState<number>(0);
   const [heroTouchStartX, setHeroTouchStartX] = useState<number | null>(null);
   const [heroPaused, setHeroPaused] = useState<boolean>(false);
+  const [heroMeta, setHeroMeta] = useState<Record<number, { logoUrl?: string | null; trailerKey?: string | null }>>({});
+  const [trailerModal, setTrailerModal] = useState<{ title: string; key: string } | null>(null);
+  const heroMetaFetchedRef = useRef<Set<number>>(new Set());
   const [liveRecommended] = useState<CuratedMovie[]>(recommendedMovies);
 
   // QuickLog Modal state
@@ -471,30 +476,50 @@ export function HomeClientLayout({
     new Map(
       [
         ...(algorithmicRecommendations.slice(0, 2)),
-        ...(liveTrending.slice(0, 4)),
-        ...(liveNowPlaying.slice(0, 2)),
+        ...(liveTrending.slice(0, 5)),
+        ...(liveNowPlaying.slice(0, 3)),
         ...trendingMovies,
         ...nowPlayingMovies,
       ]
-        .filter((m) => m && (m.backdrop_path || m.poster_path))
+        .filter((m) => m && Boolean(m.backdrop_path))
         .map((m) => [m.id, m])
     ).values()
-  ).slice(0, 5);
+  ).slice(0, 6);
   const safeHeroIdx = heroCandidates.length > 0 ? heroIndex % heroCandidates.length : 0;
   const heroMovie = heroCandidates[safeHeroIdx] || liveTrending[0] || liveNowPlaying[0];
-  const heroBackdrop = heroMovie ? getSafeBackdropUrl(heroMovie.backdrop_path) : null;
-  const upNextCandidates = heroCandidates
-    .map((movie, idx) => ({ movie, idx }))
-    .filter(({ idx }) => idx !== safeHeroIdx)
-    .slice(0, 2);
+  const heroBackdrop = heroMovie ? getSafeBackdropUrl(heroMovie.backdrop_path, 'hero') : null;
+  const activeHeroMeta = heroMovie ? heroMeta[heroMovie.id] : undefined;
 
+  // Respect prefers-reduced-motion for carousel auto-advance
   useEffect(() => {
-    if (heroCandidates.length <= 1 || heroPaused) return;
+    if (heroCandidates.length <= 1 || heroPaused || trailerModal) return;
+    if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
     const timer = setInterval(() => {
       setHeroIndex((i) => (i + 1) % heroCandidates.length);
     }, 7000);
     return () => clearInterval(timer);
-  }, [heroCandidates.length, heroPaused]);
+  }, [heroCandidates.length, heroPaused, trailerModal]);
+
+  // Lazily fetch title logo & trailer key for the active hero movie (does not block LCP)
+  useEffect(() => {
+    if (!heroMovie?.id || heroMetaFetchedRef.current.has(heroMovie.id)) return;
+    heroMetaFetchedRef.current.add(heroMovie.id);
+    fetch(`/api/movies/${heroMovie.id}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d) return;
+        setHeroMeta((prev) => ({
+          ...prev,
+          [heroMovie.id]: {
+            logoUrl: d.logoUrl || null,
+            trailerKey: d.trailerKey || null,
+          },
+        }));
+      })
+      .catch(() => {});
+  }, [heroMovie?.id]);
 
   // Derived real-data discovery collections (no invented ratings or stats)
   const watchedIdSet = new Set(loggedMovies.map((l) => String(l.id)));
@@ -526,13 +551,16 @@ export function HomeClientLayout({
             setHeroTouchStartX(null);
           }}
         >
-          {/* Full-Bleed Backdrop */}
+          {/* Full-Bleed Backdrop (first slide priority + blur placeholder) */}
           {heroBackdrop && !failedImages[`hero-backdrop-${heroMovie.id}`] ? (
             <Image
+              key={heroMovie.id}
               src={heroBackdrop}
               alt={heroMovie.title}
               fill
-              priority
+              priority={safeHeroIdx === 0}
+              placeholder="blur"
+              blurDataURL={DARK_BLUR_DATA_URL}
               onError={() => markImageFailed(`hero-backdrop-${heroMovie.id}`)}
               sizes="100vw"
               className="object-cover object-top opacity-75"
@@ -569,11 +597,24 @@ export function HomeClientLayout({
                 )}
               </div>
 
-              {/* Serif Title */}
+              {/* TMDB Title Logo (fallback to styled serif title) */}
               <Link href={`/movie/${heroMovie.id}`} className="block group">
-                <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.025em] text-white font-display leading-[1.04] group-hover:text-white/90 transition-colors">
-                  {heroMovie.title}
-                </h1>
+                {activeHeroMeta?.logoUrl && !failedImages[`hero-logo-${heroMovie.id}`] ? (
+                  <div className="relative h-14 sm:h-20 w-56 sm:w-80">
+                    <Image
+                      src={activeHeroMeta.logoUrl}
+                      alt={heroMovie.title}
+                      fill
+                      sizes="(max-width: 640px) 224px, 320px"
+                      className="object-contain object-left"
+                      onError={() => markImageFailed(`hero-logo-${heroMovie.id}`)}
+                    />
+                  </div>
+                ) : (
+                  <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.025em] text-white font-display leading-[1.04] group-hover:text-white/90 transition-colors">
+                    {heroMovie.title}
+                  </h1>
+                )}
               </Link>
 
               {/* Brief Synopsis */}
@@ -583,29 +624,47 @@ export function HomeClientLayout({
                 </p>
               )}
 
-              {/* Actions + Carousel Controls Row */}
-              <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-                <div className="flex items-center gap-2.5">
-                  <motion.button
-                    whileTap={{ scale: 0.98 }}
-                    transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
-                    onClick={() => openLogModal(heroMovie)}
-                    className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-sm transition-colors duration-150 cursor-pointer"
+              {/* Compact Actions: Play Trailer / Log / Info */}
+              <div className="flex flex-wrap items-center gap-2 pt-2">
+                {activeHeroMeta?.trailerKey && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setTrailerModal({
+                        title: heroMovie.title,
+                        key: activeHeroMeta.trailerKey as string,
+                      })
+                    }
+                    className="inline-flex items-center justify-center gap-2 h-9 px-4 rounded-[8px] bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)] font-medium text-xs sm:text-sm transition-colors duration-150 cursor-pointer"
                   >
-                    <Plus size={16} strokeWidth={1.5} />
-                    <span>Log</span>
-                  </motion.button>
+                    <Play size={14} strokeWidth={1.5} fill="currentColor" />
+                    <span>Trailer</span>
+                  </button>
+                )}
 
-                  <Link
-                    href={`/movie/${heroMovie.id}`}
-                    aria-label="View details"
-                    title="Details"
-                    className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-[8px] bg-black/50 backdrop-blur-md hover:bg-black/70 border border-white/20 text-white text-sm font-medium transition-colors duration-150"
-                  >
-                    <Eye size={16} strokeWidth={1.5} />
-                    <span className="hidden sm:inline">Details</span>
-                  </Link>
-                </div>
+                <motion.button
+                  whileTap={{ scale: 0.98 }}
+                  transition={{ duration: 0.15, ease: [0.22, 1, 0.36, 1] }}
+                  onClick={() => openLogModal(heroMovie)}
+                  className={`inline-flex items-center justify-center gap-1.5 h-9 px-4 rounded-[8px] font-medium text-xs sm:text-sm transition-colors duration-150 cursor-pointer ${
+                    activeHeroMeta?.trailerKey
+                      ? 'bg-black/50 backdrop-blur-md hover:bg-black/70 border border-white/20 text-white'
+                      : 'bg-[var(--accent)] hover:bg-[var(--primary-hover)] text-[var(--accent-foreground)]'
+                  }`}
+                >
+                  <Plus size={15} strokeWidth={1.5} />
+                  <span>Log</span>
+                </motion.button>
+
+                <Link
+                  href={`/movie/${heroMovie.id}`}
+                  aria-label="More info"
+                  title="Info"
+                  className="inline-flex items-center justify-center gap-1.5 h-9 px-3.5 rounded-[8px] bg-black/50 backdrop-blur-md hover:bg-black/70 border border-white/20 text-white text-xs sm:text-sm font-medium transition-colors duration-150"
+                >
+                  <Eye size={15} strokeWidth={1.5} />
+                  <span className="hidden sm:inline">Info</span>
+                </Link>
               </div>
             </div>
 
@@ -1107,6 +1166,38 @@ export function HomeClientLayout({
           }}
           item={selectedMovieForLog}
         />
+      )}
+
+      {/* Lightweight Muted Trailer Modal (loaded only on click, never blocks LCP) */}
+      {trailerModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-sm p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${trailerModal.title} trailer`}
+          onClick={() => setTrailerModal(null)}
+        >
+          <div
+            className="relative w-full max-w-4xl aspect-video rounded-[12px] overflow-hidden border border-[var(--border)] bg-black shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              type="button"
+              onClick={() => setTrailerModal(null)}
+              aria-label="Close trailer"
+              className="absolute top-3 right-3 z-10 w-8 h-8 rounded-full bg-black/70 border border-white/20 text-white flex items-center justify-center hover:bg-black cursor-pointer"
+            >
+              <X size={16} strokeWidth={1.5} />
+            </button>
+            <iframe
+              src={`https://www.youtube.com/embed/${trailerModal.key}?autoplay=1&mute=1&rel=0`}
+              title={`${trailerModal.title} trailer`}
+              allow="autoplay; encrypted-media; picture-in-picture"
+              allowFullScreen
+              className="w-full h-full border-0"
+            />
+          </div>
+        </div>
       )}
 
     </div>
