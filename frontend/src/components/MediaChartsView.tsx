@@ -369,7 +369,6 @@ export function MediaChartsView({
                         fill
                         sizes="56px"
                         className="object-cover"
-                        unoptimized
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">
@@ -483,7 +482,6 @@ export function MediaChartsView({
                       fill
                       sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 20vw"
                       className="object-cover"
-                      unoptimized
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-[var(--text-muted)]">

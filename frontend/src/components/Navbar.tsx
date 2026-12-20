@@ -258,7 +258,7 @@ export function Navbar() {
                       alt={user.username}
                       width={32}
                       height={32}
-                      unoptimized
+                      unoptimized={user.avatar.startsWith('data:')}
                       className="w-full h-full object-cover"
                     />
                   ) : (

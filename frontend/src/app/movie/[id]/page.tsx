@@ -1,6 +1,5 @@
 import { MediaDetailView } from '@/components/MediaDetailView';
 import { Metadata } from 'next';
-import { API_URL } from '../../../lib/config';
 
 interface Movie {
   id: number;
@@ -26,19 +25,27 @@ const mockMovies: Record<number, Movie> = {
 const TMDB_API_KEY = process.env.TMDB_API_KEY || '13bcc74d628998142ed24057c461d6a8';
 const TMDB_TOKEN = process.env.TMDB_TOKEN;
 
-async function getMovie(id: string): Promise<Movie | null> {
-  // 1. Try backend/Next.js API endpoint
-  try {
-    const res = await fetch(`${API_URL}/api/movies/${id}`, {
-      cache: 'no-store'
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.title) return data;
-    }
-  } catch {}
+const RAW_BACKEND_URL = process.env.INTERNAL_API_URL || process.env.BACKEND_URL || '';
+const HAS_EXTERNAL_BACKEND =
+  /^https?:\/\//.test(RAW_BACKEND_URL) &&
+  !RAW_BACKEND_URL.includes('localhost:5000') &&
+  !RAW_BACKEND_URL.includes('127.0.0.1:5000');
 
-  // 2. Direct TMDB fallback
+async function getMovie(id: string): Promise<Movie | null> {
+  // 1. Only hit external backend if explicitly configured (avoids dead localhost:5000 waterfall)
+  if (HAS_EXTERNAL_BACKEND) {
+    try {
+      const res = await fetch(`${RAW_BACKEND_URL.replace(/\/$/, '')}/api/movies/${id}`, {
+        next: { revalidate: 3600 },
+      });
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.title) return data;
+      }
+    } catch {}
+  }
+
+  // 2. Direct TMDB fetch (cached with ISR revalidate)
   const numId = parseInt(id, 10);
   if (!isNaN(numId)) {
     try {
@@ -48,7 +55,7 @@ async function getMovie(id: string): Promise<Movie | null> {
         ? `https://api.themoviedb.org/3/movie/${numId}?append_to_response=credits,videos,images,release_dates`
         : `https://api.themoviedb.org/3/movie/${numId}?api_key=${TMDB_API_KEY}&append_to_response=credits,videos,images,release_dates`;
 
-      const tmdbRes = await fetch(url, { headers, cache: 'no-store' });
+      const tmdbRes = await fetch(url, { headers, next: { revalidate: 3600 } });
       if (tmdbRes.ok) {
         const tmdbData = await tmdbRes.json();
         return {

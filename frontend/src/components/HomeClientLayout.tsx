@@ -124,7 +124,6 @@ function PosterCard({
               src={poster}
               alt={movie.title}
               fill
-              unoptimized
               onError={() => onImageError(imageKey)}
               sizes={
                 fluid
@@ -541,7 +540,6 @@ export function HomeClientLayout({
                       alt={heroMovie.title}
                       fill
                       priority
-                      unoptimized
                       onError={() => markImageFailed(`hero-backdrop-${heroMovie.id}`)}
                       sizes="(max-width: 1024px) 100vw, 66vw"
                       className="object-cover object-center transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.02]"
@@ -993,7 +991,6 @@ export function HomeClientLayout({
                         src={logPoster}
                         alt={log.title}
                         fill
-                        unoptimized
                         sizes="(max-width: 640px) 144px, 160px"
                         className="object-cover"
                       />

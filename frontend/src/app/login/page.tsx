@@ -271,7 +271,6 @@ function LoginForm() {
                         src={entry.posterUrl}
                         alt={entry.title}
                         fill
-                        unoptimized
                         priority={idx < 3}
                         placeholder="blur"
                         blurDataURL={BLUR_PLACEHOLDER}

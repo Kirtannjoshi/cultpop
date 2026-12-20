@@ -1,31 +1,39 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-const API_BASE_URL = process.env.INTERNAL_API_URL || process.env.BACKEND_URL || 'http://localhost:5000';
+const RAW_BACKEND_URL = process.env.INTERNAL_API_URL || process.env.BACKEND_URL || '';
+const HAS_EXTERNAL_BACKEND =
+  /^https?:\/\//.test(RAW_BACKEND_URL) &&
+  !RAW_BACKEND_URL.includes('localhost:5000') &&
+  !RAW_BACKEND_URL.includes('127.0.0.1:5000');
 const TMDB_API_KEY = process.env.TMDB_API_KEY || process.env.NEXT_PUBLIC_TMDB_API_KEY || '13bcc74d628998142ed24057c461d6a8';
 const TMDB_TOKEN = process.env.TMDB_TOKEN;
 
-export const dynamic = 'force-dynamic';
+export const revalidate = 1800;
 
 export async function GET(request: NextRequest) {
   try {
     const rawPage = Number(request.nextUrl.searchParams.get('page') || '1');
     const page = Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
 
-    // 1. Try backend server first (only for page 1 unless backend supports ?page=)
-    try {
-      const res = await fetch(`${API_BASE_URL}/api/movies/trending?page=${page}`, {
-        headers: { Accept: 'application/json' },
-        next: { revalidate: 1800 },
-      });
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data.results) && data.results.length > 0 && (page === 1 || data.page === page)) {
-          return NextResponse.json(data);
+    // 1. Only hit external backend if explicitly configured (avoids dead localhost:5000 waterfall)
+    if (HAS_EXTERNAL_BACKEND) {
+      try {
+        const res = await fetch(`${RAW_BACKEND_URL.replace(/\/$/, '')}/api/movies/trending?page=${page}`, {
+          headers: { Accept: 'application/json' },
+          next: { revalidate: 1800 },
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data.results) && data.results.length > 0 && (page === 1 || data.page === page)) {
+            return NextResponse.json(data, {
+              headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' },
+            });
+          }
         }
-      }
-    } catch {}
+      } catch {}
+    }
 
-    // 2. Direct TMDB fallback (supports pagination)
+    // 2. Direct TMDB fetch (cached with ISR revalidate)
     const headers: Record<string, string> = { Accept: 'application/json' };
     if (TMDB_TOKEN) {
       headers['Authorization'] = `Bearer ${TMDB_TOKEN}`;
@@ -48,11 +56,13 @@ export async function GET(request: NextRequest) {
 
     if (res && res.ok) {
       const data = await res.json();
-      return NextResponse.json(data);
+      return NextResponse.json(data, {
+        headers: { 'Cache-Control': 'public, s-maxage=1800, stale-while-revalidate=3600' },
+      });
     }
 
     return NextResponse.json({ results: [] });
-  } catch (err: any) {
+  } catch {
     return NextResponse.json({ results: [] }, { status: 500 });
   }
 }
