@@ -15,6 +15,7 @@ import { FranchiseEcosystem } from './FranchiseEcosystem';
 import { API_URL } from '../lib/config';
 import { getSafePosterUrl, getSafeBackdropUrl } from '@/lib/utils/movieImage';
 import { BackButton } from '@/components/BackButton';
+import { MediaTitle } from '@/components/MediaTitle';
 import {
   isBackendToken,
   isInGuestWatchlist,
@@ -1056,10 +1057,12 @@ export function MediaDetailView({ movie, isTv = false }: { movie: Movie; isTv?: 
 
           {/* Details Column: Title/Meta, then Actions, Genres, Synopsis, etc. */}
           <div className="flex flex-col flex-1 min-w-0 w-full">
-            {/* Title */}
-            <h1 className="text-2xl sm:text-3xl md:text-5xl font-medium text-[var(--text-primary)] font-display leading-[1.08] tracking-[-0.02em]">
-              {movie.title}
-            </h1>
+            {/* Shared MediaTitle parity with hero */}
+            <MediaTitle
+              title={movie.title}
+              logoUrl={(movie as any).logoUrl || null}
+              size="detail"
+            />
 
             {/* Meta: Year, Age Rating, Runtime, TMDB rating ONLY */}
             <div className="flex flex-wrap items-center gap-3 mt-3 text-xs text-[var(--text-secondary)]">

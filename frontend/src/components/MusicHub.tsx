@@ -451,7 +451,7 @@ export function MusicHub() {
       {spotlightItem && (
         <section
           aria-label="Spotlight Album"
-          className="relative -mx-4 sm:-mx-6 lg:-mx-8 -mt-6 sm:-mt-8 h-[48vh] min-h-[340px] max-h-[500px] overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-deepest)]"
+          className="relative -mx-4 sm:-mx-6 lg:-mx-8 -mt-6 sm:-mt-8 h-auto min-h-[430px] sm:h-[48vh] sm:min-h-[340px] max-h-[540px] overflow-hidden border-b border-[var(--border-subtle)] bg-[var(--surface-deepest)]"
           onMouseEnter={() => setHeroPaused(true)}
           onMouseLeave={() => setHeroPaused(false)}
           onTouchStart={(e) => setHeroTouchStartX(e.touches[0].clientX)}
@@ -480,12 +480,31 @@ export function MusicHub() {
           <div className="absolute inset-0 bg-gradient-to-t from-[var(--background)] via-[var(--background)]/55 to-black/25" />
           <div className="absolute inset-0 bg-gradient-to-r from-[var(--background)]/95 via-[var(--background)]/55 to-transparent" />
 
-          {/* Foreground Stage */}
-          <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col justify-end pb-7 sm:pb-9">
-            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6">
-              <div className="max-w-2xl space-y-3 min-w-0">
+          {/* Foreground Stage (dedicated crisp mobile stack + desktop full-bleed row) */}
+          <div className="relative z-10 h-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 sm:pt-14 flex flex-col justify-end pb-7 sm:pb-9">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-5 sm:gap-6">
+              {/* Mobile-only crisp centered 1:1 album cover (zero overlay on cover itself) */}
+              <Link
+                href={`/music/album/${spotlightItem.sourceIds?.itunes || spotlightItem.sourceIds?.spotify || spotlightItem.id}`}
+                className="sm:hidden w-40 h-40 mx-auto rounded-[12px] overflow-hidden border border-white/20 bg-[var(--surface-elevated)] shadow-2xl shrink-0"
+              >
+                {spotlightItem.artwork ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={spotlightItem.artwork.replace(/\d+x\d+(bb|sr|cc)?\./, '1000x1000bb.')}
+                    alt={spotlightItem.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="w-full h-full flex items-center justify-center text-white/60">
+                    <Disc3 size={32} strokeWidth={1.5} />
+                  </div>
+                )}
+              </Link>
+
+              <div className="max-w-2xl space-y-2.5 sm:space-y-3 min-w-0 text-center sm:text-left">
                 {/* Meta Line */}
-                <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
+                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2 text-xs text-white/80">
                   {spotlightItem.releaseDate && (
                     <span className="tabular-nums font-medium">{spotlightItem.releaseDate.slice(0, 4)}</span>
                   )}
@@ -521,7 +540,7 @@ export function MusicHub() {
                 </Link>
 
                 {/* Compact Actions: Play / Log / Info */}
-                <div className="flex items-center gap-2 pt-1.5">
+                <div className="flex items-center justify-center sm:justify-start gap-2 pt-1.5">
                   <button
                     type="button"
                     onClick={() => handlePlayAudio(spotlightItem)}

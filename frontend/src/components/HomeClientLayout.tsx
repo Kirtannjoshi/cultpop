@@ -30,6 +30,7 @@ import {
   FOLLOWED_ARTISTS_EVENT,
 } from '@/lib/services/followedArtistsService';
 import { getSafePosterUrl, getSafeBackdropUrl, DARK_BLUR_DATA_URL } from '@/lib/utils/movieImage';
+import { MediaTitle } from './MediaTitle';
 import { useTheme, PosterSize } from '@/components/ThemeProvider';
 
 interface HomeClientLayoutProps {
@@ -597,24 +598,18 @@ export function HomeClientLayout({
                 )}
               </div>
 
-              {/* TMDB Title Logo (fallback to styled serif title) */}
+              {/* Shared MediaTitle: official TMDB logo or display-serif fallback */}
               <Link href={`/movie/${heroMovie.id}`} className="block group">
-                {activeHeroMeta?.logoUrl && !failedImages[`hero-logo-${heroMovie.id}`] ? (
-                  <div className="relative h-14 sm:h-20 w-56 sm:w-80">
-                    <Image
-                      src={activeHeroMeta.logoUrl}
-                      alt={heroMovie.title}
-                      fill
-                      sizes="(max-width: 640px) 224px, 320px"
-                      className="object-contain object-left drop-shadow-md"
-                      onError={() => markImageFailed(`hero-logo-${heroMovie.id}`)}
-                    />
-                  </div>
-                ) : (
-                  <h1 className="text-3xl sm:text-5xl lg:text-[54px] font-medium tracking-[-0.025em] text-white font-display leading-[1.04] drop-shadow-md group-hover:text-white/90 transition-colors">
-                    {heroMovie.title}
-                  </h1>
-                )}
+                <MediaTitle
+                  title={heroMovie.title}
+                  logoUrl={
+                    activeHeroMeta?.logoUrl && !failedImages[`hero-logo-${heroMovie.id}`]
+                      ? activeHeroMeta.logoUrl
+                      : null
+                  }
+                  size="hero"
+                  className="group-hover:opacity-90 transition-opacity"
+                />
               </Link>
 
               {/* Compact Actions: Play Trailer / Log / Info */}

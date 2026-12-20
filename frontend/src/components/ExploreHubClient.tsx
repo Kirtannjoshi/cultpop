@@ -74,46 +74,45 @@ export function ExploreHubClient({
   ];
 
   return (
-    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24 md:pb-12">
-      {/* Scroll-Aware Sticky Discover Bar */}
+    <div className="min-h-screen bg-[var(--background)] text-[var(--text-primary)] pb-24 md:pb-12 relative">
+      <h1 className="sr-only">Discover</h1>
+
+      {/* Transparent Floating Movies / Music Switcher (no opaque bar or visible heading) */}
       <div
-        className={`sticky top-14 z-20 w-full bg-[var(--background)]/92 backdrop-blur-md border-b border-[var(--border-subtle)] transition-[transform,opacity] duration-200 ease-out ${
-          barVisible ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0 pointer-events-none'
+        className={`fixed top-[62px] left-1/2 -translate-x-1/2 z-30 transition-[transform,opacity] duration-200 ease-out ${
+          barVisible ? 'translate-y-0 opacity-100' : '-translate-y-4 opacity-0 pointer-events-none'
         }`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Compass size={18} strokeWidth={1.5} className="text-[var(--accent)]" />
-            <h1 className="text-base sm:text-lg font-medium font-display tracking-[-0.01em] text-[var(--text-primary)]">
-              Discover
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-1 bg-[var(--surface)] p-1 rounded-[10px] border border-[var(--border-subtle)] w-fit">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const isActive = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => handleTabChange(tab.id)}
-                  className={`h-8 px-3 rounded-[8px] text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
-                    isActive
-                      ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] border border-[var(--border-subtle)]'
-                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                  }`}
-                >
-                  <Icon
-                    size={15}
-                    strokeWidth={1.5}
-                    className={isActive ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}
-                  />
-                  <span>{tab.label}</span>
-                </button>
-              );
-            })}
-          </div>
+        <div
+          role="tablist"
+          aria-label="Discover categories"
+          className="inline-flex items-center gap-1 bg-black/40 backdrop-blur-md p-1 rounded-full border border-white/15 shadow-lg"
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleTabChange(tab.id)}
+                className={`h-7 px-3.5 rounded-full text-xs font-medium inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  isActive
+                    ? 'bg-white/20 text-white border border-white/25'
+                    : 'text-white/75 hover:text-white border border-transparent'
+                }`}
+              >
+                <Icon
+                  size={13}
+                  strokeWidth={1.6}
+                  className={isActive ? 'text-[var(--accent)]' : 'text-white/65'}
+                />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
         </div>
       </div>
 

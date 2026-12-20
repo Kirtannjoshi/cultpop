@@ -3,9 +3,8 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Compass } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { LibraryNavIcon, TeaNavIcon, ProfileNavIcon } from '@/components/icons/NavIcons';
+import { DiscoverNavIcon, LibraryNavIcon, TeaNavIcon, ProfileNavIcon } from '@/components/icons/NavIcons';
 
 export function MobileBottomNav() {
   const pathname = usePathname();
@@ -40,7 +39,7 @@ export function MobileBottomNav() {
     {
       label: 'Discover',
       href: '/',
-      icon: Compass,
+      icon: DiscoverNavIcon,
       isActive:
         pathname === '/' ||
         pathname.startsWith('/explore') ||
@@ -134,7 +133,7 @@ export function MobileBottomNav() {
                   <Icon
                     size={18}
                     strokeWidth={1.5}
-                    {...(item.label !== 'Discover' ? { active } : {})}
+                    active={active}
                     className={`transition-colors duration-150 ${
                       active ? 'text-[var(--text-primary)]' : 'text-[var(--text-muted)]'
                     }`}
