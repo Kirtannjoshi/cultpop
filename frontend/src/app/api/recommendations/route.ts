@@ -54,6 +54,8 @@ export async function GET(request: NextRequest) {
   try {
     const requestedCountry = request.nextUrl.searchParams.get('country')?.trim().toUpperCase();
     const limit = Math.min(30, Math.max(4, Number(request.nextUrl.searchParams.get('limit') || '16')));
+    const variant =
+      request.nextUrl.searchParams.get('variant') === 'genre_heavy' ? 'genre_heavy' : 'india_first';
 
     const profile: UserTasteProfile = {
       country: requestedCountry && /^[A-Z]{2}$/.test(requestedCountry) ? requestedCountry : 'IN',
@@ -132,6 +134,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(
       {
         country: profile.country,
+        variant,
         coldStart: profile.preferredGenres.length === 0 && profile.followedCreators.length === 0,
         weights: RECOMMENDATION_WEIGHTS,
         items,
